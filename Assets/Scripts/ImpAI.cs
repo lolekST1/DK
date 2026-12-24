@@ -11,6 +11,7 @@ namespace DK
         HaulGold,
         FetchGold,
         ReturnToBase,
+        Held,
     }
 
     /// <summary>
@@ -25,7 +26,7 @@ namespace DK
     /// Gold still has to be walked into a vault to count, which is what makes building a
     /// treasury urgent.
     /// </summary>
-    public class ImpAI : MonoBehaviour
+    public class ImpAI : MonoBehaviour, IGrabbable
     {
         public float MoveSpeed = 3.0f;
         public float TurnSpeed = 12f;
@@ -66,12 +67,8 @@ namespace DK
         ResourceManager _resources;
         RoomManager _rooms;
         LooseGold _loose;
-        Transform _body;
-        Transform _carryIcon;
 
         readonly List<Vector2Int> _path = new List<Vector2Int>();
-        readonly List<Vector2Int> _candidatePath = new List<Vector2Int>();
-        readonly List<Vector2Int> _queuedScratch = new List<Vector2Int>();
         readonly List<Vector2Int> _depositScratch = new List<Vector2Int>();
         readonly List<Vector2Int> _looseScratch = new List<Vector2Int>();
 
@@ -85,8 +82,7 @@ namespace DK
         float _haulWaitTimer;
         float _digTimer;
         float _repathCooldown;
-        float _bobPhase;
-        float _bodyBaseY;
+        float _hustle;
 
         static readonly Vector2Int[] Neighbours =
         {
@@ -97,21 +93,16 @@ namespace DK
         };
 
         public void Configure(GridManager grid, ResourceManager resources, RoomManager rooms,
-                              LooseGold loose, Transform body, Transform carryIcon,
-                              Vector2Int fallbackHome)
+                              LooseGold loose, Vector2Int fallbackHome)
         {
             _grid = grid;
             _resources = resources;
             _rooms = rooms;
             _loose = loose;
-            _body = body;
-            _carryIcon = carryIcon;
-            if (_body != null) _bodyBaseY = _body.localPosition.y;
 
             _fallbackHome = grid.IsWalkable(fallbackHome) ? fallbackHome : grid.BaseCell;
 
             transform.position = grid.CellToWorld(_fallbackHome);
-            UpdateCarryIcon();
         }
 
         void OnDestroy()
@@ -124,9 +115,10 @@ namespace DK
 
         void Update()
         {
-            if (_grid == null) return;
+            if (_grid == null || IsHeld) return;
 
             float dt = Time.deltaTime;
+            _hustle = Mathf.Max(0f, _hustle - dt);
             _repathCooldown -= dt;
 
             switch (State)
@@ -150,8 +142,6 @@ namespace DK
                     TickReturnToBase(dt);
                     break;
             }
-
-            AnimateBody(dt);
         }
 
         // ---------------------------------------------------------------- states
@@ -220,7 +210,7 @@ namespace DK
 
             FaceTowards(_grid.CellToWorld(_digTarget), dt);
 
-            _digTimer += dt;
+            _digTimer += dt * Pace;
             if (_digTimer < DigDuration) return;
 
             int gold = _grid.DigOut(_digTarget.x, _digTarget.y);
@@ -239,7 +229,6 @@ namespace DK
 
             if (CarriedGold > 0)
             {
-                UpdateCarryIcon();
                 _haulHasTarget = false;
                 _haulWaitTimer = 0f;
                 State = ImpState.HaulGold;
@@ -266,7 +255,6 @@ namespace DK
                 // topped the tile up while we were walking.
                 int banked = _resources != null ? _resources.Bank(_haulTarget, CarriedGold) : 0;
                 CarriedGold -= banked;
-                UpdateCarryIcon();
 
                 _haulHasTarget = false;
                 _repathCooldown = banked > 0 ? 0f : 0.5f;
@@ -289,7 +277,6 @@ namespace DK
                 if (_loose != null) _loose.Drop(CurrentCell, CarriedGold);
                 if (_resources != null) _resources.ReportSpill(CarriedGold);
                 CarriedGold = 0;
-                UpdateCarryIcon();
 
                 _haulWaitTimer = 0f;
                 _repathCooldown = 0f;
@@ -337,7 +324,6 @@ namespace DK
             }
 
             CarriedGold += picked;
-            UpdateCarryIcon();
 
             _haulHasTarget = false;
             _haulWaitTimer = 0f;
@@ -362,21 +348,22 @@ namespace DK
         // ---------------------------------------------------------------- helpers
 
         /// <summary>
-        /// Picks the nearest queued tile we can actually reach, and paths to the walkable
-        /// tile next to it. Candidates are tried in order of distance, so the first success
-        /// is the cheapest one worth taking.
+        /// Picks the queued tile with the shortest walk to it. One flood from where the imp is
+        /// standing prices every tile on the map, so a hundred marks cost the same as one —
+        /// the old search ran A* per mark and side, and a big unreachable selection meant
+        /// hundreds of full-map failures per imp, several times a second.
         /// </summary>
         bool TrySelectDigTarget()
         {
             if (_grid.QueuedCount == 0) return false;
 
-            var from = CurrentCell;
+            Pathfinder.Flood(_grid, CurrentCell);
 
-            _queuedScratch.Clear();
-            foreach (var cell in _grid.QueuedTiles) _queuedScratch.Add(cell);
-            _queuedScratch.Sort((a, b) => Manhattan(from, a).CompareTo(Manhattan(from, b)));
+            var bestTarget = default(Vector2Int);
+            var bestStand = default(Vector2Int);
+            int best = int.MaxValue;
 
-            foreach (var target in _queuedScratch)
+            foreach (var target in _grid.QueuedTiles)
             {
                 if (!_grid.IsDiggable(target.x, target.y)) continue;
                 if (_grid.IsClaimedByOther(target, this)) continue;
@@ -384,21 +371,21 @@ namespace DK
                 for (int i = 0; i < Neighbours.Length; i++)
                 {
                     var stand = target + Neighbours[i];
-                    if (!_grid.IsWalkable(stand)) continue;
-                    if (!Pathfinder.TryFindPath(_grid, from, stand, _candidatePath)) continue;
+                    int distance = Pathfinder.FloodDistance(stand);
+                    if (distance < 0 || distance >= best) continue;
 
-                    if (!_grid.TryClaimTile(target, this)) break;
-
-                    _path.Clear();
-                    _path.AddRange(_candidatePath);
-                    _pathIndex = 0;
-                    _digTarget = target;
-                    HasDigTarget = true;
-                    return true;
+                    best = distance;
+                    bestTarget = target;
+                    bestStand = stand;
                 }
             }
 
-            return false;
+            if (best == int.MaxValue || !_grid.TryClaimTile(bestTarget, this)) return false;
+
+            CommitFloodPath(bestStand);
+            _digTarget = bestTarget;
+            HasDigTarget = true;
+            return true;
         }
 
         /// <summary>
@@ -411,24 +398,13 @@ namespace DK
             if (_loose == null || _loose.Total <= 0) return false;
             if (_rooms == null || _rooms.FreeCapacity <= 0) return false;
 
-            var from = CurrentCell;
-            _loose.CollectPiles(from, this, _looseScratch);
+            _loose.CollectPiles(CurrentCell, this, _looseScratch);
+            if (!TryNearest(_looseScratch, out var cell) || !_loose.TryClaim(cell, this)) return false;
 
-            foreach (var cell in _looseScratch)
-            {
-                if (!_grid.IsWalkable(cell)) continue;
-                if (!Pathfinder.TryFindPath(_grid, from, cell, _candidatePath)) continue;
-                if (!_loose.TryClaim(cell, this)) continue;
-
-                _path.Clear();
-                _path.AddRange(_candidatePath);
-                _pathIndex = 0;
-                _fetchTarget = cell;
-                _hasFetchTarget = true;
-                return true;
-            }
-
-            return false;
+            CommitFloodPath(cell);
+            _fetchTarget = cell;
+            _hasFetchTarget = true;
+            return true;
         }
 
         void ReleaseFetchTarget()
@@ -444,22 +420,39 @@ namespace DK
         {
             if (_rooms == null) return false;
 
-            var from = CurrentCell;
-            _rooms.CollectDepositCells(from, _depositScratch);
+            _rooms.CollectDepositCells(CurrentCell, _depositScratch);
+            if (!TryNearest(_depositScratch, out var cell)) return false;
 
-            foreach (var cell in _depositScratch)
+            CommitFloodPath(cell);
+            _haulTarget = cell;
+            return true;
+        }
+
+        /// <summary>The cell with the shortest walk to it, or false when none can be reached.</summary>
+        bool TryNearest(List<Vector2Int> cells, out Vector2Int nearest)
+        {
+            nearest = default;
+            if (cells.Count == 0) return false;
+
+            Pathfinder.Flood(_grid, CurrentCell);
+
+            int best = int.MaxValue;
+            for (int i = 0; i < cells.Count; i++)
             {
-                if (!_grid.IsWalkable(cell)) continue;
-                if (!Pathfinder.TryFindPath(_grid, from, cell, _candidatePath)) continue;
+                int distance = Pathfinder.FloodDistance(cells[i]);
+                if (distance < 0 || distance >= best) continue;
 
-                _path.Clear();
-                _path.AddRange(_candidatePath);
-                _pathIndex = 0;
-                _haulTarget = cell;
-                return true;
+                best = distance;
+                nearest = cells[i];
             }
 
-            return false;
+            return best != int.MaxValue;
+        }
+
+        void CommitFloodPath(Vector2Int goal)
+        {
+            Pathfinder.FloodPath(goal, _path);
+            _pathIndex = 0;
         }
 
         void ReleaseTarget()
@@ -499,7 +492,7 @@ namespace DK
                     continue;
                 }
 
-                float step = MoveSpeed * dt;
+                float step = MoveSpeed * Pace * dt;
                 if (flatDelta.magnitude <= step)
                 {
                     transform.position = new Vector3(waypoint.x, position.y, waypoint.z);
@@ -524,30 +517,43 @@ namespace DK
             transform.rotation = Quaternion.Slerp(transform.rotation, wanted, 1f - Mathf.Exp(-TurnSpeed * dt));
         }
 
-        void UpdateCarryIcon()
+        // ---------------------------------------------------------------- the player's hand
+
+        /// <summary>Digging and walking pace while the sting of a slap lasts.</summary>
+        float Pace => _hustle > 0f ? CreatureAI.SlapSpeed : 1f;
+
+        /// <summary>How far through the current tile it is, 0 to 1.</summary>
+        public float DigProgress => State == ImpState.Digging ? Mathf.Clamp01(_digTimer / DigDuration) : 0f;
+
+        public bool IsHeld => State == ImpState.Held;
+
+        public bool CanBeGrabbed => !IsHeld;
+
+        /// <summary>Lifts it off the floor. Its claims go back, so the crew picks the work up.</summary>
+        public void PickUp()
         {
-            if (_carryIcon != null) _carryIcon.gameObject.SetActive(CarriedGold > 0);
+            if (IsHeld) return;
+
+            ReleaseTarget();
+            ReleaseFetchTarget();
+            _path.Clear();
+            _pathIndex = 0;
+            _haulHasTarget = false;
+            State = ImpState.Held;
         }
 
-        void AnimateBody(float dt)
+        public void DropAt(Vector2Int cell)
         {
-            if (_body == null) return;
+            if (!IsHeld) return;
 
-            // Cheap readability cue: bob fast while digging, gently while walking.
-            float amplitude = State == ImpState.Digging ? 0.14f : 0.05f;
-            float frequency = State == ImpState.Digging ? 14f : 6f;
-            bool moving = State == ImpState.MoveToTarget ||
-                          State == ImpState.ReturnToBase ||
-                          State == ImpState.HaulGold;
-
-            if (State == ImpState.Digging || moving) _bobPhase += dt * frequency;
-            else _bobPhase = Mathf.MoveTowards(_bobPhase, 0f, dt * 4f);
-
-            float offset = Mathf.Abs(Mathf.Sin(_bobPhase)) * amplitude;
-            _body.localPosition = new Vector3(_body.localPosition.x, _bodyBaseY + offset, _body.localPosition.z);
+            transform.position = _grid.CellToWorld(cell);
+            State = ImpState.Idle;
+            _repathCooldown = 0.3f;
         }
 
-        static int Manhattan(Vector2Int a, Vector2Int b) =>
-            Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y);
+        public void Slap()
+        {
+            if (!IsHeld) _hustle = CreatureAI.SlapSeconds;
+        }
     }
 }

@@ -50,6 +50,17 @@ namespace DK
 
         public void Unregister(ICombatant combatant) => _combatants.Remove(combatant);
 
+        /// <summary>
+        /// Whether it can still be fought. A creature lifted off the floor by the player is
+        /// alive and not on the battlefield, and whoever was swinging at it has to let go.
+        /// </summary>
+        public bool IsPresent(ICombatant combatant) => _combatants.Contains(combatant);
+
+        /// <summary>Raised on every blow landed. Carries who took it and how much.</summary>
+        public event System.Action<ICombatant, int> HitLanded;
+
+        public void ReportHit(ICombatant victim, int amount) => HitLanded?.Invoke(victim, amount);
+
         public int CountOf(Side side)
         {
             int count = 0;

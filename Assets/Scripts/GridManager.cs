@@ -5,9 +5,8 @@ using UnityEngine;
 namespace DK
 {
     /// <summary>
-    /// Owns the tile grid: state, dig queue and the block visuals.
-    /// Everything (arrays, meshes, materials) is built at runtime from Configure() —
-    /// there is nothing to wire in the Inspector.
+    /// Owns the tile grid: state, dig queue and what is joined to what. Draws nothing — the
+    /// view layer listens to the events here and builds its own meshes.
     /// </summary>
     public class GridManager : MonoBehaviour
     {
@@ -28,27 +27,27 @@ namespace DK
 
         TileState[,,] _states;
         bool[,,] _marked;
-        GameObject[,,] _blocks;
-        Renderer[,,] _renderers;
-
         readonly HashSet<Vector2Int> _queued = new HashSet<Vector2Int>();
 
         // Which digger has taken responsibility for which queued tile. Without this, every
         // idle imp picks the same nearest tile and they all walk to it together.
         readonly Dictionary<Vector2Int, object> _claims = new Dictionary<Vector2Int, object>();
-        MaterialPropertyBlock _propertyBlock;
-
-        Material _blockMaterial;
-        Material _floorMaterial;
-
-        static readonly Color RockColor = new Color(0.56f, 0.53f, 0.48f);
-        static readonly Color GoldColor = new Color(0.92f, 0.74f, 0.16f);
-        static readonly Color MarkedRockColor = new Color(0.85f, 0.38f, 0.12f);
-        static readonly Color MarkedGoldColor = new Color(1.00f, 0.55f, 0.10f);
-        static readonly Color FloorColor = new Color(0.19f, 0.17f, 0.16f);
 
         /// <summary>Raised whenever a tile's state or dig-mark changes (x, z).</summary>
         public event Action<int, int> TileChanged;
+
+        /// <summary>
+        /// Raised when a tile stops being solid, with what it used to be. Separate from
+        /// <see cref="TileChanged"/> because rubble, sound and light only care about this one.
+        /// </summary>
+        public event Action<int, int, TileState> TileDug;
+
+        /// <summary>Goes up every time the floor plan changes, so routes can be cached on it.</summary>
+        public int DugVersion { get; private set; }
+
+        bool[] _connected;
+        int[] _floodQueue;
+        int _connectedVersion = -1;
 
         /// <summary>Number of tiles currently queued for digging.</summary>
         public int QueuedCount => _queued.Count;
@@ -64,18 +63,9 @@ namespace DK
 
             _states = new TileState[Width, Height, Depth];
             _marked = new bool[Width, Height, Depth];
-            _blocks = new GameObject[Width, Height, Depth];
-            _renderers = new Renderer[Width, Height, Depth];
-            _propertyBlock = new MaterialPropertyBlock();
-
-            _blockMaterial = MaterialLibrary.CreateLit("DK_Block", Color.white);
-            _floorMaterial = MaterialLibrary.CreateLit("DK_Floor", FloorColor);
-
             BaseCell = new Vector2Int(Width / 2, Depth / 2);
 
             Generate(seed, goldChance);
-            BuildFloor();
-            BuildBlocks();
             CarveStartingChamber(startingChamberRadius);
         }
 
@@ -85,47 +75,6 @@ namespace DK
             for (int x = 0; x < Width; x++)
             for (int z = 0; z < Depth; z++)
                 _states[x, 0, z] = rng.NextDouble() < goldChance ? TileState.GoldSeam : TileState.Rock;
-        }
-
-        void BuildFloor()
-        {
-            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            floor.name = "Floor";
-            Destroy(floor.GetComponent<Collider>());
-            floor.transform.SetParent(transform, false);
-            floor.transform.localScale = new Vector3(Width * TileSize, 0.2f, Depth * TileSize);
-            floor.transform.localPosition = new Vector3(Width * TileSize * 0.5f, -0.1f, Depth * TileSize * 0.5f);
-            floor.GetComponent<Renderer>().sharedMaterial = _floorMaterial;
-        }
-
-        void BuildBlocks()
-        {
-            var blocksRoot = new GameObject("Blocks").transform;
-            blocksRoot.SetParent(transform, false);
-
-            for (int x = 0; x < Width; x++)
-            for (int z = 0; z < Depth; z++)
-            {
-                var block = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                block.name = $"Block_{x}_{z}";
-                // Picking is done with a maths plane raycast, so colliders are dead weight.
-                Destroy(block.GetComponent<Collider>());
-                block.transform.SetParent(blocksRoot, false);
-                // Slightly under a full tile, so the dark floor shows through as a seam and
-                // the rock reads as blocks. With cast shadows off there is nothing else to
-                // separate one block top from the next: they share a normal and a colour, and
-                // a field of them came out as one flat sheet.
-                block.transform.localScale = new Vector3(TileSize * BlockInset, BlockHeight,
-                                                         TileSize * BlockInset);
-                block.transform.localPosition = CellToWorld(x, z) + Vector3.up * (BlockHeight * 0.5f);
-
-                var renderer = block.GetComponent<Renderer>();
-                renderer.sharedMaterial = _blockMaterial;
-
-                _blocks[x, 0, z] = block;
-                _renderers[x, 0, z] = renderer;
-                ApplyTint(x, z);
-            }
         }
 
         /// <summary>
@@ -144,7 +93,7 @@ namespace DK
                 _marked[x, 0, z] = false;
                 _queued.Remove(new Vector2Int(x, z));
                 _claims.Remove(new Vector2Int(x, z));
-                if (_blocks[x, 0, z] != null) _blocks[x, 0, z].SetActive(false);
+                DugVersion++;
                 TileChanged?.Invoke(x, z);
             }
         }
@@ -158,7 +107,7 @@ namespace DK
                 if (!InBounds(x, z)) continue;
                 _states[x, 0, z] = TileState.Dug;
                 _marked[x, 0, z] = false;
-                if (_blocks[x, 0, z] != null) _blocks[x, 0, z].SetActive(false);
+                DugVersion++;
                 TileChanged?.Invoke(x, z);
             }
         }
@@ -205,7 +154,6 @@ namespace DK
 
             _marked[x, 0, z] = true;
             _queued.Add(new Vector2Int(x, z));
-            ApplyTint(x, z);
             TileChanged?.Invoke(x, z);
             return true;
         }
@@ -217,7 +165,6 @@ namespace DK
             _marked[x, 0, z] = false;
             _queued.Remove(new Vector2Int(x, z));
             _claims.Remove(new Vector2Int(x, z));
-            ApplyTint(x, z);
             TileChanged?.Invoke(x, z);
             return true;
         }
@@ -248,94 +195,90 @@ namespace DK
         {
             if (!IsDiggable(x, z)) return 0;
 
-            int gold = _states[x, 0, z] == TileState.GoldSeam ? GoldPerSeam : 0;
+            var was = _states[x, 0, z];
+            int gold = was == TileState.GoldSeam ? GoldPerSeam : 0;
 
             _states[x, 0, z] = TileState.Dug;
             _marked[x, 0, z] = false;
             _queued.Remove(new Vector2Int(x, z));
             _claims.Remove(new Vector2Int(x, z));
-            if (_blocks[x, 0, z] != null) _blocks[x, 0, z].SetActive(false);
+            DugVersion++;
 
             TileChanged?.Invoke(x, z);
+            TileDug?.Invoke(x, z, was);
             return gold;
         }
 
-        // ---------------------------------------------------------------- visuals
+        // ---------------------------------------------------------------- connectivity
 
-        /// <summary>Deterministic per-tile brightness, so the same map always looks the same.</summary>
-        static float CellShade(int x, int z)
-        {
-            int hash = (x * 73856093) ^ (z * 19349663);
-            hash = (hash ^ (hash >> 13)) * 1274126177;
-            return 0.94f + ((hash >> 16) & 0xFF) / 255f * 0.12f;
-        }
-
-        void ApplyTint(int x, int z)
-        {
-            var renderer = _renderers[x, 0, z];
-            if (renderer == null) return;
-
-            bool gold = _states[x, 0, z] == TileState.GoldSeam;
-            Color color = _marked[x, 0, z]
-                ? (gold ? MarkedGoldColor : MarkedRockColor)
-                : (gold ? GoldColor : RockColor);
-
-            // A few per cent of brightness either way, fixed per tile. Enough that a wall of
-            // rock has texture rather than being one colour across a third of the screen.
-            float shade = CellShade(x, z);
-            color = new Color(color.r * shade, color.g * shade, color.b * shade, color.a);
-
-            renderer.GetPropertyBlock(_propertyBlock);
-            MaterialLibrary.SetColor(_propertyBlock, color);
-            renderer.SetPropertyBlock(_propertyBlock);
-        }
-
-        /// <summary>Top surface height of a tile, used for placing the hover cursor.</summary>
         /// <summary>
-        /// Blocks currently standing. Counted rather than tracked because it exists to answer
-        /// one question when a build looks wrong: is the far half of the map missing, or just
-        /// out of frame?
+        /// True when a dug route joins this tile to the heart. One flood answers it for the
+        /// whole map and is only repeated after something has been dug, where asking A* for the
+        /// portal and the hero gate used to cost two searches every single frame.
         /// </summary>
+        public bool IsConnectedToBase(int x, int z)
+        {
+            if (!InBounds(x, z)) return false;
+            if (_connectedVersion != DugVersion) FloodFromBase();
+            return _connected[z * Width + x];
+        }
+
+        public bool IsConnectedToBase(Vector2Int cell) => IsConnectedToBase(cell.x, cell.y);
+
+        void FloodFromBase()
+        {
+            int count = Width * Depth;
+            if (_connected == null || _connected.Length != count)
+            {
+                _connected = new bool[count];
+                _floodQueue = new int[count];
+            }
+
+            Array.Clear(_connected, 0, count);
+            _connectedVersion = DugVersion;
+            if (!IsWalkable(BaseCell)) return;
+
+            int head = 0, tail = 0;
+            _connected[BaseCell.y * Width + BaseCell.x] = true;
+            _floodQueue[tail++] = BaseCell.y * Width + BaseCell.x;
+
+            while (head < tail)
+            {
+                int index = _floodQueue[head++];
+                int x = index % Width, z = index / Width;
+                Visit(x + 1, z, ref tail);
+                Visit(x - 1, z, ref tail);
+                Visit(x, z + 1, ref tail);
+                Visit(x, z - 1, ref tail);
+            }
+        }
+
+        void Visit(int x, int z, ref int tail)
+        {
+            if (!IsWalkable(x, z)) return;
+
+            int index = z * Width + x;
+            if (_connected[index]) return;
+
+            _connected[index] = true;
+            _floodQueue[tail++] = index;
+        }
+
+        /// <summary>Tiles not dug out yet, for the F1 readout.</summary>
         public int StandingBlocks
         {
             get
             {
-                if (_blocks == null) return 0;
-
                 int standing = 0;
                 for (int x = 0; x < Width; x++)
                 for (int z = 0; z < Depth; z++)
-                    if (_blocks[x, 0, z] != null && _blocks[x, 0, z].activeSelf) standing++;
+                    if (_states[x, 0, z] != TileState.Dug) standing++;
 
                 return standing;
             }
         }
 
-        /// <summary>
-        /// Blocks the camera actually accepted for drawing this frame. Standing but not
-        /// visible means something culled them; standing and visible means they are being
-        /// drawn and the problem is how they are shaded. Those two have no fix in common,
-        /// which is why the count is split.
-        /// </summary>
-        public int VisibleBlocks
-        {
-            get
-            {
-                if (_renderers == null) return 0;
-
-                int visible = 0;
-                for (int x = 0; x < Width; x++)
-                for (int z = 0; z < Depth; z++)
-                {
-                    var renderer = _renderers[x, 0, z];
-                    if (renderer != null && renderer.isVisible &&
-                        _blocks[x, 0, z] != null && _blocks[x, 0, z].activeSelf) visible++;
-                }
-
-                return visible;
-            }
-        }
-
+        /// <summary>Top surface height of a tile, used for placing the hover cursor.</summary>
         public float SurfaceHeight(int x, int z) => IsWalkable(x, z) ? 0f : BlockHeight;
     }
 }

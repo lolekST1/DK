@@ -88,6 +88,79 @@ namespace DK
             return false;
         }
 
+        // ---------------------------------------------------------------- flood
+
+        static int[] _floodDistance;
+        static int[] _floodFrom;
+        static int[] _floodQueue;
+        static int _floodWidth, _floodDepth;
+
+        /// <summary>
+        /// Walking distance from one cell to everywhere at once. The answer to "which of these
+        /// is nearest", where running A* per candidate costs a search each — and the worst one,
+        /// a search of the whole reachable map, for every candidate that turns out walled off.
+        /// Every step costs the same here, so a plain breadth-first queue is already optimal.
+        /// </summary>
+        public static void Flood(GridManager grid, Vector2Int start)
+        {
+            int count = grid.Width * grid.Depth;
+            if (_floodDistance == null || _floodDistance.Length != count)
+            {
+                _floodDistance = new int[count];
+                _floodFrom = new int[count];
+                _floodQueue = new int[count];
+            }
+
+            _floodWidth = grid.Width;
+            _floodDepth = grid.Depth;
+            for (int i = 0; i < count; i++) _floodDistance[i] = -1;
+
+            if (!grid.IsWalkable(start)) return;
+
+            int head = 0, tail = 0;
+            int first = start.y * _floodWidth + start.x;
+            _floodDistance[first] = 0;
+            _floodFrom[first] = -1;
+            _floodQueue[tail++] = first;
+
+            while (head < tail)
+            {
+                int current = _floodQueue[head++];
+                var cell = new Vector2Int(current % _floodWidth, current / _floodWidth);
+
+                for (int i = 0; i < Neighbours.Length; i++)
+                {
+                    var next = cell + Neighbours[i];
+                    if (!grid.IsWalkable(next)) continue;
+
+                    int index = next.y * _floodWidth + next.x;
+                    if (_floodDistance[index] >= 0) continue;
+
+                    _floodDistance[index] = _floodDistance[current] + 1;
+                    _floodFrom[index] = current;
+                    _floodQueue[tail++] = index;
+                }
+            }
+        }
+
+        /// <summary>Steps from the last flood's start, or -1 when there is no way there.</summary>
+        public static int FloodDistance(Vector2Int cell) =>
+            cell.x < 0 || cell.y < 0 || cell.x >= _floodWidth || cell.y >= _floodDepth
+                ? -1
+                : _floodDistance[cell.y * _floodWidth + cell.x];
+
+        /// <summary>The route the last flood found, both endpoints included.</summary>
+        public static void FloodPath(Vector2Int goal, List<Vector2Int> result)
+        {
+            result.Clear();
+            if (FloodDistance(goal) < 0) return;
+
+            for (int i = goal.y * _floodWidth + goal.x; i != -1; i = _floodFrom[i])
+                result.Add(new Vector2Int(i % _floodWidth, i / _floodWidth));
+
+            result.Reverse();
+        }
+
         static void Reconstruct(int current, List<Vector2Int> result)
         {
             while (current != -1)

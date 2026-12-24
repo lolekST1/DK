@@ -1,0 +1,423 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace DK
+{
+    /// <summary>
+    /// The body of anything that walks. It only ever reads the AI it follows, and it is not a
+    /// child of it: a manager destroys its creature the instant it dies, and the body still has
+    /// falling over to do.
+    /// </summary>
+    public class ActorView : MonoBehaviour
+    {
+        public static readonly List<ActorView> All = new List<ActorView>();
+
+        static Shader _shader;
+
+        public Component Source { get; private set; }
+
+        /// <summary>Where the hand is carrying it, while it is.</summary>
+        public Vector3 HeldAt;
+
+        ImpAI _imp;
+        CreatureAI _creature;
+        HeroAI _hero;
+        ModelKind _kind;
+        Fx _fx;
+
+        Transform _rig, _body, _head, _armL, _armR, _legL, _legR, _sack;
+        Material _material;
+        Color _tint;
+        float _baseScale, _height;
+
+        Vector3 _last;
+        float _speed, _phase, _swing = 1f, _flash, _dying, _landing = 1f, _chipTimer, _moteTimer;
+        int _seenSwings;
+        bool _dead, _gone;
+
+        /// <summary>Raised when a pick lands on rock. Sound and rubble hang off it.</summary>
+        public static event System.Action<ImpAI> PickLanded;
+
+        public static ActorView Create(Component source, ModelKind kind, Transform parent, Fx fx, Color tint)
+        {
+            var go = new GameObject(kind + " body");
+            go.transform.SetParent(parent, false);
+            var view = go.AddComponent<ActorView>();
+            view.Source = source;
+            view._imp = source as ImpAI;
+            view._creature = source as CreatureAI;
+            view._hero = source as HeroAI;
+            view._kind = kind;
+            view._fx = fx;
+            view._tint = tint;
+            view.Build();
+            return view;
+        }
+
+        public static ActorView Of(object source)
+        {
+            for (int i = 0; i < All.Count; i++)
+                if (ReferenceEquals(All[i].Source, source)) return All[i];
+
+            return null;
+        }
+
+        void OnEnable() => All.Add(this);
+
+        void OnDisable() => All.Remove(this);
+
+        void OnDestroy() => Destroy(_material);
+
+        // Subscribers from the last run must not hear about this one.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            All.Clear();
+            PickLanded = null;
+        }
+
+        void Build()
+        {
+            if (_shader == null) _shader = Resources.Load<Shader>("Shaders/DKEntity");
+            _material = new Material(_shader);
+            _material.SetColor("_Tint", _tint);
+
+            var model = Models.Get(_kind);
+            _baseScale = model.Scale;
+            _height = model.Height;
+
+            _rig = new GameObject("Rig").transform;
+            _rig.SetParent(transform, false);
+            _body = AddPart("Body", model.Body, _rig);
+            _head = AddPart("Head", model.Head, _body, model.Body.Joint);
+            _armL = AddPart("ArmL", model.ArmL, _body, model.Body.Joint);
+            _armR = AddPart("ArmR", model.ArmR, _body, model.Body.Joint);
+            _legL = AddPart("LegL", model.LegL, _rig);
+            _legR = AddPart("LegR", model.LegR, _rig);
+
+            if (_kind == ModelKind.Imp || _kind == ModelKind.Knight)
+            {
+                _sack = AddPart("Sack", new Models.Part { Mesh = Models.Sack, Joint = new Vector3(0f, _kind == ModelKind.Imp ? 0.36f : 0.52f, -0.14f) },
+                                _body, model.Body.Joint);
+                _sack.gameObject.SetActive(false);
+            }
+
+            transform.position = _last = Source.transform.position;
+            transform.rotation = Source.transform.rotation;
+            transform.localScale = Vector3.one * 0.01f;
+        }
+
+        Transform AddPart(string name, Models.Part part, Transform parent, Vector3 parentJoint = default)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = part.Joint - parentJoint;
+            if (part.Mesh == null) return go.transform;
+
+            go.AddComponent<MeshFilter>().sharedMesh = part.Mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = _material;
+            return go.transform;
+        }
+
+        // ---------------------------------------------------------------- what others need to know
+
+        public Vector3 Top => transform.position + Vector3.up * (_height * transform.localScale.y + 0.10f);
+
+        public Vector3 Chest => transform.position + Vector3.up * (_height * 0.5f * transform.localScale.y);
+
+        public bool ShowsBar(out float health, out int level, out bool hostile)
+        {
+            health = 1f;
+            level = 0;
+            hostile = _hero != null;
+            if (_dead || _gone || Source == null) return false;
+
+            if (_hero != null)
+            {
+                health = _hero.Health / (float)Mathf.Max(1, _hero.MaxHealth);
+                return true;
+            }
+
+            if (_creature == null) return false;
+            health = _creature.Health / (float)Mathf.Max(1, _creature.MaxHealth);
+            level = _creature.Level;
+            return health < 1f || level > 1;
+        }
+
+        public void Hit() => _flash = 1f;
+
+        // ---------------------------------------------------------------- every frame
+
+        void LateUpdate()
+        {
+            if (_dead || _gone || Source == null)
+            {
+                TickLeaving();
+                return;
+            }
+
+            float dt = Time.deltaTime;
+            bool held = (_imp != null && _imp.IsHeld) || (_creature != null && _creature.IsHeld);
+
+            if (_creature != null && !_creature.IsAlive || _hero != null && _hero.Health <= 0)
+            {
+                _dead = true;
+                if (_fx != null) _fx.Burst(FxKind.Dust, transform.position + Vector3.up * 0.1f, 6, new Color(0.25f, 0.22f, 0.2f, 0.5f), 0.7f, 0.3f, 1f, 0.2f);
+                return;
+            }
+
+            if (held)
+            {
+                Dangle();
+                return;
+            }
+
+            var at = Source.transform.position;
+            if (_landing <= 0f) _last = at;     // just dropped: that was not walking
+            if (dt > 0f)
+            {
+                var moved = at - _last;
+                moved.y = 0f;
+                _speed = Mathf.Lerp(_speed, moved.magnitude / dt, 1f - Mathf.Exp(-12f * dt));
+                _last = at;
+            }
+
+            _landing = Mathf.Min(1f, _landing + dt * 4f);
+            at.y = (1f - _landing) * (1f - _landing) * 0.8f;
+            transform.position = at;
+            transform.rotation = Source.transform.rotation;
+
+            float size = _baseScale * (_creature != null ? 1f + 0.07f * (_creature.Level - 1) : 1f);
+            float squash = _landing < 1f ? 0.8f + 0.2f * _landing : 1f;
+            transform.localScale = Vector3.Lerp(transform.localScale, new Vector3(size, size * squash, size),
+                                                1f - Mathf.Exp(-9f * Mathf.Max(dt, 0.0001f)));
+
+            Animate(dt);
+            Colour(Time.unscaledDeltaTime);
+        }
+
+        void Animate(float dt)
+        {
+            float walk = Mathf.Clamp01(_speed / 1.2f);
+            _phase += _speed * dt * (_kind == ModelKind.Beetle ? 16f : _kind == ModelKind.Troll || _kind == ModelKind.Lord ? 7.5f : 11f);
+            float step = Mathf.Sin(_phase);
+            float breathe = Mathf.Sin(DungeonLight.Clock * 2.1f + GetInstanceSeed());
+
+            int swings = _creature != null ? _creature.Swings : _hero != null ? _hero.Swings : 0;
+            if (swings != _seenSwings)
+            {
+                _seenSwings = swings;
+                _swing = 0f;
+            }
+
+            _swing = Mathf.Min(1f, _swing + dt * 2.6f);
+            // Wind up for a third of it, then come down fast.
+            float strike = _swing < 0.3f ? -_swing / 0.3f * 0.7f : Mathf.Lerp(1f, 0f, (_swing - 0.3f) / 0.7f);
+            if (_swing >= 1f) strike = 0f;
+
+            var bodyPos = _bodyHome;
+            float lean = walk * 9f, armSwing = step * 34f * walk;
+            var right = Quaternion.Euler(armSwing, 0f, 0f);
+            var left = Quaternion.Euler(-armSwing, 0f, 0f);
+            var head = Quaternion.Euler(breathe * 2f, Mathf.Sin(DungeonLight.Clock * 0.7f + GetInstanceSeed() * 3f) * 16f * (1f - walk), 0f);
+            _rig.localPosition = Vector3.zero;
+            _rig.localRotation = Quaternion.identity;
+
+            switch (_kind)
+            {
+                case ModelKind.Fly:
+                {
+                    float beat = Mathf.Sin(DungeonLight.Clock * 62f) * 48f;
+                    left = Quaternion.Euler(0f, 0f, -beat - 12f);
+                    right = Quaternion.Euler(0f, 0f, beat + 12f);
+                    _rig.localPosition = Vector3.up * (breathe * 0.05f);
+                    lean = walk * 18f + Mathf.Max(0f, strike) * 40f;
+                    _rig.localPosition += Vector3.forward * (Mathf.Max(0f, strike) * 0.25f);
+                    break;
+                }
+                case ModelKind.Beetle:
+                    lean = -Mathf.Max(0f, strike) * 14f;
+                    bodyPos.y += Mathf.Abs(step) * 0.012f * walk + breathe * 0.004f;
+                    _rig.localPosition = Vector3.forward * (strike * 0.18f);
+                    head = Quaternion.Euler(-strike * 22f, Mathf.Sin(DungeonLight.Clock * 1.3f + GetInstanceSeed()) * 9f, 0f);
+                    break;
+                default:
+                    bodyPos.y += Mathf.Abs(step) * 0.028f * walk + breathe * 0.005f;
+                    if (strike != 0f)
+                    {
+                        right = Quaternion.Euler(strike < 0f ? strike * 190f : -130f * strike + 40f, 0f, 0f);
+                        lean += strike * 14f;
+                        _rig.localPosition = Vector3.forward * (Mathf.Max(0f, strike) * 0.10f);
+                    }
+                    else if (_swing >= 1f && walk < 0.1f) right = Quaternion.Euler(-14f + breathe * 3f, 0f, 0f);
+                    break;
+            }
+
+            bool resting = false;
+
+            if (_imp != null)
+            {
+                if (_imp.State == ImpState.Digging)
+                {
+                    // One full swing every 0.42 s, landing at the bottom of it.
+                    float before = _chipTimer;
+                    _chipTimer += dt / 0.42f;
+                    float t = _chipTimer % 1f;
+                    float lift = t < 0.62f ? Mathf.SmoothStep(0f, 1f, t / 0.62f) : 1f - (t - 0.62f) / 0.38f;
+                    right = Quaternion.Euler(-150f * lift + 20f, 0f, 0f);
+                    left = Quaternion.Euler(-120f * lift + 5f, 0f, 20f);
+                    lean = 16f - lift * 26f;
+                    if ((int)before != (int)_chipTimer) PickLanded?.Invoke(_imp);
+                }
+
+                bool loaded = _imp.CarriedGold > 0;
+                if (_sack.gameObject.activeSelf != loaded) _sack.gameObject.SetActive(loaded);
+                if (loaded)
+                {
+                    lean += 13f;
+                    left = Quaternion.Euler(-150f, 0f, 18f);
+                }
+            }
+
+            if (_creature != null)
+            {
+                if (_creature.State == CreatureState.Sleeping)
+                {
+                    resting = true;
+                    _moteTimer -= dt;
+                    if (_moteTimer <= 0f && _fx != null)
+                    {
+                        _moteTimer = 0.7f;
+                        bool mending = _creature.Health < _creature.MaxHealth;
+                        _fx.Burst(FxKind.Motes, Chest, 1, mending ? new Color(0.25f, 1.1f, 0.4f, 0.8f) : new Color(0.35f, 0.5f, 1.1f, 0.6f), 0.25f, 0.09f, 1.8f, 1f);
+                    }
+                }
+                else if (_creature.State == CreatureState.Training)
+                {
+                    _phase += dt * 7f;
+                    float jab = Mathf.Max(0f, Mathf.Sin(_phase));
+                    right = Quaternion.Euler(-110f * jab, 0f, 0f);
+                    _rig.localPosition += Vector3.forward * (jab * 0.10f);
+                    lean += jab * 12f;
+                    if (_kind == ModelKind.Beetle) head = Quaternion.Euler(-22f * jab, 0f, 0f);
+                }
+            }
+
+            if (_hero != null && _sack != null)
+            {
+                bool loaded = _hero.CarriedGold > 0;
+                if (_sack.gameObject.activeSelf != loaded) _sack.gameObject.SetActive(loaded);
+            }
+
+            if (resting)
+            {
+                if (_kind == ModelKind.Beetle || _kind == ModelKind.Fly)
+                {
+                    bodyPos.y = _bodyHome.y * 0.55f + breathe * 0.008f;
+                    if (_kind == ModelKind.Fly)
+                    {
+                        _rig.localPosition = Vector3.down * 0.24f;
+                        left = Quaternion.Euler(0f, 42f, -8f);
+                        right = Quaternion.Euler(0f, -42f, 8f);
+                    }
+                }
+                else
+                {
+                    _rig.localRotation = Quaternion.Euler(-82f, 0f, 0f);
+                    _rig.localPosition = new Vector3(0f, 0.17f, 0.32f);
+                    bodyPos.y += breathe * 0.006f;
+                }
+
+                lean = 0f;
+            }
+
+            _body.localPosition = bodyPos;
+            _body.localRotation = Quaternion.Euler(lean, 0f, step * 2.5f * walk);
+            _head.localRotation = head;
+            _armL.localRotation = left;
+            _armR.localRotation = right;
+
+            float legs = 36f * walk;
+            if (_kind == ModelKind.Beetle)
+            {
+                _legL.localRotation = Quaternion.Euler(0f, step * 17f * walk, Mathf.Cos(_phase) * 6f * walk);
+                _legR.localRotation = Quaternion.Euler(0f, -step * 17f * walk, -Mathf.Cos(_phase) * 6f * walk);
+            }
+            else if (_kind == ModelKind.Fly)
+            {
+                _legL.localRotation = _legR.localRotation = Quaternion.Euler(walk * 25f + breathe * 6f, 0f, 0f);
+            }
+            else
+            {
+                _legL.localRotation = Quaternion.Euler(-step * legs, 0f, 0f);
+                _legR.localRotation = Quaternion.Euler(step * legs, 0f, 0f);
+            }
+        }
+
+        Vector3 _bodyHome => Models.Get(_kind).Body.Joint;
+
+        float GetInstanceSeed() => (transform.GetSiblingIndex() * 1.618f) % 6.28f;
+
+        void Dangle()
+        {
+            _landing = 0f;
+            _speed = 0f;
+            transform.position = Vector3.Lerp(transform.position, HeldAt - Vector3.up * (_height * _baseScale), 1f - Mathf.Exp(-22f * Time.unscaledDeltaTime));
+            float kick = Mathf.Sin(DungeonLight.Clock * 13f);
+            _rig.localRotation = Quaternion.Euler(Mathf.Sin(DungeonLight.Clock * 2.6f) * 11f, 0f, Mathf.Cos(DungeonLight.Clock * 3.1f) * 11f);
+            _rig.localPosition = Vector3.zero;
+            _body.localPosition = _bodyHome;
+            _body.localRotation = Quaternion.identity;
+            _head.localRotation = Quaternion.Euler(-12f, kick * 14f, 0f);
+            float wave = _kind == ModelKind.Fly ? 50f * Mathf.Sin(DungeonLight.Clock * 62f) : 145f;
+            _armL.localRotation = Quaternion.Euler(0f, 0f, -wave + kick * 16f);
+            _armR.localRotation = Quaternion.Euler(0f, 0f, wave + kick * 16f);
+            _legL.localRotation = Quaternion.Euler(kick * 38f, 0f, 0f);
+            _legR.localRotation = Quaternion.Euler(-kick * 38f, 0f, 0f);
+            Colour(Time.unscaledDeltaTime);
+        }
+
+        void Colour(float dt)
+        {
+            _flash = Mathf.Max(0f, _flash - dt * 6f);
+            var tint = _tint;
+            if (_creature != null && _creature.Anger > 0.05f)
+                tint = Color.Lerp(tint, new Color(1.5f, 0.35f, 0.25f, 0.85f), _creature.Anger);
+
+            _material.SetColor("_Tint", tint);
+            _material.SetColor("_Flash", new Color(2f, 1.5f, 1.2f, _flash * 0.75f));
+        }
+
+        /// <summary>
+        /// Falls and burns away if it died; shrinks out of sight if it walked back through the
+        /// door it came in by. Unscaled, so the Lord still goes down after the game has stopped.
+        /// </summary>
+        void TickLeaving()
+        {
+            _dying += Time.unscaledDeltaTime;
+
+            if (!_dead)
+            {
+                _gone = true;
+                transform.localScale = Vector3.one * (_baseScale * Mathf.Max(0.01f, 1f - _dying * 1.8f));
+                transform.Rotate(0f, 500f * Time.unscaledDeltaTime, 0f);
+                if (_dying > 0.55f) Destroy(gameObject);
+                return;
+            }
+
+            float fall = Mathf.Clamp01(_dying / 0.45f);
+            fall *= fall;
+            bool lowSlung = _kind == ModelKind.Beetle || _kind == ModelKind.Fly;
+            _rig.localRotation = Quaternion.Euler(lowSlung ? 0f : -86f * fall, 0f, lowSlung ? 178f * fall : 0f);
+            _rig.localPosition = new Vector3(0f, (lowSlung ? 0.27f : 0.10f) * fall, 0f);
+            _flash = 0f;
+            Colour(0f);
+
+            float burn = Mathf.Clamp01((_dying - 1.1f) / 1.3f);
+            _material.SetFloat("_Fade", burn);
+            if (burn > 0f && burn < 0.8f && _fx != null && Random.value < Time.unscaledDeltaTime * 14f)
+                _fx.Burst(FxKind.Motes, transform.position + Vector3.up * 0.1f, 1, new Color(1.6f, 0.5f, 0.12f, 1f), 0.4f, 0.07f, 1.2f, 1f, 0.25f);
+            if (burn >= 1f) Destroy(gameObject);
+        }
+    }
+}

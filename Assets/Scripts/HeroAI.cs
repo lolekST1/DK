@@ -59,10 +59,6 @@ namespace DK
         DungeonHeart _heart;
         GridWalker _walker;
 
-        Renderer _bodyRenderer;
-        Transform _body;
-        MaterialPropertyBlock _propertyBlock;
-
         HeroCatalog.Entry _stats;
         ICombatant _enemy;
         Vector2Int _gateCell;
@@ -70,15 +66,13 @@ namespace DK
         bool _hasGoal;
         float _swingTimer;
         float _decisionCooldown;
-        float _bobPhase;
-        float _bodyBaseY;
 
-        static readonly Color HurtTint = new Color(1.35f, 0.55f, 0.5f);
+        /// <summary>Counts up with every swing, so the view can animate each one.</summary>
+        public int Swings { get; private set; }
 
         public void Configure(GridManager grid, RoomManager rooms, ResourceManager economy,
                               LooseGold loose, Battlefield battlefield, DungeonHeart heart,
-                              HeroKind kind, Transform body, Renderer bodyRenderer,
-                              Vector2Int gateCell)
+                              HeroKind kind, Vector2Int gateCell, float strength = 1f)
         {
             _grid = grid;
             _rooms = rooms;
@@ -89,12 +83,8 @@ namespace DK
 
             Kind = kind;
             _stats = HeroCatalog.Get(kind);
+            _stats.Health = Mathf.Max(1, Mathf.RoundToInt(_stats.Health * strength));
             Health = _stats.Health;
-
-            _body = body;
-            _bodyRenderer = bodyRenderer;
-            _propertyBlock = new MaterialPropertyBlock();
-            if (_body != null) _bodyBaseY = _body.localPosition.y;
 
             _gateCell = gateCell;
             transform.position = grid.CellToWorld(gateCell);
@@ -105,7 +95,6 @@ namespace DK
             };
 
             if (_battlefield != null) _battlefield.Register(this);
-            ApplyTint();
         }
 
         void OnDestroy()
@@ -120,7 +109,7 @@ namespace DK
             if (amount <= 0 || !IsAlive) return;
 
             Health = Mathf.Max(0, Health - amount);
-            ApplyTint();
+            if (_battlefield != null) _battlefield.ReportHit(this, amount);
 
             // Turn on whatever hit it, unless it is already carrying loot — then the gate
             // matters more than the fight, and it will only stop for whatever blocks the way.
@@ -162,8 +151,6 @@ namespace DK
                     TickEscaping(dt);
                     break;
             }
-
-            AnimateBody(dt);
         }
 
         void TickAdvancing(float dt)
@@ -210,7 +197,7 @@ namespace DK
 
         void TickFighting(float dt)
         {
-            if (_enemy == null || !_enemy.IsAlive)
+            if (_enemy == null || !_enemy.IsAlive || (_battlefield != null && !_battlefield.IsPresent(_enemy)))
             {
                 _enemy = null;
                 _walker.Stop();
@@ -233,6 +220,7 @@ namespace DK
                 if (_swingTimer > 0f) return;
 
                 _swingTimer = _stats.AttackInterval;
+                Swings++;
                 _enemy.TakeDamage(_stats.Damage, this);
                 return;
             }
@@ -365,32 +353,6 @@ namespace DK
             _enemy = enemy;
             State = HeroState.Fighting;
             return true;
-        }
-
-        void AnimateBody(float dt)
-        {
-            if (_body == null) return;
-
-            bool moving = State != HeroState.Fighting;
-            if (moving) _bobPhase += dt * 6f;
-            else _bobPhase += dt * 12f;
-
-            float offset = Mathf.Abs(Mathf.Sin(_bobPhase)) * (moving ? 0.06f : 0.11f);
-            _body.localPosition = new Vector3(_body.localPosition.x, _bodyBaseY + offset, _body.localPosition.z);
-        }
-
-        /// <summary>Reddens as it takes damage, so a fight reads without a health bar.</summary>
-        void ApplyTint()
-        {
-            if (_bodyRenderer == null) return;
-
-            float hurt = MaxHealth > 0 ? 1f - Health / (float)MaxHealth : 0f;
-            var tint = Color.Lerp(Color.white, HurtTint, hurt);
-            var skin = new Color(_stats.Colour.r * tint.r, _stats.Colour.g * tint.g, _stats.Colour.b * tint.b);
-
-            _bodyRenderer.GetPropertyBlock(_propertyBlock);
-            MaterialLibrary.SetColor(_propertyBlock, skin);
-            _bodyRenderer.SetPropertyBlock(_propertyBlock);
         }
     }
 }

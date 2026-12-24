@@ -3,388 +3,252 @@ using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.Rendering;
 using UnityEngine.UI;
 
 namespace DK
 {
     /// <summary>
-    /// Builds the on-screen readout at runtime: gold against vault capacity, the tool bar, and
-    /// a status line that explains why the tile under the cursor just refused you.
-    ///
-    /// Prefers TextMeshPro, drops to legacy uGUI text when the project has no TMP font asset,
-    /// and finally to IMGUI when even the built-in font is unavailable — the counter is an
-    /// acceptance criterion, so it must survive a project that has imported nothing. Every
-    /// line is plain text for that reason: rich-text markup would leak as literal tags in the
-    /// IMGUI fallback.
+    /// Everything on screen while the game is being played: the purse, the tool bar, the map,
+    /// the health of the two things that decide the run, and a line saying what is wrong.
     /// </summary>
     public class GameHud : MonoBehaviour
     {
-        enum HudMode { TextMeshPro, LegacyText, ImGui }
-
-        ResourceManager _resources;
-        RoomManager _rooms;
-        PlayerTools _tools;
-        IReadOnlyList<ImpAI> _imps;
-
-        HudMode _mode;
-        readonly Line _gold = new Line();
-        readonly Line _status = new Line();
-
-        /// <summary>
-        /// What the renderer and camera actually ended up with. Off by default and toggled
-        /// with <see cref="DiagnosticsKey"/>: it exists because the difference between the
-        /// Editor and a WebGL build was diagnosed from screenshots several times, and a
-        /// screenshot can carry this line — but it is workshop furniture, not something a
-        /// player should be reading.
-        /// </summary>
-        readonly Line _diagnostics = new Line();
-
-        /// <summary>Shows or hides the render diagnostics.</summary>
-        public KeyCode DiagnosticsKey = KeyCode.F1;
-
-        bool _showDiagnostics;
-        readonly List<ToolButton> _toolButtons = new List<ToolButton>();
-        CreatureManager _creatures;
-        HeroManager _heroes;
-        DungeonHeart _heart;
-        GameDirector _director;
-        GridManager _grid;
-        CameraRig _rig;
-        Camera _camera;
-
-        float _refreshTimer;
-
-        const string Hint = "Click a tool or press 1-5   LMB paint   RMB undo   WASD / screen edge pan   Q/E rotate (hold)   Wheel zoom   F1 stats";
-
-        static readonly StringBuilder Builder = new StringBuilder(160);
-
-        static readonly Color ButtonIdle = new Color(0.13f, 0.13f, 0.17f, 0.92f);
-        static readonly Color ButtonActive = new Color(0.86f, 0.62f, 0.16f, 0.95f);
-        static readonly Color ButtonUnaffordable = new Color(0.13f, 0.13f, 0.17f, 0.55f);
-        static readonly Color ButtonLabel = new Color(0.94f, 0.94f, 0.96f);
-        static readonly Color ButtonLabelActive = new Color(0.10f, 0.08f, 0.04f);
-        static readonly Color ButtonLabelDim = new Color(0.62f, 0.60f, 0.58f);
-
-        const float ButtonWidth = 250f;
-        const float ButtonHeight = 52f;
-        const float ButtonGap = 10f;
-        const float ButtonTop = 92f;
-
-        /// <summary>The tool bar's contents. Costs are read from the catalog, never repeated here.</summary>
         struct ToolSpec
         {
             public PlayerTool Tool;
-            public string Label;
-            public int Hotkey;
-            public RoomType Room;
+            public string Name;
+            public string Blurb;
         }
 
         static readonly ToolSpec[] Toolbar =
         {
-            new ToolSpec { Tool = PlayerTool.Dig, Label = "Dig", Hotkey = 1, Room = RoomType.None },
-            new ToolSpec { Tool = PlayerTool.BuildTreasury, Label = "Treasury", Hotkey = 2, Room = RoomType.Treasury },
-            new ToolSpec { Tool = PlayerTool.BuildLair, Label = "Lair", Hotkey = 3, Room = RoomType.Lair },
-            new ToolSpec { Tool = PlayerTool.BuildTrainingRoom, Label = "Training", Hotkey = 4,
-                           Room = RoomType.TrainingRoom },
-            new ToolSpec { Tool = PlayerTool.Sell, Label = "Sell", Hotkey = 5, Room = RoomType.None },
+            new ToolSpec { Tool = PlayerTool.Dig, Name = "Dig", Blurb = "Mark rock for the imps. Also your hand: left click lifts a creature, right click drops it or slaps it." },
+            new ToolSpec { Tool = PlayerTool.BuildTreasury, Name = "Treasury", Blurb = "Gold needs somewhere to lie." },
+            new ToolSpec { Tool = PlayerTool.BuildLair, Name = "Lair", Blurb = "One creature moves in per tile, and mends its wounds there." },
+            new ToolSpec { Tool = PlayerTool.BuildTrainingRoom, Name = "Training room", Blurb = "Creatures spend your gold here and come out stronger." },
+            new ToolSpec { Tool = PlayerTool.Sell, Name = "Sell", Blurb = "Tears out a room tile for half of what it cost." },
+            new ToolSpec { Tool = PlayerTool.Lightning, Name = "Lightning", Blurb = "Burns every hero near the spot." },
+            new ToolSpec { Tool = PlayerTool.Heal, Name = "Heal", Blurb = "Closes the wounds of every creature near the spot." },
+            new ToolSpec { Tool = PlayerTool.SummonImp, Name = "Summon imp", Blurb = "One more pair of hands. Each costs more than the last." },
         };
 
-        /// <summary>One clickable tool bar entry, plus the screen rect the IMGUI fallback draws.</summary>
         class ToolButton
         {
             public ToolSpec Spec;
-            public Image Background;
-            public readonly Line Label = new Line();
-            public Rect ScreenRect;
+            public UiButton Button;
+            public TextMeshProUGUI Cost;
+            public RawImage Icon;
+            public Image Cooldown;
         }
 
-        /// <summary>One HUD row, in whichever of the three text backends is available.</summary>
-        class Line
+        class Meter
         {
-            public TextMeshProUGUI Tmp;
-            public Text Legacy;
-            public string Value = string.Empty;
-
-            public void Set(string value)
-            {
-                if (Value == value) return;
-
-                Value = value;
-                if (Tmp != null) Tmp.text = value;
-                if (Legacy != null) Legacy.text = value;
-            }
+            public GameObject Root;
+            public RectTransform Fill;
+            public Image Colour;
+            public TextMeshProUGUI Value;
         }
 
-        public void Configure(ResourceManager resources, RoomManager rooms, PlayerTools tools,
-                              IReadOnlyList<ImpAI> imps, CreatureManager creatures,
-                              HeroManager heroes, DungeonHeart heart, GameDirector director,
-                              GridManager grid, CameraRig rig, Camera camera)
+        class Toast
         {
-            _grid = grid;
-            _rig = rig;
-            _camera = camera;
-            _heroes = heroes;
-            _heart = heart;
-            _director = director;
-            _resources = resources;
-            _rooms = rooms;
-            _tools = tools;
-            _imps = imps;
-            _creatures = creatures;
-            _mode = ResolveMode();
+            public TextMeshProUGUI Text;
+            public float Age;
+        }
 
-            if (_mode != HudMode.ImGui)
-            {
-                var canvas = BuildCanvas();
-                BuildLabels(canvas);
-                BuildToolbar(canvas);
-            }
-            else
-            {
-                LayOutImGuiToolbar();
-            }
+        const float ToolSize = 92f;
+        const float ToolGap = 8f;
+        const float ToastLife = 4.5f;
+
+        GameBootstrap _game;
+        RectTransform _root;
+        CanvasGroup _group;
+        readonly List<ToolButton> _tools = new List<ToolButton>();
+        readonly List<Toast> _toasts = new List<Toast>();
+        RectTransform _toastRoot, _tip;
+        TextMeshProUGUI _gold, _capacity, _crew, _roster, _payday, _status, _tipName, _tipText, _raid, _diagnostics;
+        Meter _heart, _lord;
+        float _refreshTimer, _shownGold, _frameTime;
+
+        static readonly StringBuilder Builder = new StringBuilder(160);
+
+        /// <summary>True while a menu is up and the world should ignore the player.</summary>
+        public static bool MenuOpen;
+
+        public RectTransform Canvas { get; private set; }
+
+        public void Configure(GameBootstrap game)
+        {
+            _game = game;
+            Canvas = BuildCanvas();
+            _root = UiKit.Fill(Canvas, "Hud");
+            _group = _root.gameObject.AddComponent<CanvasGroup>();
+
+            BuildPurse();
+            BuildToolbar();
+            BuildMap();
+            BuildMeters();
+            BuildLines();
 
             // The tools ask the HUD whether the pointer is busy, so a click on a button does
             // not also paint the tile underneath it.
-            if (_tools != null) _tools.PointerOverUi = PointerOverUi;
-
-            if (_resources != null) _resources.GoldChanged += OnGoldChanged;
-
-            RefreshGold();
-            RefreshToolbar();
-            RefreshStatus();
-            RefreshDiagnostics();
+            game.Tools.PointerOverUi = PointerOverUi;
+            game.Tools.ToolChanged += _ => Refresh();
+            HookToasts();
+            _shownGold = game.Economy.Gold;
+            Refresh();
         }
 
-        void OnDestroy()
-        {
-            if (_resources != null) _resources.GoldChanged -= OnGoldChanged;
-            if (_tools != null) _tools.PointerOverUi = null;
-        }
-
-        /// <summary>True while the mouse sits over a tool button, in whichever backend is live.</summary>
-        public bool PointerOverUi()
-        {
-            if (_mode == HudMode.ImGui)
-            {
-                // IMGUI measures from the top of the screen, Input from the bottom.
-                var point = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
-
-                for (int i = 0; i < _toolButtons.Count; i++)
-                    if (_toolButtons[i].ScreenRect.Contains(point)) return true;
-
-                return false;
-            }
-
-            return EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-        }
-
-        void OnGoldChanged(int gold, int capacity) => RefreshGold();
+        bool PointerOverUi() => MenuOpen || (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject());
 
         void Update()
         {
-            // The toolbar and status line depend on mouse hover and on how much gold the imps
-            // are holding, neither of which raises an event. A few refreshes a second is
+            if (Input.GetKeyDown(KeyCode.F1)) _diagnostics.gameObject.SetActive(!_diagnostics.gameObject.activeSelf);
+
+            // Unscaled throughout, so the HUD keeps moving after the run ends and the world stops.
+            float dt = Time.unscaledDeltaTime;
+            _frameTime = Mathf.Lerp(_frameTime, dt, 0.05f);
+            _group.alpha = Mathf.MoveTowards(_group.alpha, MenuOpen ? 0f : 1f, dt * 4f);
+            _group.blocksRaycasts = !MenuOpen;
+
+            _shownGold = Mathf.MoveTowards(_shownGold, _game.Economy.Gold,
+                                           Mathf.Max(40f, Mathf.Abs(_shownGold - _game.Economy.Gold) * 5f) * dt);
+            _gold.text = Mathf.RoundToInt(_shownGold).ToString();
+
+            TickToasts(dt);
+            TickTip();
+
+            // Hover and what the imps are holding raise no event. A few refreshes a second is
             // plenty and keeps string building off the per-frame path.
-            if (Input.GetKeyDown(DiagnosticsKey))
-            {
-                _showDiagnostics = !_showDiagnostics;
-                RefreshDiagnostics();
-            }
-
-            // Unscaled, so the HUD keeps refreshing after the run ends and the world stops.
-            _refreshTimer -= Time.unscaledDeltaTime;
-            if (_refreshTimer > 0f) return;
-            _refreshTimer = 0.1f;
-
-            RefreshGold();
-            RefreshToolbar();
-            RefreshStatus();
-            RefreshDiagnostics();
+            _refreshTimer -= dt;
+            if (_refreshTimer <= 0f) Refresh();
         }
 
         // ---------------------------------------------------------------- content
 
-        void RefreshDiagnostics()
+        void Refresh()
         {
-            if (_grid == null) return;
+            _refreshTimer = 0.1f;
+            var economy = _game.Economy;
+            bool full = economy.Capacity > 0 && _game.Rooms.FreeCapacity == 0;
+            _capacity.text = "of " + economy.Capacity;
+            _capacity.color = full ? UiKit.Blood : UiKit.Ash;
 
-            if (!_showDiagnostics)
-            {
-                _diagnostics.Set(string.Empty);
-                return;
-            }
+            _crew.text = _game.Imps.Count.ToString();
+            _roster.text = _game.Creatures.CreatureCount.ToString();
+            int wages = WageBill();
+            _payday.text = wages > 0 ? $"{wages}g in {Mathf.CeilToInt(_game.Creatures.SecondsToPayday)}s" : "no wages due";
+            _payday.color = wages > economy.Gold ? UiKit.Blood : UiKit.Ash;
 
-            Builder.Length = 0;
-            Builder.Append(Screen.width).Append('x').Append(Screen.height);
-            Builder.Append("  fov ").Append(Mathf.RoundToInt(_camera != null ? _camera.fieldOfView : 0f));
-            Builder.Append("  aspect ").Append((_camera != null ? _camera.aspect : 0f).ToString("0.00"));
-            Builder.Append("  cam ").Append(Mathf.RoundToInt(_rig != null ? _rig.Distance : 0f));
-            Builder.Append("  blocks ").Append(_grid.StandingBlocks).Append('/')
-                   .Append(_grid.Width * _grid.Depth);
-            Builder.Append("  drawn ").Append(_grid.VisibleBlocks);
-            Builder.Append("  msaa ").Append(QualitySettings.antiAliasing);
-            Builder.Append("  ").Append(GraphicsSettings.defaultRenderPipeline != null ? "URP" : "built-in");
-            Builder.Append("  shader ").Append(MaterialLibrary.LitShader != null
-                ? MaterialLibrary.LitShader.name
-                : "none");
+            foreach (var tool in _tools) RefreshTool(tool);
 
-            _diagnostics.Set(Builder.ToString());
-        }
-
-        void RefreshGold()
-        {
-            if (_resources == null) return;
-
-            Builder.Length = 0;
-            Builder.Append("Gold ").Append(_resources.Gold).Append(" / ").Append(_resources.Capacity);
-
-            int carried = CarriedGold();
-            if (carried > 0) Builder.Append("   (+").Append(carried).Append(" in hand)");
-
-            if (_creatures != null && _creatures.CreatureCount > 0)
-            {
-                Builder.Append("   Creatures ").Append(_creatures.CreatureCount);
-                Builder.Append("   Payday ").Append(Mathf.CeilToInt(_creatures.SecondsToPayday)).Append('s');
-            }
-
-            if (_heroes != null && _heroes.GoldStolen > 0)
-                Builder.Append("   Stolen ").Append(_heroes.GoldStolen);
-
-            if (_heart != null && _heart.Health < _heart.MaxHealth)
-                Builder.Append("   Heart ").Append(_heart.Health).Append('/').Append(_heart.MaxHealth);
-
-            // The last stand runs for half a minute or so. Without a number on it there is no
-            // way to tell a Lord who is nearly down from one who has barely been scratched,
-            // and that is the only question the player has left by then.
+            Show(_heart, _game.Heart.Health, _game.Heart.MaxHealth, _game.Heart.Damage > 0f || _game.Heroes.LordSent);
             var lord = TheLord();
-            if (lord != null)
-                Builder.Append("   Lord ").Append(lord.Health).Append('/').Append(lord.MaxHealth);
+            Show(_lord, lord != null ? lord.Health : 0, lord != null ? lord.MaxHealth : 1, lord != null);
 
-            _gold.Set(Builder.ToString());
-        }
+            _raid.text = RaidLine();
+            _raid.color = _game.Heroes.HeroCount > 0 ? UiKit.Blood : UiKit.Ash;
+            _status.text = BuildStatus();
 
-        void RefreshToolbar()
-        {
-            if (_tools == null) return;
-
-            for (int i = 0; i < _toolButtons.Count; i++)
-            {
-                var button = _toolButtons[i];
-                bool active = _tools.CurrentTool == button.Spec.Tool;
-                bool affordable = Affordable(button.Spec);
-
-                button.Label.Set(LabelFor(button.Spec));
-
-                if (button.Background == null) continue;
-
-                button.Background.color = active ? ButtonActive
-                                        : affordable ? ButtonIdle
-                                        : ButtonUnaffordable;
-
-                SetLabelColor(button.Label, active ? ButtonLabelActive
-                                          : affordable ? ButtonLabel
-                                          : ButtonLabelDim);
-            }
-        }
-
-        /// <summary>A build tool you cannot pay for is dimmed rather than hidden.</summary>
-        bool Affordable(ToolSpec spec)
-        {
-            int cost = RoomCatalog.CostOf(spec.Room);
-            return cost <= 0 || (_resources != null && _resources.Gold >= cost);
-        }
-
-        static string LabelFor(ToolSpec spec)
-        {
-            int cost = RoomCatalog.CostOf(spec.Room);
-
+            if (!_diagnostics.gameObject.activeSelf) return;
             Builder.Length = 0;
-            Builder.Append(spec.Label).Append("  [").Append(spec.Hotkey).Append(']');
-            if (cost > 0) Builder.Append("  ").Append(cost).Append('g');
-
-            return Builder.ToString();
+            Builder.Append(Screen.width).Append('x').Append(Screen.height)
+                   .Append("  ").Append(Mathf.RoundToInt(1f / Mathf.Max(0.0001f, _frameTime))).Append(" fps")
+                   .Append("  cam ").Append(Mathf.RoundToInt(_game.Rig.Distance))
+                   .Append("  rock ").Append(_game.Grid.StandingBlocks)
+                   .Append("  bodies ").Append(ActorView.All.Count)
+                   .Append("  seed ").Append(_game.Seed);
+            _diagnostics.text = Builder.ToString();
         }
 
-        static void SetLabelColor(Line line, Color color)
+        void RefreshTool(ToolButton tool)
         {
-            if (line.Tmp != null) line.Tmp.color = color;
-            if (line.Legacy != null) line.Legacy.color = color;
+            int cost = CostOf(tool.Spec.Tool);
+            bool affordable = cost <= _game.Economy.Gold;
+            bool active = _game.Tools.CurrentTool == tool.Spec.Tool;
+
+            tool.Button.Tint = active ? new Color(2.1f, 1.45f, 0.75f) : Color.white;
+            tool.Cost.text = cost > 0 ? cost.ToString() : string.Empty;
+            tool.Cost.color = affordable ? UiKit.Gold : UiKit.Blood;
+            tool.Icon.color = affordable ? Color.white : new Color(0.42f, 0.38f, 0.36f, 0.85f);
+            float left = PlayerTools.IsSpell(tool.Spec.Tool, out var spell) ? _game.Spells.CooldownLeft(spell) : 0f;
+            tool.Cooldown.rectTransform.anchorMax = new Vector2(1f, left);
         }
 
-        void RefreshStatus()
+        int CostOf(PlayerTool tool) => PlayerTools.IsSpell(tool, out var spell)
+            ? _game.Spells.CostOf(spell)
+            : RoomCatalog.CostOf(PlayerTools.RoomOf(tool));
+
+        static void Show(Meter meter, int value, int max, bool visible)
         {
-            _status.Set(BuildStatus());
+            if (meter.Root.activeSelf != visible) meter.Root.SetActive(visible);
+            if (!visible) return;
+
+            float t = Mathf.Clamp01(value / (float)Mathf.Max(1, max));
+            meter.Fill.anchorMax = new Vector2(t, 1f);
+            meter.Value.text = value + " / " + max;
+        }
+
+        string RaidLine()
+        {
+            var heroes = _game.Heroes;
+            if (heroes.LordSent) return "The Lord of the Land";
+            if (heroes.HeroCount > 0) return heroes.HeroCount == 1 ? "A hero inside" : heroes.HeroCount + " heroes inside";
+            if (heroes.SecondsToRaid < 0f) return "The gate is still sealed";
+            return (heroes.WavesUntilLord == 0 ? "The Lord in " : "Raid in ") + Mathf.CeilToInt(heroes.SecondsToRaid) + "s";
         }
 
         string BuildStatus()
         {
-            // Whatever the cursor is refusing right now is the most useful thing to say.
-            if (_tools != null && _tools.CurrentTool != PlayerTool.Dig && _tools.HoverRefusal != null)
-                return "Cannot place here: " + _tools.HoverRefusal;
+            var tools = _game.Tools;
+            var heroes = _game.Heroes;
+            var creatures = _game.Creatures;
+            var rooms = _game.Rooms;
+            var economy = _game.Economy;
 
-            // Nothing else is worth saying once the run is over.
-            if (_director != null && _director.Finished)
-                return _director.Result == Outcome.Won
-                    ? "The Lord of the Land is dead. The dungeon is yours. [R] to play again."
-                    : "The dungeon heart is broken. The keeper is finished. [R] to try again.";
+            // Whatever the cursor is refusing right now is the most useful thing to say.
+            if (tools.HoverRefusal != null) return "Not here: " + tools.HoverRefusal;
 
             // A raid outranks every slow problem: it is the only one with a clock on it.
-            if (_heroes != null && _heroes.HeroCount > 0)
+            if (heroes.HeroCount > 0)
             {
-                int loot = 0;
-                for (int i = 0; i < _heroes.Heroes.Count; i++)
-                    if (_heroes.Heroes[i] != null) loot += _heroes.Heroes[i].CarriedGold;
+                if (heroes.LordSent)
+                    return "The Lord of the Land is here, and he is not after the gold. Throw everybody at him.";
 
-                if (_heroes.LordSent)
-                    return "The Lord of the Land is here, and he is not after the gold. " +
-                           "Everything you have housed, now.";
+                int loot = 0;
+                for (int i = 0; i < heroes.Heroes.Count; i++)
+                    if (heroes.Heroes[i] != null) loot += heroes.Heroes[i].CarriedGold;
 
                 return loot > 0
-                    ? "Heroes in the dungeon — one is carrying off " + loot +
-                      " gold. Kill it and the loot drops."
-                    : "Heroes in the dungeon! " + _heroes.HeroCount +
-                      " raiding for your vault. Creatures defend it.";
+                    ? "A hero is making off with " + loot + " gold. Kill it and the loot drops."
+                    : "Heroes are after your vault. Drop creatures in their way.";
             }
 
             // Creatures walking out is the most expensive thing that can be going wrong.
-            if (_creatures != null && _creatures.CreatureCount > 0 &&
-                _resources != null && _resources.Gold < WageBill())
-                return "Cannot make payroll — " + WageBill() + " gold due, " + _resources.Gold +
-                       " in the vault. Creatures leave after three missed paydays.";
+            if (creatures.CreatureCount > 0 && economy.Gold < WageBill())
+                return "Payday needs " + WageBill() + " gold and you have " + economy.Gold +
+                       ". Creatures leave after three missed paydays.";
 
-            // A full vault does not stall anything any more, it just quietly wastes every seam
-            // the imps break, so nothing on screen would say so unless this does. It reads off
-            // capacity rather than off imps holding gold: since mined gold is dropped at the
-            // seam rather than carried, nobody stands around holding anything to notice.
-            if (_rooms != null && _rooms.StorageCapacity > 0 && _rooms.FreeCapacity == 0)
-                return _resources != null && _resources.LooseGold > 0
-                    ? "Vaults are full — " + _resources.LooseGold +
-                      " mined gold is piling up on the floor. Build a treasury [2]."
-                    : "Vaults are full. Everything the imps mine from now on stays on the floor. " +
-                      "Build a treasury [2].";
+            // A full vault does not stall anything, it just quietly wastes every seam the imps
+            // break, so nothing on screen would say so unless this does.
+            if (rooms.StorageCapacity > 0 && rooms.FreeCapacity == 0)
+                return "The vaults are full and gold is staying on the floor. Build a treasury [2].";
 
-            if (_resources != null && _resources.LooseGold > 0)
-                return _resources.LooseGold + " gold is lying on the floor. Imps collect it once " +
-                       "they run out of rock to dig.";
+            if (rooms.LairCount == 0)
+                return "Build a lair [3]. Creatures need a tile each before they will move in.";
 
-            if (_creatures != null && _creatures.ArrivalBlocker != null &&
-                _rooms != null && _rooms.HasPortal)
-                return "Portal: " + _creatures.ArrivalBlocker;
-
-            if (_rooms != null && _rooms.LairCount == 0)
-                return "No lair yet. Creatures need one each to move in, and only sleep off " +
-                       "their wounds in one [3].";
+            if (creatures.ArrivalBlocker != null && rooms.HasPortal)
+                return creatures.PortalConnected || _game.Fog.IsExplored(rooms.PortalCell)
+                    ? "Portal: " + creatures.ArrivalBlocker
+                    : "Somewhere out there is a portal. The map shows roughly where: dig towards it.";
 
             // Only worth saying before the first raid, while it is still news.
-            if (_heroes != null && _heroes.GateReachable && _heroes.WavesSent == 0)
-                return "You have dug through to a hero gate. Raids start in " +
-                       Mathf.CeilToInt(_heroes.SecondsToRaid) + "s — house some creatures [3].";
+            if (heroes.GateReachable && heroes.WavesSent == 0)
+                return "You have dug through to a hero gate. House some creatures before they come.";
 
-            if (_heroes != null && _heroes.WavesSent > 0 && !_heroes.LordSent)
-                return "Raid " + _heroes.WavesSent + " repelled. " + _heroes.WavesUntilLord +
-                       " to go before the Lord of the Land comes for the heart.";
+            if (heroes.WavesSent > 0 && !heroes.LordSent)
+                return heroes.WavesUntilLord > 0
+                    ? heroes.WavesUntilLord + (heroes.WavesUntilLord == 1 ? " more raid" : " more raids") + " before the Lord of the Land comes for the heart."
+                    : "The Lord of the Land comes next.";
 
             return string.Empty;
         }
@@ -392,13 +256,8 @@ namespace DK
         /// <summary>The Lord of the Land while he is in the dungeon, or null.</summary>
         HeroAI TheLord()
         {
-            if (_heroes == null) return null;
-
-            for (int i = 0; i < _heroes.Heroes.Count; i++)
-            {
-                var hero = _heroes.Heroes[i];
+            foreach (var hero in _game.Heroes.Heroes)
                 if (hero != null && hero.Kind == HeroKind.Lord && hero.IsAlive) return hero;
-            }
 
             return null;
         }
@@ -406,243 +265,227 @@ namespace DK
         /// <summary>What the next payday will cost, so the warning can name a number.</summary>
         int WageBill()
         {
-            if (_creatures == null) return 0;
-
             int total = 0;
-            for (int i = 0; i < _creatures.Creatures.Count; i++)
-            {
-                var creature = _creatures.Creatures[i];
+            foreach (var creature in _game.Creatures.Creatures)
                 if (creature != null) total += creature.Wage;
-            }
 
             return total;
         }
 
-        int CarriedGold()
+        // ---------------------------------------------------------------- toasts
+
+        void HookToasts()
         {
-            if (_imps == null) return 0;
-
-            int total = 0;
-            for (int i = 0; i < _imps.Count; i++)
-                if (_imps[i] != null) total += _imps[i].CarriedGold;
-
-            return total;
-        }
-
-        void OnGUI()
-        {
-            if (_mode != HudMode.ImGui) return;
-
-            GUI.color = new Color(1f, 0.85f, 0.35f);
-            GUI.Label(new Rect(18f, 14f, 600f, 30f), _gold.Value);
-
-            GUI.color = Color.white;
-            for (int i = 0; i < _toolButtons.Count; i++)
+            var creatures = _game.Creatures;
+            var heroes = _game.Heroes;
+            creatures.CreatureArrived += c => Say($"A {CreatureCatalog.NameOf(c.Kind).ToLowerInvariant()} has come through the portal", UiKit.Bone);
+            creatures.CreatureLeft += (c, why) => Say($"A {CreatureCatalog.NameOf(c.Kind).ToLowerInvariant()} is gone: {why}", UiKit.Blood);
+            creatures.Payday += paid =>
             {
-                var button = _toolButtons[i];
-                bool active = _tools != null && _tools.CurrentTool == button.Spec.Tool;
-                string label = (active ? "> " : "") + LabelFor(button.Spec);
+                if (creatures.CreatureCount == 0) return;
+                Say(paid ? "Payday. Everybody is content" : "Payday, and not enough gold to go round", paid ? UiKit.Gold : UiKit.Blood);
+            };
+            heroes.RaidArrived += h => Say(h.Kind == HeroKind.Lord ? "The Lord of the Land has come"
+                                         : h.Kind == HeroKind.Thief ? "A thief slips in through the gate"
+                                         : "A knight marches in through the gate", UiKit.Blood);
+            heroes.HeroGone += (h, killed, loot) => Say(killed ? "A hero has fallen"
+                : loot > 0 ? $"A hero got away with {loot} gold" : "A hero has fled", killed ? UiKit.Gold : UiKit.Blood);
+            _game.Fog.Revealed += (x, z) =>
+            {
+                var cell = new Vector2Int(x, z);
+                if (cell == _game.Rooms.PortalCell) Say("You have found the portal", new Color(0.80f, 0.55f, 1f));
+                if (cell == _game.Rooms.HeroGateCell) Say("A hero gate. They will come through it", new Color(0.55f, 0.80f, 1f));
+            };
+        }
 
-                if (GUI.Button(button.ScreenRect, label) && _tools != null)
-                    _tools.SelectTool(button.Spec.Tool);
+        public void Say(string message, Color colour)
+        {
+            if (_toasts.Count >= 4) Drop(0);
+
+            var rect = UiKit.Rect(_toastRoot, "Toast", new Vector2(0.5f, 1f), Vector2.zero, new Vector2(900f, 40f));
+            var text = UiKit.Shadowed(UiKit.Label(rect, message, 30f, colour, TextAlignmentOptions.Center));
+            _toasts.Add(new Toast { Text = text });
+        }
+
+        void Drop(int index)
+        {
+            Destroy(_toasts[index].Text.gameObject);
+            _toasts.RemoveAt(index);
+        }
+
+        void TickToasts(float dt)
+        {
+            for (int i = _toasts.Count - 1; i >= 0; i--)
+            {
+                _toasts[i].Age += dt;
+                if (_toasts[i].Age > ToastLife) Drop(i);
             }
 
-            GUI.color = new Color(1f, 0.62f, 0.25f);
-            GUI.Label(new Rect(18f, 74f, 1200f, 30f), _status.Value);
-            GUI.color = new Color(0.85f, 0.85f, 0.85f, 0.8f);
-            GUI.Label(new Rect(18f, 98f, 1200f, 30f), Hint);
-            GUI.color = new Color(0.55f, 0.60f, 0.70f, 0.85f);
-            GUI.Label(new Rect(18f, 120f, 1200f, 30f), _diagnostics.Value);
-            GUI.color = Color.white;
+            for (int i = 0; i < _toasts.Count; i++)
+            {
+                var toast = _toasts[i];
+                toast.Text.alpha = Mathf.Min(1f, Mathf.Min(toast.Age * 5f, (ToastLife - toast.Age) * 1.5f));
+                var goal = new Vector2(0f, -38f * (_toasts.Count - 1 - i));
+                toast.Text.rectTransform.anchoredPosition =
+                    Vector2.Lerp(toast.Text.rectTransform.anchoredPosition, goal, 1f - Mathf.Exp(-10f * dt));
+            }
         }
 
         // ---------------------------------------------------------------- construction
 
-        static HudMode ResolveMode()
-        {
-            if (TmpFontAvailable()) return HudMode.TextMeshPro;
-            if (LoadBuiltinFont() != null) return HudMode.LegacyText;
-
-            Debug.LogWarning("[DK] No TextMeshPro font asset and no built-in font — falling back to " +
-                             "IMGUI for the HUD. Import TMP Essential Resources via " +
-                             "Window > TextMeshPro for nicer text.");
-            return HudMode.ImGui;
-        }
-
         RectTransform BuildCanvas()
         {
-            var canvasObject = new GameObject("HUD Canvas", typeof(Canvas), typeof(CanvasScaler),
-                                              typeof(GraphicRaycaster));
-            canvasObject.transform.SetParent(transform, false);
-
-            var canvas = canvasObject.GetComponent<Canvas>();
+            var go = new GameObject("HUD Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            go.transform.SetParent(transform, false);
+            var canvas = go.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1;
 
-            var scaler = canvasObject.GetComponent<CanvasScaler>();
+            var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
+            // The smaller of the two, so nothing ever runs off the side of a tall window.
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
-            EnsureEventSystem();
+            // uGUI needs an EventSystem to route clicks, and a procedurally built scene has
+            // none. Legacy module to match the rest of the game, which reads the old Input class.
+            if (EventSystem.current == null)
+                new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule)).transform.SetParent(transform, false);
 
-            return (RectTransform)canvasObject.transform;
+            return (RectTransform)go.transform;
         }
 
-        /// <summary>
-        /// uGUI needs an EventSystem to route clicks, and a procedurally built scene has none.
-        /// Legacy input module to match the rest of the game, which reads the old Input class.
-        /// </summary>
-        void EnsureEventSystem()
+        static RawImage Picture(Transform parent, Texture texture, Vector2 anchor, Vector2 offset, float size)
         {
-            if (EventSystem.current != null) return;
-
-            var go = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
-            go.transform.SetParent(transform, false);
+            var image = UiKit.Rect(parent, "Icon", anchor, offset, Vector2.one * size).gameObject.AddComponent<RawImage>();
+            image.texture = texture;
+            image.raycastTarget = false;
+            return image;
         }
 
-        void BuildLabels(RectTransform canvas)
+        void BuildPurse()
         {
-            BuildLine(canvas, _gold, "Gold Label", -24f, 64f, 46f, 40, new Color(1f, 0.85f, 0.35f));
-            BuildLine(canvas, _status, "Status Label", -152f, 44f, 26f, 22, new Color(1f, 0.62f, 0.25f));
+            var topLeft = new Vector2(0f, 1f);
+            var panel = UiKit.Rect(_root, "Purse", topLeft, new Vector2(18f, -18f), new Vector2(400f, 158f));
+            UiKit.Paint(panel, UiKit.Panel, Color.white, true);
 
-            var hint = new Line();
-            BuildLine(canvas, hint, "Hint Label", -196f, 44f, 24f, 20, new Color(0.85f, 0.85f, 0.85f, 0.8f));
-            hint.Set(Hint);
+            Picture(panel, Icons.Gold, topLeft, new Vector2(14f, -8f), 88f);
+            _gold = UiKit.Label(UiKit.Rect(panel, "Gold", topLeft, new Vector2(110f, -14f), new Vector2(170f, 62f)),
+                                "0", 54f, UiKit.Gold, TextAlignmentOptions.Left, true);
+            _capacity = UiKit.Label(UiKit.Rect(panel, "Capacity", topLeft, new Vector2(272f, -32f), new Vector2(116f, 40f)),
+                                    "", 26f, UiKit.Ash, TextAlignmentOptions.Right);
 
-            BuildLine(canvas, _diagnostics, "Diagnostics Label", -228f, 44f, 22f, 18,
-                      new Color(0.55f, 0.60f, 0.70f, 0.85f));
+            Picture(panel, Icons.Imp, topLeft, new Vector2(20f, -96f), 50f);
+            _crew = UiKit.Label(UiKit.Rect(panel, "Crew", topLeft, new Vector2(74f, -102f), new Vector2(50f, 40f)), "", 30f, UiKit.Bone);
+            Picture(panel, Icons.Of(ModelKind.Troll), topLeft, new Vector2(118f, -96f), 50f);
+            _roster = UiKit.Label(UiKit.Rect(panel, "Roster", topLeft, new Vector2(172f, -102f), new Vector2(50f, 40f)), "", 30f, UiKit.Bone);
+            _payday = UiKit.Label(UiKit.Rect(panel, "Payday", topLeft, new Vector2(210f, -102f), new Vector2(178f, 40f)),
+                                  "", 24f, UiKit.Ash, TextAlignmentOptions.Right);
         }
 
-        /// <summary>
-        /// The tool bar proper: one clickable button per tool. It used to be a line of text
-        /// that only told you which keys to press, which meant building was invisible to
-        /// anyone who had not read the README.
-        /// </summary>
-        void BuildToolbar(RectTransform canvas)
+        void BuildToolbar()
         {
+            float width = Toolbar.Length * (ToolSize + ToolGap) - ToolGap + 36f;
+            var bottom = new Vector2(0.5f, 0f);
+            var panel = UiKit.Rect(_root, "Toolbar", bottom, new Vector2(0f, 14f), new Vector2(width, ToolSize + 32f));
+            UiKit.Paint(panel, UiKit.Panel, Color.white, true);
+
             for (int i = 0; i < Toolbar.Length; i++)
             {
                 var spec = Toolbar[i];
-                float x = 24f + i * (ButtonWidth + ButtonGap);
+                var rect = UiKit.Rect(panel, spec.Name, new Vector2(0f, 0.5f),
+                                      new Vector2(18f + i * (ToolSize + ToolGap), 0f), Vector2.one * ToolSize);
+                // Grows from its middle, not from its left edge.
+                rect.pivot = new Vector2(0.5f, 0.5f);
+                rect.anchoredPosition += new Vector2(ToolSize * 0.5f, 0f);
 
-                var rect = CreateRect(canvas, "Tool_" + spec.Label,
-                                      new Vector2(x, -ButtonTop), new Vector2(ButtonWidth, ButtonHeight));
+                var button = UiKit.Button(rect, null, 0f, () => _game.Tools.SelectTool(spec.Tool));
+                button.Face.sprite = UiKit.Slot;
+                var icon = Picture(rect, Icons.Of(spec.Tool), new Vector2(0.5f, 0.5f), new Vector2(0f, 3f), ToolSize - 18f);
 
-                var background = rect.gameObject.AddComponent<Image>();
-                background.color = ButtonIdle;
+                var shade = UiKit.Fill(rect, "Cooldown", 6f);
+                shade.anchorMax = new Vector2(1f, 0f);
+                var cooldown = UiKit.Paint(shade, null, new Color(0f, 0f, 0f, 0.65f));
 
-                var button = rect.gameObject.AddComponent<Button>();
-                button.targetGraphic = background;
-                // We colour the button ourselves from tool state and affordability, so Unity's
-                // own tinting would only fight us for it.
-                button.transition = Selectable.Transition.None;
-
-                var tool = spec.Tool;
-                button.onClick.AddListener(() => { if (_tools != null) _tools.SelectTool(tool); });
-
-                var labelRect = CreateRect(rect, "Label", new Vector2(16f, -12f),
-                                           new Vector2(ButtonWidth - 32f, ButtonHeight - 16f));
-
-                var entry = new ToolButton { Spec = spec, Background = background };
-                if (_mode == HudMode.TextMeshPro) entry.Label.Tmp = AddTmpText(labelRect, 26f, ButtonLabel);
-                else entry.Label.Legacy = AddLegacyText(labelRect, 22, ButtonLabel);
-
-                _toolButtons.Add(entry);
-            }
-        }
-
-        /// <summary>Screen rects for the IMGUI fallback, which draws its own buttons.</summary>
-        void LayOutImGuiToolbar()
-        {
-            for (int i = 0; i < Toolbar.Length; i++)
-                _toolButtons.Add(new ToolButton
-                {
-                    Spec = Toolbar[i],
-                    ScreenRect = new Rect(18f + i * 178f, 40f, 170f, 28f),
-                });
-        }
-
-        void BuildLine(RectTransform canvas, Line line, string name, float y, float height,
-                       float tmpSize, int legacySize, Color color)
-        {
-            var rect = CreateRect(canvas, name, new Vector2(24f, y), new Vector2(1600f, height));
-
-            if (_mode == HudMode.TextMeshPro) line.Tmp = AddTmpText(rect, tmpSize, color);
-            else line.Legacy = AddLegacyText(rect, legacySize, color);
-
-            line.Value = null;
-        }
-
-        static RectTransform CreateRect(RectTransform parent, string name, Vector2 offset, Vector2 size)
-        {
-            var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
-            rect.SetParent(parent, false);
-            rect.anchorMin = new Vector2(0f, 1f);
-            rect.anchorMax = new Vector2(0f, 1f);
-            rect.pivot = new Vector2(0f, 1f);
-            rect.anchoredPosition = offset;
-            rect.sizeDelta = size;
-            return rect;
-        }
-
-        static TextMeshProUGUI AddTmpText(RectTransform rect, float fontSize, Color color)
-        {
-            var text = rect.gameObject.AddComponent<TextMeshProUGUI>();
-            text.fontSize = fontSize;
-            text.color = color;
-            text.alignment = TextAlignmentOptions.TopLeft;
-            // Otherwise the full-width HUD lines swallow every click aimed at the map.
-            text.raycastTarget = false;
-            return text;
-        }
-
-        static Text AddLegacyText(RectTransform rect, int fontSize, Color color)
-        {
-            var text = rect.gameObject.AddComponent<Text>();
-            text.font = LoadBuiltinFont();
-            text.fontSize = fontSize;
-            text.color = color;
-            text.alignment = TextAnchor.UpperLeft;
-            text.raycastTarget = false;
-            return text;
-        }
-
-        /// <summary>
-        /// True only when TMP can actually render. Reading TMP_Settings throws outright when
-        /// TMP Essential Resources have never been imported, so this has to be defensive
-        /// rather than a plain null check.
-        /// </summary>
-        static bool TmpFontAvailable()
-        {
-            try
-            {
-                return TMP_Settings.defaultFontAsset != null;
-            }
-            catch (System.Exception)
-            {
-                // TMP_Settings.instance is null until TMP Essential Resources are imported,
-                // and the property dereferences it without checking.
-                return false;
-            }
-        }
-
-        static Font LoadBuiltinFont()
-        {
-            // Renamed in Unity 2022; try the current name first, then the legacy one.
-            foreach (var name in new[] { "LegacyRuntime.ttf", "Arial.ttf" })
-            {
-                try
-                {
-                    var font = Resources.GetBuiltinResource<Font>(name);
-                    if (font != null) return font;
-                }
-                catch (System.Exception)
-                {
-                    // Name not present in this Unity version — fall through to the next one.
-                }
+                UiKit.Shadowed(UiKit.Label(UiKit.Rect(rect, "Key", new Vector2(0f, 1f), new Vector2(10f, -4f), new Vector2(30f, 28f)),
+                                           (i + 1).ToString(), 22f, UiKit.Ash));
+                var cost = UiKit.Shadowed(UiKit.Label(UiKit.Rect(rect, "Cost", new Vector2(1f, 0f), new Vector2(-9f, 3f), new Vector2(80f, 28f)),
+                                                      "", 25f, UiKit.Gold, TextAlignmentOptions.Right));
+                _tools.Add(new ToolButton { Spec = spec, Button = button, Cost = cost, Icon = icon, Cooldown = cooldown });
             }
 
-            return null;
+            _tip = UiKit.Rect(_root, "Tip", bottom, new Vector2(0f, ToolSize + 58f), new Vector2(620f, 96f));
+            UiKit.Paint(_tip, UiKit.Panel, Color.white);
+            _tipName = UiKit.Label(UiKit.Rect(_tip, "Name", new Vector2(0f, 1f), new Vector2(20f, -10f), new Vector2(580f, 34f)),
+                                   "", 28f, UiKit.Gold, TextAlignmentOptions.Left, true);
+            _tipText = UiKit.Label(UiKit.Rect(_tip, "Text", new Vector2(0f, 1f), new Vector2(20f, -42f), new Vector2(580f, 50f)),
+                                   "", 21f, UiKit.Bone, TextAlignmentOptions.TopLeft);
+            _tip.gameObject.SetActive(false);
         }
+
+        void TickTip()
+        {
+            ToolButton hovered = null;
+            foreach (var tool in _tools)
+                if (tool.Button.Hovered) hovered = tool;
+
+            if (_tip.gameObject.activeSelf != (hovered != null)) _tip.gameObject.SetActive(hovered != null);
+            _status.enabled = hovered == null;
+            if (hovered == null) return;
+
+            _tipName.text = hovered.Spec.Name;
+            _tipText.text = hovered.Spec.Blurb;
+        }
+
+        void BuildMap()
+        {
+            var corner = Vector2.zero;
+            var panel = UiKit.Rect(_root, "Map", corner, new Vector2(18f, 18f), new Vector2(286f, 326f));
+            UiKit.Paint(panel, UiKit.Panel, Color.white, true);
+            var map = UiKit.Rect(panel, "Chart", new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(254f, 254f));
+            // Clips the view frame when the camera sits against the edge of the world.
+            map.gameObject.AddComponent<RectMask2D>();
+            MiniMap.Create(map, _game);
+            _raid = UiKit.Label(UiKit.Rect(panel, "Raid", new Vector2(0.5f, 1f), new Vector2(0f, -12f), new Vector2(254f, 38f)),
+                                "", 24f, UiKit.Ash, TextAlignmentOptions.Center);
+        }
+
+        void BuildMeters()
+        {
+            _heart = BuildMeter(new Vector2(0f, -18f), "Dungeon heart", Icons.Heart, new Color(0.92f, 0.13f, 0.09f));
+            _lord = BuildMeter(new Vector2(0f, -76f), "Lord of the Land", Icons.Of(ModelKind.Lord), new Color(0.32f, 0.62f, 1f));
+        }
+
+        Meter BuildMeter(Vector2 offset, string name, Texture icon, Color colour)
+        {
+            var root = UiKit.Rect(_root, name, new Vector2(0.5f, 1f), offset, new Vector2(620f, 52f));
+            UiKit.Paint(root, UiKit.Slot, Color.white);
+            Picture(root, icon, new Vector2(0f, 0.5f), new Vector2(-34f, 0f), 72f);
+
+            var track = UiKit.Fill(root, "Track");
+            track.offsetMin = new Vector2(44f, 12f);
+            track.offsetMax = new Vector2(-12f, -12f);
+            var fill = UiKit.Fill(track, "Fill");
+            var image = UiKit.Paint(fill, UiKit.Bar, colour);
+            UiKit.Shadowed(UiKit.Label(UiKit.Fill(track, "Name", 0f), "  " + name, 24f, UiKit.Bone), 1.5f);
+            var value = UiKit.Shadowed(UiKit.Label(UiKit.Fill(track, "Value", 0f), "", 22f, UiKit.Bone, TextAlignmentOptions.Right), 1.5f);
+            root.gameObject.SetActive(false);
+            return new Meter { Root = root.gameObject, Fill = fill, Colour = image, Value = value };
+        }
+
+        void BuildLines()
+        {
+            _status = UiKit.Shadowed(UiKit.Label(UiKit.Rect(_root, "Status", new Vector2(0.5f, 0f), new Vector2(0f, ToolSize + 56f), new Vector2(1150f, 40f)),
+                                                 "", 27f, UiKit.Bone, TextAlignmentOptions.Center));
+            _toastRoot = UiKit.Rect(_root, "Toasts", new Vector2(0.5f, 1f), new Vector2(0f, -150f), new Vector2(900f, 160f));
+            _diagnostics = UiKit.Shadowed(UiKit.Label(UiKit.Rect(_root, "Diagnostics", Vector2.one, new Vector2(-20f, -90f), new Vector2(900f, 30f)),
+                                                      "", 20f, UiKit.Ash, TextAlignmentOptions.Right));
+            _diagnostics.gameObject.SetActive(false);
+
+            var menu = UiKit.Rect(_root, "Menu", Vector2.one, new Vector2(-18f, -18f), new Vector2(120f, 56f));
+            UiKit.Button(menu, "Menu", 28f, () => MenuRequested?.Invoke());
+        }
+
+        public event System.Action MenuRequested;
     }
 }

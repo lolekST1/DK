@@ -5,6 +5,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
 namespace DK.EditorTools
@@ -34,7 +35,8 @@ namespace DK.EditorTools
             EnsureSerializationSettings();
             EnsureBootstrapScene();
             EnsureRenderPipeline();
-            EnsureAlwaysIncludedShaders();
+            DropUnusedShaders();
+            EnsureLook();
 
             // Unconditionally, not just when the pipeline asset is first created: the asset
             // usually already exists by the time anyone notices the build looks wrong.
@@ -220,16 +222,11 @@ namespace DK.EditorTools
         }
 
         /// <summary>
-        /// Puts the shaders the game creates materials from into Always Included Shaders.
-        ///
-        /// A build only contains shaders something references, and nothing here references
-        /// any: every material is made at runtime through <see cref="MaterialLibrary"/>. So
-        /// they were stripped, Shader.Find returned null in the player, and the fallback chain
-        /// ended on an unlit sprite shader — which is why a build rendered flat with the far
-        /// half of the map painted over, while the Editor, where Shader.Find always succeeds,
-        /// looked correct.
+        /// The game loads its shaders from Resources, so a build finds them by itself. These
+        /// two used to be listed by hand, and listing a shader compiles every variant of it:
+        /// they were most of the download.
         /// </summary>
-        static void EnsureAlwaysIncludedShaders()
+        static void DropUnusedShaders()
         {
             var settings = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
             if (settings == null || settings.Length == 0) return;
@@ -238,37 +235,40 @@ namespace DK.EditorTools
             var included = serialized.FindProperty("m_AlwaysIncludedShaders");
             if (included == null) return;
 
-            bool added = false;
-
-            foreach (var name in RuntimeShaders)
+            bool changed = false;
+            for (int i = included.arraySize - 1; i >= 0; i--)
             {
-                var shader = Shader.Find(name);
-                if (shader == null) continue;
+                var shader = included.GetArrayElementAtIndex(i).objectReferenceValue;
+                if (shader == null || shader.name != "Universal Render Pipeline/Lit" && shader.name != "Standard") continue;
 
-                bool present = false;
-                for (int i = 0; i < included.arraySize && !present; i++)
-                    present = included.GetArrayElementAtIndex(i).objectReferenceValue == shader;
-
-                if (present) continue;
-
-                included.InsertArrayElementAtIndex(included.arraySize);
-                included.GetArrayElementAtIndex(included.arraySize - 1).objectReferenceValue = shader;
-                added = true;
-
-                Debug.Log($"[DK] Added '{name}' to Always Included Shaders so builds keep it.");
+                included.GetArrayElementAtIndex(i).objectReferenceValue = null;
+                included.DeleteArrayElementAtIndex(i);
+                changed = true;
             }
 
-            if (!added) return;
+            if (!changed) return;
 
             serialized.ApplyModifiedProperties();
             AssetDatabase.SaveAssets();
         }
 
-        static readonly string[] RuntimeShaders =
+        /// <summary>
+        /// Light is added up in linear space, and the bloom and tone curve need to know where
+        /// their shaders are. A renderer created from code comes without the latter, and post
+        /// processing then does nothing at all without saying so.
+        /// </summary>
+        static void EnsureLook()
         {
-            "Universal Render Pipeline/Lit",
-            "Standard",
-        };
+            if (PlayerSettings.colorSpace != ColorSpace.Linear) PlayerSettings.colorSpace = ColorSpace.Linear;
+
+            var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererAssetPath);
+            if (renderer == null || renderer.postProcessData != null) return;
+
+            renderer.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(
+                "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");
+            EditorUtility.SetDirty(renderer);
+            AssetDatabase.SaveAssets();
+        }
 
         static void AssignPipeline(RenderPipelineAsset pipeline)
         {
@@ -279,60 +279,42 @@ namespace DK.EditorTools
         }
 
         /// <summary>
-        /// A URP asset is created with multisampling off and 50 metres of shadow distance,
-        /// which is a fraction of this map. The Editor's Game view hides both — it is usually
-        /// looking at a small part of the dungeon from close up — and a build does not: block
-        /// edges crawl, and everything past the shadow distance lights differently from
-        /// everything inside it, which reads as only part of the map being lit.
-        ///
-        /// Set through reflection like the rest of the URP handling here, so the project still
-        /// compiles and runs with the package absent.
+        /// Picture quality, written to every quality level and not just the active one: a player
+        /// build uses the level configured for its platform, which is usually not the one the
+        /// Editor happens to be sitting on.
         /// </summary>
         public static void TuneRendering(RenderPipelineAsset pipeline)
         {
-            // Every level, not just the active one. These setters write to whichever quality
-            // level is current, and a player build uses the level configured for its platform
-            // — usually not the one the Editor happens to be sitting on. Setting only the
-            // active level is why the build still looked worse than the Game view.
             int active = QualitySettings.GetQualityLevel();
-            int levels = QualitySettings.names.Length;
-
-            for (int i = 0; i < levels; i++)
+            for (int i = 0; i < QualitySettings.names.Length; i++)
             {
                 QualitySettings.SetQualityLevel(i, false);
                 QualitySettings.antiAliasing = 4;
                 QualitySettings.shadowDistance = ShadowDistance;
-                QualitySettings.pixelLightCount = 4;
             }
 
-            if (levels > 0) QualitySettings.SetQualityLevel(active, false);
+            QualitySettings.SetQualityLevel(active, false);
 
-            if (pipeline == null) return;
+            if (!(pipeline is UniversalRenderPipelineAsset urp)) return;
 
-            TrySet(pipeline, "msaaSampleCount", 4);
-            TrySet(pipeline, "shadowDistance", ShadowDistance);
-            TrySet(pipeline, "shadowCascadeCount", 4);
+            urp.msaaSampleCount = 4;
+            urp.supportsHDR = true;
+            urp.shadowDistance = ShadowDistance;
+            // One cascade: the shaders have no variant for more, and at this angle everything
+            // on screen is about equally far away.
+            urp.shadowCascadeCount = 1;
+            urp.mainLightShadowmapResolution = 2048;
+
+            // No public setter for this one.
+            var serialized = new SerializedObject(urp);
+            var soft = serialized.FindProperty("m_SoftShadowsSupported");
+            if (soft != null) soft.boolValue = true;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(urp);
         }
 
-        /// <summary>Long enough to cover a 32x32 grid seen from the far end of the zoom.</summary>
-        const float ShadowDistance = 160f;
-
-        static void TrySet(object target, string property, object value)
-        {
-            var info = target.GetType().GetProperty(property,
-                BindingFlags.Public | BindingFlags.Instance | BindingFlags.SetProperty);
-
-            if (info == null || !info.CanWrite) return;
-
-            try
-            {
-                info.SetValue(target, value);
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"[DK] Could not set {property} on the render pipeline asset ({e.Message}).");
-            }
-        }
+        /// <summary>Past the far edge of the screen with the camera pulled right back.</summary>
+        const float ShadowDistance = 56f;
 
         static Type FindType(string fullName)
         {

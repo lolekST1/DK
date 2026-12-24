@@ -3,116 +3,91 @@ using UnityEngine;
 namespace DK
 {
     /// <summary>
-    /// Fixed-pitch strategy camera: WASD/arrows or screen-edge to pan, wheel to zoom,
-    /// Q/E to swing the rig around to any angle, pivot clamped to the grid so you cannot
-    /// lose the dungeon off-screen.
+    /// Strategy camera: WASD/arrows or screen-edge to pan, wheel to zoom, Q/E to swing the rig
+    /// around to any angle, pivot clamped to the grid so you cannot lose the dungeon
+    /// off-screen. Leans over as it pulls back, so close up you look at the creatures and far
+    /// out you look at the map.
     /// </summary>
     public class CameraRig : MonoBehaviour
     {
-        public float PitchDegrees = 45f;
-        public float YawDegrees = 0f;
+        public float NearPitch = 43f;
+        public float FarPitch = 62f;
         /// <summary>Degrees per second while Q or E is held.</summary>
         public float RotationDegreesPerSecond = 100f;
 
-        /// <summary>How quickly the rig catches up to the yaw the input has asked for.</summary>
-        public float RotationSpeed = 14f;
-        public float PanSpeed = 12f;
-        public float EdgePanMargin = 14f;
-        public float ZoomSpeed = 12f;
-        public float MinDistance = 8f;
-        public float MaxDistance = 30f;
+        /// <summary>How quickly the rig catches up with what the input has asked for.</summary>
+        public float Snap = 12f;
+        public float PanSpeed = 15f;
+        public float EdgePanMargin = 12f;
+        public float MinDistance = 6f;
+        public float MaxDistance = 36f;
         public bool EdgePanEnabled = true;
 
-        /// <summary>
-        /// Kept in step with the rig's yaw. The camera only ever sees the block faces turned
-        /// towards it, so a light fixed in world space would leave those faces unlit from half
-        /// the viewing angles. Swinging it with the rig keeps walls readable from all four.
-        /// </summary>
-        public Transform Sun;
-        public float SunYawOffset = 30f;
+        /// <summary>Behind the title screen: ignores the player and circles slowly.</summary>
+        public bool Orbiting;
 
-        Camera _camera;
+        /// <summary>Set while a menu is up.</summary>
+        public bool Locked;
+
         Bounds _panBounds;
-        float _distance = 22f;
+        float _distance = 14f, _targetDistance = 14f;
+        float _yaw, _targetYaw;
+        Vector3 _target;
+        float _shake;
+
+        public Camera Camera { get; private set; }
 
         /// <summary>How far back the camera is sitting right now.</summary>
         public float Distance => _distance;
-        float _targetYaw;
-        float _currentYaw;
-        float _sunPitch = 50f;
 
-        public void Configure(Camera camera, GridManager grid, Transform sun)
+        public float Yaw => _yaw;
+
+        public void Configure(Camera camera, GridManager grid)
         {
-            _camera = camera;
-            Sun = sun;
-
-            var center = grid.Center;
-            var size = new Vector3(grid.Width * GridManager.TileSize, 0f, grid.Depth * GridManager.TileSize);
-            _panBounds = new Bounds(center, size);
-
-            // Far enough out to hold the whole grid in frame at this pitch, whatever size it
-            // is, and starting there rather than part way in. A ground square of side S needs
-            // roughly S * 1.4 of camera distance at 45 degrees and a 55 degree field of view;
-            // the ceiling is well past that so there is somewhere left to pull back to.
-            float span = Mathf.Max(size.x, size.z);
-            MaxDistance = Mathf.Max(MaxDistance, span * 2.0f);
-            _distance = Mathf.Clamp(span * 1.4f, MinDistance, MaxDistance);
-
-            _targetYaw = YawDegrees;
-            _currentYaw = YawDegrees;
-
-            if (Sun != null) _sunPitch = Sun.rotation.eulerAngles.x;
-
-            transform.position = center;
-            transform.rotation = Quaternion.Euler(0f, _currentYaw, 0f);
-
-            _camera.transform.SetParent(transform, false);
-            ApplyCameraTransform();
-            ApplySunRotation();
+            Camera = camera;
+            _panBounds = new Bounds(grid.Center, new Vector3(grid.Width, 0f, grid.Depth) * GridManager.TileSize);
+            _target = transform.position = grid.CellToWorld(grid.BaseCell);
+            Camera.transform.SetParent(transform, false);
+            Apply();
         }
+
+        /// <summary>Glides over to a spot on the map.</summary>
+        public void LookAt(Vector3 at) => _target = Clamp(at);
+
+        /// <summary>Rattles the picture. Overlapping knocks do not add up past the largest.</summary>
+        public void Shake(float strength) => _shake = Mathf.Max(_shake, strength);
 
         void Update()
         {
-            if (_camera == null) return;
+            if (Camera == null) return;
 
-            float dt = Time.deltaTime;
-            HandleRotation(dt);
-            HandleZoom(dt);
-            HandlePan(dt);
-            ApplyCameraTransform();
-        }
+            // Unscaled: the player may still look round a dungeon that has stopped.
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
 
-        void HandleRotation(float dt)
-        {
-            // Held, not tapped. Ninety-degree steps kept the dungeon square to the screen,
-            // which is tidy and also means four fixed views of a map you are trying to read
-            // from every side. Any angle is worth more than tidiness here.
-            float turn = 0f;
-            if (Input.GetKey(KeyCode.Q)) turn -= 1f;
-            if (Input.GetKey(KeyCode.E)) turn += 1f;
-
-            _targetYaw += turn * RotationDegreesPerSecond * dt;
-
-            if (Mathf.Abs(Mathf.DeltaAngle(_currentYaw, _targetYaw)) < 0.01f)
+            if (Orbiting)
             {
-                _currentYaw = _targetYaw;
-                return;
+                _targetYaw += dt * 3.5f;
+                _targetDistance = 10.5f;
+            }
+            else if (!Locked)
+            {
+                if (Input.GetKey(KeyCode.Q)) _targetYaw -= RotationDegreesPerSecond * dt;
+                if (Input.GetKey(KeyCode.E)) _targetYaw += RotationDegreesPerSecond * dt;
+
+                float scroll = Mathf.Clamp(Input.mouseScrollDelta.y, -3f, 3f);
+                _targetDistance = Mathf.Clamp(_targetDistance * Mathf.Exp(-scroll * 0.11f), MinDistance, MaxDistance);
+                Pan(dt);
             }
 
-            _currentYaw = Mathf.LerpAngle(_currentYaw, _targetYaw, 1f - Mathf.Exp(-RotationSpeed * dt));
-            transform.rotation = Quaternion.Euler(0f, _currentYaw, 0f);
-            ApplySunRotation();
+            float k = 1f - Mathf.Exp(-Snap * dt);
+            _yaw = Mathf.Lerp(_yaw, _targetYaw, k);
+            _distance = Mathf.Lerp(_distance, _targetDistance, k);
+            transform.position = Vector3.Lerp(transform.position, _target, k);
+            _shake = Mathf.MoveTowards(_shake, 0f, dt * 0.7f);
+            Apply();
         }
 
-        void HandleZoom(float dt)
-        {
-            float scroll = Input.mouseScrollDelta.y;
-            if (Mathf.Approximately(scroll, 0f)) return;
-
-            _distance = Mathf.Clamp(_distance - scroll * ZoomSpeed * dt * 10f, MinDistance, MaxDistance);
-        }
-
-        void HandlePan(float dt)
+        void Pan(float dt)
         {
             var input = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
 
@@ -131,35 +106,25 @@ namespace DK
             if (input.sqrMagnitude < 0.0001f) return;
             input = Vector2.ClampMagnitude(input, 1f);
 
-            // Pan in the rig's own yaw so "up" always means "away from the camera",
-            // whichever way it has been rotated.
-            var forward = transform.forward;
-            var right = transform.right;
-            forward.y = 0f;
-            right.y = 0f;
-
-            // Panning stays proportional to zoom, so it feels the same close up and far out.
-            float speed = PanSpeed * dt * Mathf.Lerp(0.6f, 1.6f, Mathf.InverseLerp(MinDistance, MaxDistance, _distance));
-            var move = (forward.normalized * input.y + right.normalized * input.x) * speed;
-
-            var position = transform.position + move;
-            position.x = Mathf.Clamp(position.x, _panBounds.min.x, _panBounds.max.x);
-            position.z = Mathf.Clamp(position.z, _panBounds.min.z, _panBounds.max.z);
-            position.y = 0f;
-            transform.position = position;
+            // In the rig's own yaw, so "up" always means "away from the camera", and
+            // proportional to zoom, so it feels the same close up and far out.
+            float speed = PanSpeed * dt * Mathf.Lerp(0.55f, 1.7f, Mathf.InverseLerp(MinDistance, MaxDistance, _distance));
+            _target = Clamp(_target + (transform.forward * input.y + transform.right * input.x) * speed);
         }
 
-        void ApplyCameraTransform()
-        {
-            var localRotation = Quaternion.Euler(PitchDegrees, 0f, 0f);
-            _camera.transform.localRotation = localRotation;
-            _camera.transform.localPosition = localRotation * Vector3.back * _distance;
-        }
+        Vector3 Clamp(Vector3 at) => new Vector3(
+            Mathf.Clamp(at.x, _panBounds.min.x, _panBounds.max.x), 0f,
+            Mathf.Clamp(at.z, _panBounds.min.z, _panBounds.max.z));
 
-        void ApplySunRotation()
+        void Apply()
         {
-            if (Sun == null) return;
-            Sun.rotation = Quaternion.Euler(_sunPitch, _currentYaw + SunYawOffset, 0f);
+            transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
+            float pitch = Mathf.Lerp(NearPitch, FarPitch, Mathf.InverseLerp(MinDistance, MaxDistance, _distance));
+            var rotation = Quaternion.Euler(pitch, 0f, 0f);
+            float t = Time.unscaledTime * 31f;
+            var knock = new Vector3(Mathf.PerlinNoise(t, 0f) - 0.5f, Mathf.PerlinNoise(0f, t) - 0.5f, 0f) * _shake;
+            Camera.transform.localRotation = rotation;
+            Camera.transform.localPosition = rotation * (Vector3.back * _distance + knock);
         }
     }
 }
