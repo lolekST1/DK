@@ -126,6 +126,52 @@ Shader "DK/Floor"
                     bump = 0.25;
                     trimColor = half3(0.75, 0.62, 0.32); trimMetal = 1;
                 }
+                else if (room == 7)     // hatchery: black mud with something growing in it
+                {
+                    slab = float2(1, 0);
+                    half moss = smoothstep(0.48, 0.66, SAMPLE_TEXTURE2D(_DKDetail, sampler_DKDetail, p.xz * 0.9).a);
+                    albedo = lerp(half3(0.062, 0.040, 0.026), half3(0.075, 0.135, 0.050), moss) * (0.6 + d.r * 0.9);
+                    smooth = lerp(0.72, 0.15, moss);
+                    bump = 0.9;
+                    emission = half3(0.10, 0.42, 0.16) * moss * smoothstep(0.62, 0.75, d.b) * 0.35;
+                    trimColor = half3(0.16, 0.14, 0.11);
+                }
+                else if (room == 8)     // library: a worn carpet on dark boards
+                {
+                    slab = Slabs(p.zx, float2(1.7, 0.25), 0.37);
+                    half2 g = abs(frac(p.xz * 2) - 0.5);
+                    half knot = smoothstep(0.03, 0.0, abs(g.x + g.y - 0.32));
+                    half pile = SAMPLE_TEXTURE2D(_DKDetail, sampler_DKDetail, p.xz * 2.7).b;
+                    half rug = smoothstep(0.13, 0.15, edge);
+                    half3 wood = half3(0.17, 0.085, 0.045) * (0.55 + slab.y * 0.6);
+                    half3 wool = lerp(half3(0.055, 0.075, 0.19), half3(0.42, 0.29, 0.10), knot) * (0.6 + pile * 0.7);
+                    albedo = lerp(wood, wool, rug);
+                    slab.x = lerp(slab.x, 1, rug);
+                    smooth = lerp(0.45, 0.06, rug);
+                    bump = 0.3;
+                    trimColor = half3(0.62, 0.42, 0.15); trimMetal = 1;
+                }
+                else if (room == 9)     // workshop: iron plates, oil, and hot filings
+                {
+                    slab = Slabs(p.xz, 0.5, 0);
+                    half2 g = abs(frac(p.xz * 2) - 0.5);
+                    half rivet = smoothstep(0.055, 0.035, length(g - 0.40));
+                    half rust = smoothstep(0.45, 0.7, macro + (d.r - 0.5) * 0.7);
+                    albedo = lerp(half3(0.145, 0.150, 0.165), half3(0.24, 0.105, 0.045), rust) * (0.6 + slab.y * 0.3 + d.r * 0.4) + rivet * 0.12;
+                    metal = 0.7 * (1 - rust);
+                    smooth = lerp(0.62, 0.25, rust);
+                    bump = 0.35;
+                    trimColor = half3(0.42, 0.30, 0.10) * step(0.5, frac((p.x + p.z) * 4)) + 0.02;
+                }
+                else if (room == 10)    // guard post: red stone, laid like shields
+                {
+                    float2 q = float2(p.x * 2, p.z * 2 + abs(frac(p.x * 2) - 0.5) * 0.7);
+                    slab = float2(min(0.5 - abs(frac(q.y) - 0.5), 0.5 - abs(frac(q.x) - 0.5)) * 0.5, Hash(floor(q)));
+                    albedo = lerp(half3(0.20, 0.050, 0.040), half3(0.115, 0.100, 0.100), step(0.5, slab.y)) * (0.6 + d.r * 0.8);
+                    smooth = 0.4;
+                    bump = 0.45;
+                    trimColor = half3(0.23, 0.23, 0.26); trimMetal = 1;
+                }
                 else                    // bare floor: worn flagstones over dirt
                 {
                     float2 wob = (d.ar - 0.5) * 0.07;

@@ -35,6 +35,7 @@ Shader "DK/Rock"
                 half3 n = normalize(i.n);
                 float3 p = i.ws;
                 half nugget = i.col.r;      // 1 on gold lumps
+                half gem = i.col.g;         // 1 on crystals, blue says which colour
                 half known = DKKnown(p);
 
                 // Three projections, because walls and tops are one mesh.
@@ -48,7 +49,7 @@ Shader "DK/Rock"
                 half2 bx = SAMPLE_TEXTURE2D(_DKDetailN, sampler_DKDetailN, p.zy * s + 0.37).rg * 2 - 1;
                 half2 bz = SAMPLE_TEXTURE2D(_DKDetailN, sampler_DKDetailN, p.xy * s + 0.71).rg * 2 - 1;
                 half3 bump = half3(bt.x, 0, bt.y) * w.y + half3(0, bx.y, bx.x) * w.x + half3(bz.x, bz.y, 0) * w.z;
-                half3 bn = normalize(n - bump * lerp(1.5, 0.3, nugget));
+                half3 bn = normalize(n - bump * lerp(1.5, 0.3, max(nugget, gem)));
 
                 half macro = SAMPLE_TEXTURE2D(_DKDetail, sampler_DKDetail, p.xz * 0.06).a;
                 half wall = 1 - smoothstep(0.35, 0.75, n.y);
@@ -79,13 +80,21 @@ Shader "DK/Rock"
                 // Gold runs in the cracks and pools in the hollows.
                 half goldNear = SAMPLE_TEXTURE2D_LOD(_DKMap, sampler_DKMap, DKMapUV(float3(inside.x, 0, inside.y)), 0).b;
                 half vein = smoothstep(0.17, 0.05, d.g) + smoothstep(0.40, 0.24, d.r) * 0.8;
-                half gold = saturate(max(nugget, vein * smoothstep(0.30, 0.62, goldNear)));
+                half gold = saturate(max(nugget, vein * smoothstep(0.30, 0.62, goldNear))) * (1 - gem);
                 half glint = pow(saturate(SAMPLE_TEXTURE2D(_DKDetail, sampler_DKDetail,
                              p.xz * 1.9 + p.y * 1.3 + GetCameraPositionWS().xz * 0.02).b), 14) * 22;
                 albedo = lerp(albedo, half3(0.95, 0.60, 0.16) * (0.65 + d.b * 0.6), gold);
                 sf.metal = gold * 0.45;
                 sf.smooth = lerp(sf.smooth, 0.62, gold);
                 sf.emission += gold * half3(0.095, 0.052, 0.010) + gold * glint * half3(1.0, 0.72, 0.28) * 0.35;
+
+                half3 hue = lerp(half3(0.10, 0.62, 0.95), half3(0.62, 0.16, 0.95), i.col.b);
+                albedo = lerp(albedo, hue, gem);
+                sf.smooth = lerp(sf.smooth, 0.93, gem);
+                sf.metal = lerp(sf.metal, 0, gem);
+                sf.ao = lerp(sf.ao, 1, gem);
+                half facing = 1 - saturate(dot(n, normalize(GetCameraPositionWS() - p)));
+                sf.emission += gem * hue * (0.28 + 0.9 * pow(facing, 2.5) + 0.12 * sin(_DKClock * 1.6 + i.col.b * 9));
 
                 // Molten seams beyond the playable rock.
                 float2 centre = _DKMapSize.xy * 0.5 - _DKMapSize.z;

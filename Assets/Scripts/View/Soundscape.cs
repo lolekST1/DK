@@ -23,6 +23,10 @@ namespace DK
         Whistle,
         Victory,
         Defeat,
+        Trap,
+        Fire,
+        Horn,
+        Learned,
     }
 
     /// <summary>
@@ -266,6 +270,26 @@ namespace DK
 
             // A soul leaving: used when a hero falls.
             Set(Sfx.Whistle, 0.9f, 0.30f, t => Sin(520f - 330f * t + 16f * Sin(7f, t), t) * Mathf.Exp(-t * 3.4f) * Mathf.Min(1f, t * 20f));
+
+            Set(Sfx.Trap, 0.34f, 0.46f, t => White() * Mathf.Exp(-t * 90f)
+                + (Sin(880f + 900f * t, t) + 0.6f * Sin(2140f, t)) * Mathf.Exp(-t * 20f) * 0.5f + Sin(120f, t) * Mathf.Exp(-t * 30f));
+
+            lp = 0f;
+            Set(Sfx.Fire, 1.1f, 0.6f, t =>
+            {
+                lp += (White() - lp) * (0.06f + 0.10f * Mathf.Exp(-t * 4f));
+                return lp * 3f * Mathf.Min(1f, t * 25f) * Mathf.Exp(-t * 3.6f) * (1f + 0.35f * Sin(17f, t)) + Sin(70f - 25f * t, t) * Mathf.Exp(-t * 7f) * 0.7f;
+            });
+
+            // One long note from down here, where the alarm is two from up there.
+            Set(Sfx.Horn, 1.5f, 0.5f, t =>
+            {
+                float env = Mathf.Min(1f, t * 7f) * Mathf.Clamp01((1.5f - t) * 2.4f), sum = 0f;
+                for (int h = 1; h < 7; h++) sum += Sin((98f + 4f * Mathf.Min(1f, t * 3f)) * h, t) / h;
+                return sum * env;
+            });
+
+            Set(Sfx.Learned, 1.4f, 0.34f, t => Fanfare(t, new[] { 440f, 554.4f, 659.3f, 880f }, 0.11f));
 
             Set(Sfx.Victory, 4.2f, 0.5f, t => Fanfare(t, new[] { 146.8f, 220f, 293.7f, 370f, 440f }, 0.32f));
             Set(Sfx.Defeat, 4.2f, 0.55f, t => Fanfare(t, new[] { 220f, 207.7f, 174.6f, 146.8f, 73.4f }, 0.52f));

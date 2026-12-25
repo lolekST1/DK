@@ -32,6 +32,9 @@ namespace DK
 
         public Vector2Int CurrentCell => _grid.WorldToCell(_transform.position);
 
+        /// <summary>The tile it is about to step onto, or the one it stands on.</summary>
+        public Vector2Int NextCell => HasPath ? _path[_index] : CurrentCell;
+
         /// <summary>True while there are waypoints left to walk.</summary>
         public bool HasPath => _index < _path.Count;
 

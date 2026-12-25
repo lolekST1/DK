@@ -1,0 +1,190 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace DK
+{
+    /// <summary>One hero, for as long as they live. Outlasts the body that walks the dungeon.</summary>
+    public class HeroRecord
+    {
+        public string Name;
+        public HeroKind Kind;
+
+        /// <summary>Goes up every time they get out alive.</summary>
+        public int Level;
+
+        /// <summary>What hurt them worst last time, and what they have armed themselves against.</summary>
+        public CreatureKind? Grudge;
+
+        /// <summary>Never turns to run, so is never seen twice.</summary>
+        public bool Stubborn;
+
+        public string Epithet
+        {
+            get
+            {
+                if (Grudge.HasValue) return Name + ", " + CreatureCatalog.NameOf(Grudge.Value).ToLowerInvariant() + "-slayer";
+                return Level > 0 ? Name + " the returned" : Name;
+            }
+        }
+    }
+
+    /// <summary>
+    /// What the world above knows about this dungeon. Heroes who get out come back stronger and
+    /// armed against whatever hurt them, and gold carried home is talked about: every robbery
+    /// that works brings another thief along with a later raid.
+    /// </summary>
+    public class HeroChronicle
+    {
+        public const float HealthPerLevel = 0.3f;
+        public const float DamagePerLevel = 0.15f;
+        public const float GrudgeDamage = 1.6f;
+        public const int MaxLevel = 3;
+
+        /// <summary>How much has to be carried out before word of it brings another thief.</summary>
+        public const int GoldPerRumour = 200;
+
+        static readonly string[] Given =
+        {
+            "Aldric", "Berta", "Corwin", "Dagna", "Edda", "Falk", "Gisla", "Hale", "Isolde", "Joran", "Kestrel", "Leofric",
+            "Maren", "Nesta", "Osric", "Petra", "Quill", "Rowena", "Sten", "Tilda", "Ulric", "Vesna", "Wystan", "Yrsa",
+        };
+
+        static readonly string[] Homes =
+            { "of Ashford", "of the Mill", "Greycloak", "Fairhand", "of Tarn", "Oakes", "Longstride", "of the Vale", "Redmane", "Thorne" };
+
+        readonly System.Random _random;
+        readonly List<HeroRecord> _waiting = new List<HeroRecord>();
+        int _spread;
+
+        public HeroChronicle(int seed) => _random = new System.Random(seed ^ 0x5EED);
+
+        /// <summary>Alive, angry and on their way back.</summary>
+        public IReadOnlyList<HeroRecord> Waiting => _waiting;
+
+        /// <summary>Thieves drawn by gold that has already left, and not yet sent.</summary>
+        public int Rumours { get; private set; }
+
+        public HeroRecord Recruit(HeroKind kind) => new HeroRecord
+        {
+            Name = kind == HeroKind.Lord ? HeroCatalog.NameOf(kind)
+                 : Given[_random.Next(Given.Length)] + " " + Homes[_random.Next(Homes.Length)],
+            Kind = kind,
+            Stubborn = _random.Next(3) == 0,
+        };
+
+        /// <summary>Takes the next veteran off the list, or null.</summary>
+        public HeroRecord CallBack()
+        {
+            if (_waiting.Count == 0) return null;
+
+            var veteran = _waiting[0];
+            _waiting.RemoveAt(0);
+            return veteran;
+        }
+
+        public bool TakeRumour()
+        {
+            if (Rumours == 0) return false;
+
+            Rumours--;
+            return true;
+        }
+
+        public void OnEscaped(HeroRecord hero, CreatureKind? tormentor, int loot)
+        {
+            if (hero == null) return;
+
+            hero.Level = Mathf.Min(MaxLevel, hero.Level + 1);
+            if (tormentor.HasValue) hero.Grudge = tormentor;
+            _waiting.Add(hero);
+
+            _spread += loot;
+            Rumours += _spread / GoldPerRumour;
+            _spread %= GoldPerRumour;
+        }
+    }
+
+    /// <summary>Who is coming, settled before they come so that the player can be told.</summary>
+    public class WavePlan
+    {
+        public bool Lord;
+        public readonly List<HeroRecord> Members = new List<HeroRecord>();
+    }
+
+    /// <summary>
+    /// Puts a raid together: a company for how far along the war is, then whoever has a score to
+    /// settle, then thieves who heard about the gold.
+    /// </summary>
+    public class WavePlanner
+    {
+        const int VeteransPerWave = 2;
+
+        /// <summary>
+        /// Each company asks something different: archers have to be reached, a priest has to
+        /// die first, a wizard punishes a crowd, and a sapper walks through whatever was built.
+        /// </summary>
+        static readonly HeroKind[][] Companies =
+        {
+            new[] { HeroKind.Knight },
+            new[] { HeroKind.Thief },
+            new[] { HeroKind.Knight, HeroKind.Archer },
+            new[] { HeroKind.Knight, HeroKind.Priest },
+            new[] { HeroKind.Sapper, HeroKind.Thief, HeroKind.Thief },
+            new[] { HeroKind.Knight, HeroKind.Wizard, HeroKind.Archer },
+            new[] { HeroKind.Knight, HeroKind.Knight, HeroKind.Priest },
+            new[] { HeroKind.Thief, HeroKind.Thief, HeroKind.Archer, HeroKind.Archer },
+            new[] { HeroKind.Knight, HeroKind.Knight, HeroKind.Sapper, HeroKind.Wizard },
+            new[] { HeroKind.Knight, HeroKind.Knight, HeroKind.Priest, HeroKind.Wizard, HeroKind.Archer },
+        };
+
+        static readonly HeroKind[] Bodyguard = { HeroKind.Knight, HeroKind.Knight, HeroKind.Priest, HeroKind.Archer };
+
+        readonly HeroChronicle _chronicle;
+        readonly int[] _order;
+
+        public WavePlanner(int seed, HeroChronicle chronicle)
+        {
+            _chronicle = chronicle;
+            _order = new int[Companies.Length];
+            for (int i = 0; i < _order.Length; i++) _order[i] = i;
+
+            // The first two teach, so they stay put. After that neighbours change places, which
+            // keeps the climb and stops the order being something to learn by heart.
+            var random = new System.Random(seed);
+            for (int i = 2; i + 1 < _order.Length; i += 2)
+                if (random.Next(2) == 0) (_order[i], _order[i + 1]) = (_order[i + 1], _order[i]);
+        }
+
+        public WavePlan Plan(int wave, bool lord)
+        {
+            var plan = new WavePlan { Lord = lord };
+
+            if (lord)
+            {
+                plan.Members.Add(_chronicle.Recruit(HeroKind.Lord));
+
+                // A dungeon that has seen the whole war gets what is left of the army with him.
+                if (wave >= Companies.Length)
+                    foreach (var kind in Bodyguard) plan.Members.Add(_chronicle.Recruit(kind));
+            }
+            else
+                foreach (var kind in Companies[_order[Mathf.Min(wave, _order.Length - 1)]])
+                    plan.Members.Add(_chronicle.Recruit(kind));
+
+            for (int i = 0; i < VeteransPerWave; i++)
+            {
+                var veteran = _chronicle.CallBack();
+                if (veteran == null) break;
+
+                // In the place of a stranger of the same trade if there is one, or a dungeon that
+                // lets people go meets raids that only ever get bigger.
+                int stranger = plan.Members.FindIndex(m => m.Kind == veteran.Kind && m.Level == 0);
+                if (stranger >= 0) plan.Members[stranger] = veteran;
+                else plan.Members.Add(veteran);
+            }
+
+            if (!lord && _chronicle.TakeRumour()) plan.Members.Add(_chronicle.Recruit(HeroKind.Thief));
+            return plan;
+        }
+    }
+}

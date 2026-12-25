@@ -48,7 +48,7 @@ namespace DK
                         Name = "Slothful",
                         Blurb = "Rich seams, late raids, frail heroes",
                         FirstRaidDelay = 90f,
-                        RaidInterval = 120f,
+                        RaidInterval = 150f,
                         HeroStrength = 0.75f,
                         GoldChance = 0.13f,
                     };
@@ -58,8 +58,8 @@ namespace DK
                     {
                         Name = "Merciless",
                         Blurb = "Thin seams, and heroes who do not wait",
-                        FirstRaidDelay = 30f,
-                        RaidInterval = 70f,
+                        FirstRaidDelay = 45f,
+                        RaidInterval = 100f,
                         HeroStrength = 1.25f,
                         GoldChance = 0.085f,
                     };
@@ -70,8 +70,8 @@ namespace DK
                     {
                         Name = "Wicked",
                         Blurb = "The dungeon as it was meant to be run",
-                        FirstRaidDelay = 45f,
-                        RaidInterval = 90f,
+                        FirstRaidDelay = 60f,
+                        RaidInterval = 120f,
                         HeroStrength = 1f,
                         GoldChance = 0.10f,
                     };

@@ -23,6 +23,7 @@ namespace DK
         static readonly Color32 Unknown = new Color32(10, 7, 8, 255);
         static readonly Color32 Rock = new Color32(66, 50, 43, 255);
         static readonly Color32 Seam = new Color32(214, 158, 46, 255);
+        static readonly Color32 Gems = new Color32(80, 214, 255, 255);
         static readonly Color32 Marked = new Color32(214, 104, 40, 255);
         static readonly Color32 Floor = new Color32(134, 116, 100, 255);
 
@@ -119,7 +120,14 @@ namespace DK
         {
             if (_game.Fog.LooksMarked(x, z)) return Marked;
             if (!_game.Fog.IsExplored(x, z)) return Unknown;
-            if (!_game.Grid.IsWalkable(x, z)) return _game.Grid.GetTileState(x, z) == TileState.GoldSeam ? Seam : Rock;
+            if (!_game.Grid.IsWalkable(x, z)) 
+            {
+                var state = _game.Grid.GetTileState(x, z);
+                return state == TileState.GoldSeam ? Seam : state == TileState.GemSeam ? Gems : Rock;
+            }
+
+            var piece = _game.Defences.At(new Vector2Int(x, z));
+            if (piece != null) return piece.IsDoor ? new Color32(236, 226, 206, 255) : new Color32(255, 84, 60, 255);
 
             switch (_game.Rooms.GetRoom(x, z))
             {
@@ -127,6 +135,10 @@ namespace DK
                 case RoomType.Treasury: return new Color32(240, 200, 90, 255);
                 case RoomType.Lair: return new Color32(74, 132, 78, 255);
                 case RoomType.TrainingRoom: return new Color32(186, 100, 58, 255);
+                case RoomType.Hatchery: return new Color32(150, 170, 70, 255);
+                case RoomType.Library: return new Color32(78, 96, 190, 255);
+                case RoomType.Workshop: return new Color32(128, 134, 148, 255);
+                case RoomType.GuardPost: return new Color32(160, 52, 52, 255);
                 case RoomType.Portal: return new Color32(168, 78, 240, 255);
                 case RoomType.HeroGate: return new Color32(90, 160, 240, 255);
                 default: return Floor;

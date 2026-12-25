@@ -1,0 +1,89 @@
+using System.Collections.Generic;
+
+namespace DK
+{
+    public enum Trait
+    {
+        Brave,
+        Greedy,
+        Glutton,
+        Diligent,
+        Lazy,
+        Patient,
+    }
+
+    /// <summary>
+    /// What makes one creature this one and not another of its kind: a name, one quirk that pulls
+    /// both ways, and what it has lived through. It remembers heroes by name and hits the ones
+    /// it has met before harder, which is the other half of what heroes do to it.
+    /// </summary>
+    public class Soul
+    {
+        public const float OldFoeBonus = 1.25f;
+        const int LongestMemory = 4;
+
+        static readonly string[] First =
+            { "Grub", "Skar", "Mog", "Vex", "Nib", "Rask", "Ooz", "Thrag", "Zil", "Karn", "Pox", "Drub", "Mur", "Yag", "Sniv", "Ghol" };
+
+        static readonly string[] Last = { "nak", "bit", "gut", "wick", "tooth", "ble", "rot", "zik", "maw", "ling", "ash", "ur" };
+
+        readonly HashSet<string> _foes = new HashSet<string>();
+        readonly List<string> _memories = new List<string>();
+
+        public string Name { get; }
+        public Trait Trait { get; }
+        public int Kills { get; private set; }
+
+        /// <summary>Newest last.</summary>
+        public IReadOnlyList<string> Memories => _memories;
+
+        public Soul(System.Random random)
+        {
+            Name = First[random.Next(First.Length)] + Last[random.Next(Last.Length)];
+            Trait = (Trait)random.Next(6);
+        }
+
+        public void Remember(string what)
+        {
+            _memories.Add(what);
+            if (_memories.Count > LongestMemory) _memories.RemoveAt(0);
+        }
+
+        public void Met(HeroRecord hero)
+        {
+            if (hero != null && _foes.Add(hero.Name)) Remember("Fought " + hero.Name);
+        }
+
+        public bool Knows(HeroRecord hero) => hero != null && _foes.Contains(hero.Name);
+
+        public void Slew(HeroRecord hero)
+        {
+            Kills++;
+            Remember("Slew " + (hero != null ? hero.Name : "a hero"));
+        }
+
+        // ---------------------------------------------------------------- what the quirk does
+
+        public float Damage => Trait == Trait.Brave ? 1.2f : Trait == Trait.Greedy ? 1.15f : 1f;
+        public float Health => Trait == Trait.Glutton ? 1.2f : Trait == Trait.Diligent ? 0.85f : 1f;
+        public float Wage => Trait == Trait.Greedy ? 1.5f : 1f;
+        public float Hunger => Trait == Trait.Glutton ? 1.6f : 1f;
+        public float Fatigue => Trait == Trait.Lazy ? 1.5f : 1f;
+        public float Mending => Trait == Trait.Lazy ? 1.6f : 1f;
+        public float Pace => Trait == Trait.Diligent ? 1.4f : 1f;
+        public float Temper => Trait == Trait.Patient ? 0.5f : Trait == Trait.Brave ? 1.3f : 1f;
+
+        public static string Describe(Trait trait)
+        {
+            switch (trait)
+            {
+                case Trait.Brave: return "Brave: hits harder, takes offence sooner";
+                case Trait.Greedy: return "Greedy: hits harder, wants half as much gold again";
+                case Trait.Glutton: return "Glutton: tougher, and always at the grubs";
+                case Trait.Diligent: return "Diligent: works fast, easily broken";
+                case Trait.Lazy: return "Lazy: tires quickly, mends quickly";
+                default: return "Patient: slow to take offence";
+            }
+        }
+    }
+}

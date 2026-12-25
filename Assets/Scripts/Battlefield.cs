@@ -103,12 +103,15 @@ namespace DK
             return enemy != null;
         }
 
-        /// <summary>Adjacent, or on the same tile. Nothing here has reach beyond one step.</summary>
-        public static bool InReach(ICombatant a, ICombatant b)
+        /// <summary>Adjacent, or on the same tile.</summary>
+        public static bool InReach(ICombatant a, ICombatant b) => InReach(a, b, 1);
+
+        /// <summary>Within so many steps, rock or no rock. Whoever throws things checks the line too.</summary>
+        public static bool InReach(ICombatant a, ICombatant b, int range)
         {
             var one = a.Cell;
             var two = b.Cell;
-            return Mathf.Abs(one.x - two.x) + Mathf.Abs(one.y - two.y) <= 1;
+            return Mathf.Abs(one.x - two.x) + Mathf.Abs(one.y - two.y) <= range;
         }
     }
 }

@@ -32,11 +32,21 @@ namespace DK
 
         Vector3 _last;
         float _speed, _phase, _swing = 1f, _flash, _dying, _landing = 1f, _chipTimer, _moteTimer;
-        int _seenSwings;
+        int _seenSwings, _seenPrayers;
         bool _dead, _gone;
 
         /// <summary>Raised when a pick lands on rock. Sound and rubble hang off it.</summary>
         public static event System.Action<ImpAI> PickLanded;
+
+        /// <summary>Raised when one that hits from afar lets go, with where it was aiming.</summary>
+        public static event System.Action<ActorView, Vector3> Loosed;
+
+        public ModelKind Kind => _kind;
+
+        /// <summary>Nothing under it: it does not walk, it drifts.</summary>
+        bool Floats => _kind == ModelKind.Fly || _kind == ModelKind.Wraith;
+
+        ICombatant _aim;
 
         public static ActorView Create(Component source, ModelKind kind, Transform parent, Fx fx, Color tint)
         {
@@ -74,6 +84,7 @@ namespace DK
         {
             All.Clear();
             PickLanded = null;
+            Loosed = null;
         }
 
         float _seed;
@@ -97,9 +108,9 @@ namespace DK
             _legL = AddPart("LegL", model.LegL, _rig);
             _legR = AddPart("LegR", model.LegR, _rig);
 
-            if (_kind == ModelKind.Imp || _kind == ModelKind.Knight)
+            if (_imp != null || _hero != null && _kind != ModelKind.Lord)
             {
-                _sack = AddPart("Sack", new Models.Part { Mesh = Models.Sack, Joint = new Vector3(0f, _kind == ModelKind.Imp ? 0.36f : 0.52f, -0.14f) },
+                _sack = AddPart("Sack", new Models.Part { Mesh = Models.Sack, Joint = new Vector3(0f, _height * 0.59f, _kind == ModelKind.Sapper ? -0.26f : -0.14f) },
                                 _body, model.Body.Joint);
                 _sack.gameObject.SetActive(false);
             }
@@ -211,7 +222,13 @@ namespace DK
             {
                 _seenSwings = swings;
                 _swing = 0f;
+                int reach = _creature != null ? _creature.Reach : _hero != null ? _hero.Reach : 1;
+                if (reach > 1 && _aim != null) Loosed?.Invoke(this, _aim.Position + Vector3.up * (_aim.IsStructure ? 0.8f : 0.4f));
             }
+
+            // Remembered, because a blow that kills leaves nobody to have been aiming at.
+            var enemy = _creature != null ? _creature.Enemy : _hero != null ? _hero.Enemy : null;
+            if (enemy != null) _aim = enemy;
 
             _swing = Mathf.Min(1f, _swing + dt * 2.6f);
             // Wind up for a third of it, then come down fast.
@@ -238,6 +255,12 @@ namespace DK
                     _rig.localPosition += Vector3.forward * (Mathf.Max(0f, strike) * 0.25f);
                     break;
                 }
+                case ModelKind.Wraith:
+                    left = Quaternion.Euler(-28f + breathe * 7f, 0f, -10f);
+                    right = Quaternion.Euler(-28f - breathe * 7f - Mathf.Max(0f, strike) * 95f, 0f, 10f);
+                    _rig.localPosition = Vector3.up * (0.05f + breathe * 0.035f) + Vector3.forward * (Mathf.Max(0f, strike) * 0.25f);
+                    lean = walk * 16f + Mathf.Max(0f, strike) * 26f;
+                    break;
                 case ModelKind.Beetle:
                     lean = -Mathf.Max(0f, strike) * 14f;
                     bodyPos.y += Mathf.Abs(step) * 0.012f * walk + breathe * 0.004f;
@@ -295,7 +318,31 @@ namespace DK
                         _fx.Burst(FxKind.Motes, Chest, 1, mending ? new Color(0.25f, 1.1f, 0.4f, 0.8f) : new Color(0.35f, 0.5f, 1.1f, 0.6f), 0.25f, 0.09f, 1.8f, 1f);
                     }
                 }
-                else if (_creature.State == CreatureState.Training)
+                else if (_creature.State == CreatureState.Eating && walk < 0.1f)
+                {
+                    lean += 24f + 9f * Mathf.Sin(DungeonLight.Clock * 9f);
+                    head = Quaternion.Euler(18f, 0f, 0f);
+                }
+                else if (_creature.CurrentJob == JobKind.Research)
+                {
+                    // Down the page, and up again to turn it.
+                    float page = DungeonLight.Clock * 0.35f % 1f;
+                    head = Quaternion.Euler(20f, Mathf.Sin(DungeonLight.Clock * 1.7f) * 9f, 0f);
+                    right = Quaternion.Euler(-62f, page > 0.85f ? -50f * Mathf.Sin((page - 0.85f) / 0.15f * Mathf.PI) : 0f, 0f);
+                    if (_kind == ModelKind.Scribe) left = Quaternion.Euler(-38f, 0f, 0f);
+                }
+                else if (_creature.CurrentJob == JobKind.Manufacture)
+                {
+                    float before = _chipTimer;
+                    _chipTimer += dt / 0.7f;
+                    float t = _chipTimer % 1f;
+                    float lift = t < 0.7f ? Mathf.SmoothStep(0f, 1f, t / 0.7f) : 1f - (t - 0.7f) / 0.3f;
+                    right = Quaternion.Euler(-120f * lift + 5f, 0f, 0f);
+                    lean += 12f - lift * 12f;
+                    if ((int)before != (int)_chipTimer && _fx != null)
+                        _fx.Burst(FxKind.Sparks, transform.position + transform.forward * 0.28f + Vector3.up * 0.34f, 5, new Color(3f, 1.4f, 0.4f), 1.7f, 0.03f, 0.3f);
+                }
+                else if (_creature.CurrentJob == JobKind.Train)
                 {
                     _phase += dt * 7f;
                     float jab = Mathf.Max(0f, Mathf.Sin(_phase));
@@ -304,6 +351,14 @@ namespace DK
                     lean += jab * 12f;
                     if (_kind == ModelKind.Beetle) head = Quaternion.Euler(-22f * jab, 0f, 0f);
                 }
+            }
+
+            if (_hero != null && _hero.Prayers != _seenPrayers)
+            {
+                _seenPrayers = _hero.Prayers;
+                _swing = 0f;
+                var saved = Of(_hero.Blessed);
+                if (saved != null && _fx != null) _fx.Burst(FxKind.Motes, saved.Chest, 14, new Color(2.4f, 2f, 0.9f, 1f), 0.6f, 0.09f, 1.1f, 1f, 0.2f);
             }
 
             if (_hero != null && _sack != null)
@@ -327,7 +382,7 @@ namespace DK
                 else
                 {
                     _rig.localRotation = Quaternion.Euler(-82f, 0f, 0f);
-                    _rig.localPosition = new Vector3(0f, 0.17f, 0.32f);
+                    _rig.localPosition = new Vector3(0f, 0.17f, _height * 0.42f);
                     bodyPos.y += breathe * 0.006f;
                 }
 

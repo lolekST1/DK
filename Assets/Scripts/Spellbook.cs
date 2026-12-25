@@ -7,11 +7,12 @@ namespace DK
     {
         Lightning,
         Heal,
+        Rally,
         SummonImp,
     }
 
     /// <summary>
-    /// Three ways to turn gold into something happening right now. Everything else the player
+    /// Four ways to turn gold into something happening right now. Everything else the player
     /// buys is slow — a lair, a level, another creature — so a raid that had already started
     /// was a thing to watch. Costs are set so that magic patches a hole in a garrison and does
     /// not replace one: burning down the Lord with lightning alone costs more than housing
@@ -25,13 +26,14 @@ namespace DK
         public const int HealRadius = 2;
         public const int MaxImps = 12;
 
-        public static readonly Spell[] All = { Spell.Lightning, Spell.Heal, Spell.SummonImp };
+        public static readonly Spell[] All = { Spell.Lightning, Spell.Heal, Spell.Rally, Spell.SummonImp };
 
         GridManager _grid;
         ResourceManager _economy;
         HeroManager _heroes;
         CreatureManager _creatures;
         Exploration _exploration;
+        Research _research;
         Func<int> _impCount;
         Action<Vector2Int> _summonImp;
 
@@ -43,8 +45,9 @@ namespace DK
 
         public void Configure(GridManager grid, ResourceManager economy, HeroManager heroes,
                               CreatureManager creatures, Exploration exploration,
-                              Func<int> impCount, Action<Vector2Int> summonImp)
+                              Func<int> impCount, Action<Vector2Int> summonImp, Research research = null)
         {
+            _research = research;
             _grid = grid;
             _economy = economy;
             _heroes = heroes;
@@ -68,12 +71,13 @@ namespace DK
             {
                 case Spell.Lightning: return 60;
                 case Spell.Heal: return 50;
+                case Spell.Rally: return 30;
                 default: return 150 + 50 * Mathf.Max(0, _impCount() - _startingImps);
             }
         }
 
         public static float CooldownOf(Spell spell) =>
-            spell == Spell.Lightning ? 3f : spell == Spell.Heal ? 5f : 2f;
+            spell == Spell.Lightning ? 3f : spell == Spell.Heal ? 5f : spell == Spell.Rally ? 12f : 2f;
 
         /// <summary>1 straight after casting, 0 when ready.</summary>
         public float CooldownLeft(Spell spell) => _cooldowns[(int)spell] / CooldownOf(spell);
@@ -81,7 +85,8 @@ namespace DK
         /// <summary>Whether it could be cast here, and why not when it could not.</summary>
         public bool CanCast(Spell spell, Vector2Int cell, out string reason)
         {
-            if (_exploration != null && !_exploration.IsExplored(cell)) reason = "cannot see into the dark";
+            if (_research != null && Research.Needs(spell, out var topic) && !_research.Knows(topic)) reason = "the library has not worked it out yet";
+            else if (_exploration != null && !_exploration.IsExplored(cell)) reason = "cannot see into the dark";
             else if (!_grid.IsConnectedToBase(cell)) reason = "needs dug-out floor";
             else if (_cooldowns[(int)spell] > 0f) reason = "still recovering";
             else if (spell == Spell.SummonImp && _impCount() >= MaxImps) reason = "the crew is as large as it gets";
@@ -114,6 +119,16 @@ namespace DK
                         var creature = _creatures.Creatures[i];
                         if (creature != null && !creature.IsHeld && Within(creature.CurrentCell, cell, HealRadius))
                             creature.Heal(HealAmount);
+                    }
+                    break;
+
+                case Spell.Rally:
+                    // Round the spot rather than all on top of it.
+                    for (int i = 0; i < _creatures.Creatures.Count; i++)
+                    {
+                        var creature = _creatures.Creatures[i];
+                        var spot = new Vector2Int(cell.x + i % 3 - 1, cell.y + i / 3 % 3 - 1);
+                        if (creature != null) creature.Rally(_grid.IsConnectedToBase(spot) ? spot : cell);
                     }
                     break;
 

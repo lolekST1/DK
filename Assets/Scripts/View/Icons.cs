@@ -25,11 +25,24 @@ namespace DK
                 case PlayerTool.Sell: return Shoot("sell", 0f, 0f, Models.IconSell);
                 case PlayerTool.Lightning: return Shoot("bolt", 0f, 0f, Models.IconBolt);
                 case PlayerTool.Heal: return Shoot("heal", 0f, 0f, Models.IconHeal);
+                case PlayerTool.Rally: return Shoot("rally", 8f, 200f, Models.Banner);
+                case PlayerTool.BuildHatchery: return Shoot("grub", 26f, 215f, Models.Grub);
+                case PlayerTool.BuildLibrary: return Shoot("library", 24f, 200f, Models.Lectern);
+                case PlayerTool.BuildWorkshop: return Shoot("workshop", 18f, 205f, Models.Anvil);
+                case PlayerTool.BuildGuardPost: return Shoot("guard", 8f, 215f, new[] { Models.Get(ModelKind.Bones).ArmL.Mesh }, new[] { Vector3.zero }, 1f);
+                case PlayerTool.WoodDoor: return Shoot("wood", 8f, 200f, Models.Leaf(DefenceKind.WoodDoor));
+                case PlayerTool.IronDoor: return Shoot("iron", 8f, 200f, Models.Leaf(DefenceKind.IronDoor));
+                case PlayerTool.SpikeTrap: return Shoot("spikes", 0f, 0f, Models.IconTrap(DefenceKind.SpikeTrap));
+                case PlayerTool.FireTrap: return Shoot("fire", 0f, 0f, Models.IconTrap(DefenceKind.FireTrap));
                 default: return Imp;
             }
         }
 
         public static Texture Gold => Shoot("gold", 28f, 0f, Models.Coins(2));
+
+        public static Texture Crate => Shoot("crate", 24f, 215f, Models.Crate);
+
+        public static Texture Book => Of(PlayerTool.BuildLibrary);
 
         public static Texture Heart => Shoot("heart", 4f, 180f, Models.HeartFlesh);
 

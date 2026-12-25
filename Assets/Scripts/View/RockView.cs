@@ -208,14 +208,29 @@ namespace DK
         /// <summary>Lumps of gold pushing out of a seam that can be seen.</summary>
         void AddNuggets(int x, int z)
         {
-            if (_grid.GetTileState(x, z) != TileState.GoldSeam || !_light.IsKnown(x, z)) return;
+            if (!_light.IsKnown(x, z)) return;
+            if (_grid.GetTileState(x, z) == TileState.GemSeam) AddCrystals(x, z);
+            if (_grid.GetTileState(x, z) != TileState.GoldSeam) return;
 
             for (int i = 0; i < 7; i++)
             {
                 float px = x + 0.14f + 0.72f * DetailTextures.Hash(x * 7 + i, z, 21);
                 float pz = z + 0.14f + 0.72f * DetailTextures.Hash(x, z * 7 + i, 22);
                 float r = Mathf.Lerp(0.045f, 0.12f, DetailTextures.Hash(x + i, z - i, 23));
-                AddLump(Push(new Vector3(px, Height(px, pz) + r * 0.1f, pz)), r, x * 31 + z * 17 + i);
+                AddLump(Push(new Vector3(px, Height(px, pz) + r * 0.1f, pz)), r, x * 31 + z * 17 + i, 1f, new Color32(255, 0, 0, 0));
+            }
+        }
+
+        /// <summary>A gem seam stands up out of the rock, so it can be told from gold at a glance.</summary>
+        void AddCrystals(int x, int z)
+        {
+            for (int i = 0; i < 11; i++)
+            {
+                float a = i * 137.5f * Mathf.Deg2Rad, r = 0.40f * Mathf.Sqrt(i / 11f);
+                float px = x + 0.5f + Mathf.Cos(a) * r, pz = z + 0.5f + Mathf.Sin(a) * r;
+                float size = Mathf.Lerp(0.17f, 0.08f, r / 0.4f) * (0.8f + 0.5f * DetailTextures.Hash(x + i, z - i, 24));
+                AddLump(Push(new Vector3(px, Height(px, pz) + size * 0.5f, pz)), size, x * 31 + z * 17 + i, 2.4f,
+                        new Color32(0, 255, (byte)(255f * DetailTextures.Hash(i, x + z, 25)), 0));
             }
         }
 
@@ -226,7 +241,7 @@ namespace DK
 
         static readonly int[] OctaFaces = { 0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 1, 4 };
 
-        void AddLump(Vector3 at, float r, int seed)
+        void AddLump(Vector3 at, float r, int seed, float tall, Color32 colour)
         {
             var turn = Quaternion.Euler(DetailTextures.Hash(seed, 1, 1) * 50f, DetailTextures.Hash(seed, 2, 1) * 360f,
                                         DetailTextures.Hash(seed, 3, 1) * 50f);
@@ -234,7 +249,7 @@ namespace DK
             // Flat faces on purpose, so each one catches a torch at a different moment.
             for (int f = 0; f < OctaFaces.Length; f += 3)
             {
-                var a = at + turn * Octa[OctaFaces[f]] * r;
+                var a = at + turn * Octa[OctaFaces[f]] * (r * tall);
                 var b = at + turn * Octa[OctaFaces[f + 1]] * (r * 0.9f);
                 var c = at + turn * Octa[OctaFaces[f + 2]] * (r * 0.9f);
                 var n = Vector3.Cross(b - a, c - a).normalized;
@@ -246,7 +261,7 @@ namespace DK
                 for (int k = 0; k < 3; k++)
                 {
                     _normals.Add(n);
-                    _colours.Add(new Color32(255, 0, 0, 0));
+                    _colours.Add(colour);
                 }
 
                 Triangle(first, first + 1, first + 2);

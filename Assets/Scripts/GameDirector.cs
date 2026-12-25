@@ -12,8 +12,8 @@ namespace DK
     }
 
     /// <summary>
-    /// Watches the two things that end a run: the dungeon heart falling, and the Lord of the
-    /// Land dying in it. Everything else in the game is indifferent to who is winning, which is
+    /// Watches the two things that end a run: the dungeon heart falling, and the High
+    /// Marshal dying in it. Everything else in the game is indifferent to who is winning, which is
     /// why this is a separate component and not a flag threaded through the managers.
     ///
     /// Stopping the world is done with the timescale rather than by disabling every AI in the
@@ -45,7 +45,7 @@ namespace DK
             if (_heart != null) _heart.Destroyed -= OnHeartDestroyed;
 
             // Never leave the next run frozen because this one ended.
-            if (Finished) Time.timeScale = 1f;
+            if (Finished) GameClock.Stopped = false;
         }
 
         void Update()
@@ -65,7 +65,7 @@ namespace DK
         /// </summary>
         public void Restart()
         {
-            Time.timeScale = 1f;
+            GameClock.Stopped = false;
             CreatureAI.ResetSpawnOrder();
 
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
@@ -79,7 +79,7 @@ namespace DK
             if (Finished || outcome == Outcome.Playing) return;
 
             Result = outcome;
-            Time.timeScale = 0f;
+            GameClock.Stopped = true;
             Ended?.Invoke(outcome);
         }
     }

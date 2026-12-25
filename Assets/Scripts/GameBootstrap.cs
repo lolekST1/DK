@@ -31,13 +31,13 @@ namespace DK
         // --- portal ---
         [NonSerialized] public int PortalRadius = 1;
         [NonSerialized] public float CreatureSpawnInterval = 20f;
-        [NonSerialized] public float PaydayInterval = 60f;
-        [NonSerialized] public int MaxCreatures = 10;
+        [NonSerialized] public float PaydayInterval = 90f;
+        [NonSerialized] public int MaxCreatures = 12;
 
         // --- heroes ---
         [NonSerialized] public int HeroGateRadius = 1;
-        [NonSerialized] public int MaxHeroes = 4;
-        [NonSerialized] public int WavesBeforeLord = 5;
+        [NonSerialized] public int MaxHeroes = 10;
+        [NonSerialized] public int WavesBeforeLord = 10;
         [NonSerialized] public int HeartHealth = DungeonHeart.DefaultHealth;
 
         // --- buried treasure ---
@@ -61,6 +61,10 @@ namespace DK
         public HeroManager Heroes { get; private set; }
         public Battlefield Battlefield { get; private set; }
         public DungeonHeart Heart { get; private set; }
+        public Research Research { get; private set; }
+        public Workshop Workshop { get; private set; }
+        public Larder Larder { get; private set; }
+        public Defences Defences { get; private set; }
         public GameDirector Director { get; private set; }
         public EvilHand Hand { get; private set; }
         public Spellbook Spells { get; private set; }
@@ -113,11 +117,20 @@ namespace DK
             Heart.transform.position = Grid.CellToWorld(Rooms.HeartCell);
             Heart.Configure(Battlefield, Rooms.HeartCell, HeartHealth);
 
+            Research = new Research();
+            Rooms.Vetoes.Add(Research.Veto);
+            Workshop = new Workshop(Rooms);
+            Larder = Make<Larder>("Larder");
+            Larder.Configure(Rooms);
+            Defences = Make<Defences>("Defences");
+            Defences.Configure(Grid, Rooms, Economy, Battlefield, Workshop, Research);
+
             Creatures = Make<CreatureManager>("CreatureManager");
             Creatures.SpawnInterval = CreatureSpawnInterval;
             Creatures.PaydayInterval = PaydayInterval;
             Creatures.MaxCreatures = MaxCreatures;
-            Creatures.Configure(Grid, Rooms, Economy, Battlefield);
+            Creatures.Configure(Grid, Rooms, Economy, Battlefield, new JobBoard(Rooms, Economy, Research, Workshop), Larder,
+                                Defences, new System.Random(Seed));
 
             Heroes = Make<HeroManager>("HeroManager");
             Heroes.FirstRaidDelay = run.FirstRaidDelay;
@@ -125,7 +138,8 @@ namespace DK
             Heroes.MaxHeroes = MaxHeroes;
             Heroes.WavesBeforeLord = WavesBeforeLord;
             Heroes.Strength = run.HeroStrength;
-            Heroes.Configure(Grid, Rooms, Economy, Spillage, Battlefield, Heart);
+            Heroes.Configure(Grid, Rooms, Economy, Spillage, Battlefield, Heart, Defences, Seed);
+            Creatures.HeroesSlain = () => Heroes.Repelled;
 
             Director = Make<GameDirector>("GameDirector");
             Director.Configure(Heart, Heroes);
@@ -135,7 +149,7 @@ namespace DK
 
             Hand = new EvilHand(Grid);
             Spells = Make<Spellbook>("Spellbook");
-            Spells.Configure(Grid, Economy, Heroes, Creatures, Fog, () => _imps.Count, SummonImp);
+            Spells.Configure(Grid, Economy, Heroes, Creatures, Fog, () => _imps.Count, SummonImp, Research);
         }
 
         /// <summary>
@@ -161,11 +175,18 @@ namespace DK
             Grid.CarveChamber(gate, HeroGateRadius);
             Rooms.BuildHeroGate(gate, HeroGateRadius);
 
+            // Gems never run out, so they lie as far from everything as the map goes: in the
+            // corner behind the portal, where whoever digs them has to be looked after.
+            var gems = new Vector2Int(east ? 3 : Grid.Width - 4, north ? Grid.Depth - 4 : 3);
+            Grid.PlaceGems(gems);
+            Grid.PlaceGems(gems + Vector2Int.right);
+            Grid.PlaceGems(gems + Vector2Int.up);
+
             // Bounded, so an unlucky seed ends up with fewer caches and not with a hang.
             for (int tries = 0; tries < 200 && _caches.Count < Caches; tries++)
             {
                 var cell = new Vector2Int(random.Next(2, Grid.Width - 2), random.Next(2, Grid.Depth - 2));
-                bool clear = Apart(cell, Grid.BaseCell, 8) && Apart(cell, portal, 5) && Apart(cell, gate, 5);
+                bool clear = Apart(cell, Grid.BaseCell, 8) && Apart(cell, portal, 5) && Apart(cell, gate, 5) && Apart(cell, gems, 5);
                 foreach (var other in _caches.Keys) clear &= Apart(cell, other, 6);
                 if (!clear) continue;
 
@@ -244,25 +265,41 @@ namespace DK
 
             _fx = Make<Fx>("Fx");
             var rooms = Make<RoomView>("Furniture");
-            rooms.Configure(Grid, Rooms, Spillage, Fog, light, Heart, _fx);
+            rooms.Configure(Grid, Rooms, Spillage, Larder, Workshop, Fog, light, Heart, _fx);
             foreach (var imp in _imps) Embody(imp);
 
             var sound = Make<Soundscape>("Sound");
             sound.Configure(Rig);
             UiButton.AnyClicked = () => sound.Play(Sfx.Click);
+            Make<DefenceView>("Defences view").Configure(Defences, light, _fx, sound);
             Make<Stagehand>("Stagehand").Configure(this, light, rooms, _fx, sound);
 
             Tools = Make<PlayerTools>("PlayerTools");
-            Tools.Configure(Grid, Rooms, Economy, Hand, Spells, Fog, light, camera);
+            Tools.Configure(Grid, Rooms, Economy, Hand, Spells, Defences, Research, Fog, light, camera);
             Make<HandView>("Hand").Configure(Tools, Hand, Rig);
 
             var hud = Make<GameHud>("HUD");
             hud.Configure(this);
             Make<GameMenu>("Menu").Configure(this, hud);
+            if (RunSettings.Started && Tutorial.Wanted) Make<Tutorial>("Tutorial").Configure(this, hud);
+            StartCoroutine(WarmUp());
 
             // Behind the title the imps are already at work.
             if (!RunSettings.Started)
                 for (int i = 0; i < 5; i++) Grid.MarkForDigging(Grid.BaseCell.x + 3 + i, Grid.BaseCell.y + (i > 2 ? 1 : 0));
+        }
+
+        /// <summary>
+        /// Figures are modelled the first time they are needed, which takes long enough to see.
+        /// One a frame behind the title is not, and a raid does not stutter in.
+        /// </summary>
+        static System.Collections.IEnumerator WarmUp()
+        {
+            foreach (ModelKind kind in Enum.GetValues(typeof(ModelKind)))
+            {
+                yield return null;
+                Models.Get(kind);
+            }
         }
 
         void Embody(ImpAI imp)

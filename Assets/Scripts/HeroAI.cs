@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace DK
@@ -43,6 +44,24 @@ namespace DK
 
         public HeroKind Kind { get; private set; } = HeroKind.Knight;
 
+        /// <summary>Who this is, for as long as they live. Null for one nobody sent.</summary>
+        public HeroRecord Record { get; private set; }
+
+        /// <summary>Hurt badly enough to give the whole thing up.</summary>
+        public bool IsFleeing { get; private set; }
+
+        /// <summary>Who has hurt it and by how much, which is what it will remember.</summary>
+        public IReadOnlyDictionary<CreatureAI, int> Wounds => _wounds;
+
+        /// <summary>Where the last blow went, for the view to throw something at.</summary>
+        public ICombatant Enemy => _enemy;
+
+        public int Reach => _stats.Reach;
+
+        /// <summary>Counts up with every prayer, and who the last one was for.</summary>
+        public int Prayers { get; private set; }
+        public HeroAI Blessed { get; private set; }
+
         Side ICombatant.Side => Side.Hero;
 
         Vector2Int ICombatant.Cell => CurrentCell;
@@ -57,7 +76,12 @@ namespace DK
         LooseGold _loose;
         Battlefield _battlefield;
         DungeonHeart _heart;
+        Defences _defences;
         GridWalker _walker;
+
+        readonly Dictionary<CreatureAI, int> _wounds = new Dictionary<CreatureAI, int>();
+        float _pace = float.MaxValue;
+        float _prayer;
 
         HeroCatalog.Entry _stats;
         ICombatant _enemy;
@@ -97,6 +121,23 @@ namespace DK
             if (_battlefield != null) _battlefield.Register(this);
         }
 
+        /// <summary>
+        /// Makes it somebody, in a company. The company keeps the pace of its slowest until
+        /// there is something to run from, so whoever built it to arrive together gets that.
+        /// </summary>
+        public void Enlist(HeroRecord record, Defences defences, Vector2Int start, float pace, float delay)
+        {
+            Record = record;
+            _defences = defences;
+            _pace = pace;
+            _decisionCooldown = delay;
+
+            _stats.Health = Mathf.RoundToInt(_stats.Health * (1f + record.Level * HeroChronicle.HealthPerLevel));
+            _stats.Damage = Mathf.RoundToInt(_stats.Damage * (1f + record.Level * HeroChronicle.DamagePerLevel));
+            Health = _stats.Health;
+            transform.position = _grid.CellToWorld(start);
+        }
+
         void OnDestroy()
         {
             if (_battlefield != null) _battlefield.Unregister(this);
@@ -111,11 +152,51 @@ namespace DK
             Health = Mathf.Max(0, Health - amount);
             if (_battlefield != null) _battlefield.ReportHit(this, amount);
 
+            if (from is CreatureAI creature)
+            {
+                _wounds.TryGetValue(creature, out int before);
+                _wounds[creature] = before + amount;
+            }
+
+            // Only somebody with a tale to take home bothers to live to tell it.
+            if (IsAlive && !IsFleeing && Record != null && !Record.Stubborn && !_stats.GoesForTheHeart && Health * 4 <= MaxHealth)
+            {
+                IsFleeing = true;
+                BeginEscape();
+            }
+
             // Turn on whatever hit it, unless it is already carrying loot — then the gate
             // matters more than the fight, and it will only stop for whatever blocks the way.
             // A thief never turns at all: catching it is the whole problem it poses.
-            if (IsAlive && _stats.FightsBack && CarriedGold <= 0 && from != null && from.IsAlive)
+            if (IsAlive && _stats.FightsBack && !IsFleeing && CarriedGold <= 0 && from != null && from.IsAlive)
                 Engage(from);
+        }
+
+        /// <summary>The kind that did most of the damage, or null.</summary>
+        public CreatureKind? Tormentor
+        {
+            get
+            {
+                var byKind = new int[CreatureCatalog.All.Length];
+                CreatureKind? worst = null;
+
+                foreach (var wound in _wounds)
+                {
+                    var kind = wound.Key.Kind;
+                    byKind[(int)kind] += wound.Value;
+                    if (worst == null || byKind[(int)kind] > byKind[(int)worst.Value]) worst = kind;
+                }
+
+                return worst;
+            }
+        }
+
+        /// <summary>Takes a priest's help. Returns what went in.</summary>
+        public int Mend(int amount)
+        {
+            int before = Health;
+            if (IsAlive) Health = Mathf.Min(MaxHealth, Health + amount);
+            return Health - before;
         }
 
         /// <summary>
@@ -139,6 +220,13 @@ namespace DK
 
             float dt = Time.deltaTime;
 
+            if (_stats.Healing > 0) TickPrayers(dt);
+
+            _walker.MoveSpeed = State == HeroState.Advancing ? Mathf.Min(_stats.MoveSpeed, _pace) : _stats.MoveSpeed;
+
+            // Whatever it was on its way to do, it does not get there through a closed door.
+            if (_walker.HasPath && DoorAhead() && State != HeroState.Fighting) return;
+
             switch (State)
             {
                 case HeroState.Advancing:
@@ -151,6 +239,40 @@ namespace DK
                     TickEscaping(dt);
                     break;
             }
+        }
+
+        /// <summary>Turns on the door in front of it, if there is one it cannot simply open.</summary>
+        bool DoorAhead()
+        {
+            var next = _walker.NextCell;
+            if (_defences == null || next == CurrentCell) return false;
+
+            var door = _defences.DoorAgainst(Kind, next);
+            return door != null && Engage(door);
+        }
+
+        void TickPrayers(float dt)
+        {
+            const int Range = 4;
+            const float Seconds = 2f;
+
+            _prayer -= dt;
+            if (_prayer > 0f || _battlefield == null) return;
+
+            HeroAI worst = null;
+            foreach (var other in _battlefield.Combatants)
+            {
+                if (!(other is HeroAI hero) || !hero.IsAlive || hero.Health >= hero.MaxHealth) continue;
+                if (!Battlefield.InReach(this, hero, Range)) continue;
+                if (worst == null || hero.Health * worst.MaxHealth < worst.Health * hero.MaxHealth) worst = hero;
+            }
+
+            if (worst == null) return;
+
+            _prayer = Seconds;
+            worst.Mend(_stats.Healing);
+            Blessed = worst;
+            Prayers++;
         }
 
         void TickAdvancing(float dt)
@@ -203,7 +325,7 @@ namespace DK
                 _walker.Stop();
                 _hasGoal = false;
                 _decisionCooldown = 0f;
-                State = CarriedGold > 0 && !_stats.GoesForTheHeart
+                State = (CarriedGold > 0 || IsFleeing) && !_stats.GoesForTheHeart
                     ? HeroState.Escaping
                     : HeroState.Advancing;
 
@@ -211,7 +333,7 @@ namespace DK
                 return;
             }
 
-            if (Battlefield.InReach(this, _enemy))
+            if (CanHit(_enemy))
             {
                 _walker.Stop();
                 _walker.FaceTowards(_enemy.Position, dt);
@@ -221,10 +343,12 @@ namespace DK
 
                 _swingTimer = _stats.AttackInterval;
                 Swings++;
-                _enemy.TakeDamage(_stats.Damage, this);
+                Strike(_enemy);
                 return;
             }
 
+            // The next step is a door: that has to go first.
+            if (_walker.HasPath && DoorAhead()) return;
             if (_walker.Advance(dt)) return;
 
             if (!_walker.SetPath(_enemy.Cell))
@@ -235,10 +359,48 @@ namespace DK
             }
         }
 
+        /// <summary>Near enough, and nothing in the way of what it throws.</summary>
+        bool CanHit(ICombatant enemy) =>
+            Battlefield.InReach(this, enemy) ||
+            _stats.Reach > 1 && Battlefield.InReach(this, enemy, _stats.Reach) &&
+            Defences.ClearShot(_grid, _defences, CurrentCell, enemy.Cell);
+
+        void Strike(ICombatant enemy)
+        {
+            if (enemy is Defence)
+            {
+                enemy.TakeDamage(_stats.Demolition, this);
+                return;
+            }
+
+            var cell = enemy.Cell;
+            Hit(enemy, _stats.Damage);
+            if (_stats.Splash <= 0 || _battlefield == null) return;
+
+            for (int i = _battlefield.Combatants.Count - 1; i >= 0; i--)
+            {
+                var other = _battlefield.Combatants[i];
+                if (other.Side == Side.Hero || other.IsStructure || !other.IsAlive || ReferenceEquals(other, enemy)) continue;
+
+                var at = other.Cell;
+                if (Mathf.Abs(at.x - cell.x) + Mathf.Abs(at.y - cell.y) <= _stats.Splash) Hit(other, _stats.Damage / 2);
+            }
+        }
+
+        void Hit(ICombatant enemy, int damage)
+        {
+            // Came armed for this one.
+            if (Record != null && Record.Grudge.HasValue && enemy is CreatureAI creature && creature.Kind == Record.Grudge.Value)
+                damage = Mathf.RoundToInt(damage * HeroChronicle.GrudgeDamage);
+
+            enemy.TakeDamage(damage, this);
+        }
+
         void TickEscaping(float dt)
         {
-            // Only stops for something standing between it and the door.
-            if (_enemy == null && _battlefield != null &&
+            // Only stops for something standing between it and the door, and running for its
+            // life not even for that.
+            if (_enemy == null && !IsFleeing && _battlefield != null &&
                 _battlefield.TryFindNearestEnemy(this, 1, out var blocker))
             {
                 Engage(blocker);
@@ -255,7 +417,7 @@ namespace DK
             }
 
             // Could not path home — the dungeon was dug out from under it. Stand and fight.
-            if (!_walker.SetPath(_gateCell) && TryFindFight()) return;
+            if (!_walker.SetPath(_gateCell) && TryFindFight()) IsFleeing = false;
         }
 
         // ---------------------------------------------------------------- helpers
@@ -306,6 +468,25 @@ namespace DK
                 best = new Vector2Int(x, z);
             }
 
+            // A thief is not proud: a heap left lying about is easier than a vault.
+            if (Kind == HeroKind.Thief && _loose != null)
+            {
+                _loose.CollectPiles(from, null, _piles);
+                foreach (var pile in _piles)
+                {
+                    if (_loose.AmountAt(pile) < WorthStooping) continue;
+
+                    int distance = Mathf.Abs(pile.x - from.x) + Mathf.Abs(pile.y - from.y);
+                    if (distance < bestDistance && _walker.SetPath(pile))
+                    {
+                        bestDistance = distance;
+                        best = pile;
+                    }
+
+                    break;
+                }
+            }
+
             if (bestDistance == int.MaxValue) return false;
             if (!_walker.SetPath(best)) return false;
 
@@ -314,9 +495,21 @@ namespace DK
             return true;
         }
 
-        /// <summary>Takes what it can carry off one vault tile.</summary>
+        const int WorthStooping = 40;
+        readonly List<Vector2Int> _piles = new List<Vector2Int>();
+
+        /// <summary>Takes what it can carry off one vault tile, or off the floor.</summary>
         int Rob(Vector2Int cell)
         {
+            if (Kind == HeroKind.Thief && _loose != null && _loose.AmountAt(cell) > 0)
+            {
+                int heap = _loose.Take(cell);
+                int taken = Mathf.Min(heap, _stats.LootCapacity - CarriedGold);
+                _loose.Drop(cell, heap - taken);
+                CarriedGold += taken;
+                return taken;
+            }
+
             int available = _rooms != null ? _rooms.GetStoredGold(cell.x, cell.y) : 0;
             int wanted = Mathf.Min(available, _stats.LootCapacity - CarriedGold);
             if (wanted <= 0) return 0;
@@ -341,7 +534,7 @@ namespace DK
         bool Engage(ICombatant enemy)
         {
             if (enemy == null || !enemy.IsAlive) return false;
-            if (!Battlefield.InReach(this, enemy) && !_walker.SetPath(enemy.Cell)) return false;
+            if (!CanHit(enemy) && !_walker.SetPath(enemy.Cell)) return false;
 
             // Stepping into a fight restarts the swing clock; switching targets inside one
             // never does. TakeDamage re-engages on whoever landed the last blow, so a hero with

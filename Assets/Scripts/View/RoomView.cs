@@ -24,6 +24,8 @@ namespace DK
         GridManager _grid;
         RoomManager _rooms;
         LooseGold _loose;
+        Larder _larder;
+        Workshop _workshop;
         Exploration _fog;
         DungeonLight _light;
         DungeonHeart _heart;
@@ -47,12 +49,14 @@ namespace DK
 
         float _beatClock;
 
-        public void Configure(GridManager grid, RoomManager rooms, LooseGold loose, Exploration fog,
-                              DungeonLight light, DungeonHeart heart, Fx fx)
+        public void Configure(GridManager grid, RoomManager rooms, LooseGold loose, Larder larder, Workshop workshop,
+                              Exploration fog, DungeonLight light, DungeonHeart heart, Fx fx)
         {
             _grid = grid;
             _rooms = rooms;
             _loose = loose;
+            _larder = larder;
+            _workshop = workshop;
             _fog = fog;
             _light = light;
             _heart = heart;
@@ -85,6 +89,7 @@ namespace DK
             rooms.RoomChanged += RefreshProp;
             rooms.TileGoldChanged += RefreshPile;
             loose.PileChanged += cell => RefreshPile(cell.x, cell.y);
+            larder.Changed += cell => ShowGrubs(cell.x, cell.y);
             grid.TileDug += (x, z, was) => _torchesDirty = true;
             fog.Revealed += OnRevealed;
         }
@@ -201,11 +206,66 @@ namespace DK
                     // Off to one side: whoever trains here stands in the middle of the tile.
                     _props[x, z] = Put(Models.Dummy, _material, at + new Vector3(0.24f, 0f, 0.26f), 200f + turn * 0.12f, 0.95f);
                     break;
+                case RoomType.Hatchery:
+                    _props[x, z] = Put(Models.Wallow, _material, at, turn);
+                    break;
+                case RoomType.Library:
+                    _props[x, z] = Put(Models.Lectern, _material, at + new Vector3(0.16f, 0f, 0.24f), 180f);
+                    break;
+                case RoomType.Workshop:
+                    _props[x, z] = Put(Models.Anvil, _material, at + new Vector3(0.10f, 0f, 0.26f), 180f, 0.95f);
+                    break;
+                case RoomType.GuardPost:
+                    _props[x, z] = Put(Models.Banner, _material, at + new Vector3(0.30f, 0f, 0.30f), 200f);
+                    break;
                 default:
                     return;
             }
 
             _props[x, z].AddComponent<Pop>();
+            ShowGrubs(x, z);
+            _cratesShown = -1;
+        }
+
+        /// <summary>How many there are is how many can be eaten: what you see is the stock.</summary>
+        void ShowGrubs(int x, int z)
+        {
+            if (_props[x, z] == null || _rooms.GetRoom(x, z) != RoomType.Hatchery) return;
+
+            var bowl = _props[x, z].transform;
+            int stock = _larder.StockAt(new Vector2Int(x, z));
+            while (bowl.childCount < Larder.GrubsPerTile)
+            {
+                float a = bowl.childCount * 120f + 40f;
+                Put(Models.Grub, _material, Quaternion.Euler(0f, a, 0f) * Vector3.forward * 0.13f + Vector3.up * 0.02f, a + 70f, 1.1f, bowl);
+            }
+
+            for (int i = 0; i < bowl.childCount; i++) bowl.GetChild(i).gameObject.SetActive(i < stock);
+        }
+
+        int _cratesShown = -1;
+
+        /// <summary>Parts are counted for the workshop as a whole; they are stacked tile by tile.</summary>
+        void ShowCrates()
+        {
+            if (_cratesShown == _workshop.Parts) return;
+            _cratesShown = _workshop.Parts;
+
+            int left = _workshop.Parts;
+            foreach (var cell in _rooms.TilesOf(RoomType.Workshop))
+            {
+                var bench = _props[cell.x, cell.y];
+                if (bench == null) continue;
+
+                // In the space of a bench that faces the camera, behind whoever is using it.
+                while (bench.transform.childCount < Workshop.PartsPerTile)
+                {
+                    int i = bench.transform.childCount;
+                    Put(Models.Crate, _material, new Vector3(i == 1 ? 0.26f : 0.42f, i == 2 ? 0.17f : 0f, i == 1 ? 0.52f : 0.36f), i * 17f, 1f, bench.transform);
+                }
+
+                for (int i = 0; i < bench.transform.childCount; i++) bench.transform.GetChild(i).gameObject.SetActive(left-- > 0);
+            }
         }
 
         void RefreshPile(int x, int z)
@@ -364,6 +424,7 @@ namespace DK
 
             TickHeart();
             TickLandmarks();
+            ShowCrates();
 
             _emberTimer -= Time.deltaTime;
             if (_emberTimer <= 0f && _torches.Count > 0)
