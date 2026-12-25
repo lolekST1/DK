@@ -9,6 +9,9 @@ namespace DK
         /// <summary>Written every few minutes, whether anybody asks or not.</summary>
         Auto,
         Manual,
+
+        /// <summary>The automatic one of a land, so that a single map on the side does not cost the player the campaign.</summary>
+        Campaign,
     }
 
     /// <summary>
@@ -20,7 +23,10 @@ namespace DK
     {
         public const float SecondsBetweenAutosaves = 120f;
 
-        static string Key(SaveSlot slot) => slot == SaveSlot.Auto ? "dk.save.auto" : "dk.save.manual";
+        static string Key(SaveSlot slot) =>
+            slot == SaveSlot.Auto ? "dk.save.auto" : slot == SaveSlot.Campaign ? "dk.save.campaign" : "dk.save.manual";
+
+        public static SaveSlot AutoSlot(MapPlan plan) => plan.Land == LandId.None ? SaveSlot.Auto : SaveSlot.Campaign;
 
         public static string Write(GameState state) => JsonUtility.ToJson(state);
 
@@ -67,12 +73,16 @@ namespace DK
         }
 
         /// <summary>The one played last of what can still be loaded, for the title to go on with.</summary>
-        public static GameState Latest()
+        public static GameState Latest(Predicate<GameState> counts)
         {
-            var auto = Load(SaveSlot.Auto);
-            var manual = Load(SaveSlot.Manual);
-            if (auto == null || manual == null) return auto ?? manual;
-            return string.CompareOrdinal(auto.SavedAt, manual.SavedAt) > 0 ? auto : manual;
+            GameState latest = null;
+            foreach (SaveSlot slot in Enum.GetValues(typeof(SaveSlot)))
+            {
+                var state = Load(slot);
+                if (state != null && counts(state) && (latest == null || string.CompareOrdinal(state.SavedAt, latest.SavedAt) > 0)) latest = state;
+            }
+
+            return latest;
         }
 
         /// <summary>
@@ -108,6 +118,13 @@ namespace DK
             if (!AllInside(grid.Queue) || !AllInside(state.Loose.Piles) || !AllInside(state.Rooms.Built) || !AllInside(state.Incident.Cells)) return false;
             if (!state.Finds.TrueForAll(f => Inside(f.Cell)) || !state.Defences.Pieces.TrueForAll(p => Inside(p.Cell) && Known(p.Kind))) return false;
             if (!Inside(state.Rooms.PortalCell) || !Inside(state.Rooms.HeroGateCell) || !Inside(state.Heart.Cell)) return false;
+            var map = state.Map;
+            if (!Known(map.Kind) || !Known(map.Land) || !Known(map.Goal) || !Known(map.Boss) || !Known(map.Difficulty) || !map.Known.TrueForAll(Known) ||
+                !map.Upgrades.TrueForAll(Known) || !map.Company.TrueForAll(c => Known(c.Kind))) return false;
+            // A heart that has never been anywhere keeps no path and no position.
+            var heart = state.Heart;
+            if (heart.Steps > 0 && (!AllInside(heart.Path) || heart.PathIndex < 0 || !Inside(heart.Destination) ||
+                !Inside(new Vector2Int(Mathf.FloorToInt(heart.Position.x), Mathf.FloorToInt(heart.Position.z))))) return false;
             if (!Known(state.Incident.Current) || !Known(state.Incident.Who)) return false;
             if (!state.Imps.TrueForAll(i => Walks(i) && Known(i.State) && Inside(i.Home) && Inside(i.DigTarget) &&
                                             Inside(i.HaulTarget) && Inside(i.FetchTarget))) return false;

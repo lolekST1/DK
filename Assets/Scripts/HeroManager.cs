@@ -44,6 +44,14 @@ namespace DK
         /// </summary>
         public int WavesBeforeLord = 5;
 
+        /// <summary>See the fields of the same names in <see cref="MapPlan"/>.</summary>
+        public HeroKind Boss = HeroKind.Lord;
+        public bool Storms, Council;
+        public int WarBehind, Purse;
+
+        /// <summary>Set while the heart is out in the open, which nobody up there means to miss.</summary>
+        public Func<bool> HeartExposed;
+
         GridManager _grid;
         RoomManager _rooms;
         ResourceManager _economy;
@@ -84,7 +92,7 @@ namespace DK
         /// <summary>True once the last wave has been sent.</summary>
         public bool LordSent { get => _data.LordSent; private set => _data.LordSent = value; }
 
-        /// <summary>True once the High Marshal has been killed in the dungeon.</summary>
+        /// <summary>True once whoever leads the last raid has been killed in the dungeon.</summary>
         public bool LordDefeated { get => _data.LordDefeated; private set => _data.LordDefeated = value; }
 
         /// <summary>How many ordinary raids are still to come before the Lord.</summary>
@@ -175,7 +183,7 @@ namespace DK
             if (NextWave == null && _data.RaidTimer <= ScoutSeconds) Scout();
             if (_data.RaidTimer > 0f) return;
 
-            _data.RaidTimer = RaidInterval;
+            _data.RaidTimer = HeartExposed != null && HeartExposed() ? Mathf.Min(RaidInterval, SecondsBetweenHunts) : RaidInterval;
             Raid();
         }
 
@@ -189,46 +197,17 @@ namespace DK
         void DigThrough()
         {
             _data.Digging = 0f;
-            var gate = _rooms.HeroGateCell;
-            var from = new Dictionary<Vector2Int, Vector2Int> { [gate] = gate };
-            var cost = new Dictionary<Vector2Int, int> { [gate] = 0 };
-            var queue = new LinkedList<Vector2Int>();
-            queue.AddFirst(gate);
+            var way = Tunnel.Route(_grid, _rooms.HeroGateCell, _grid.IsConnectedToBase, 0, 1);
+            if (way == null) return;
 
-            while (queue.Count > 0)
+            foreach (var cell in way)
             {
-                var at = queue.First.Value;
-                queue.RemoveFirst();
-                if (_grid.IsConnectedToBase(at))
-                {
-                    for (var cell = at; cell != gate; cell = from[cell])
-                    {
-                        int gold = _grid.DigOut(cell.x, cell.y);
-                        if (gold > 0) _loose.Drop(cell, gold);
-                    }
-
-                    DugThrough?.Invoke(at);
-                    return;
-                }
-
-                foreach (var side in Sides)
-                {
-                    var next = at + side;
-                    bool floor = _grid.IsWalkable(next);
-                    if (!floor && (!_grid.IsDiggable(next.x, next.y) || _grid.GetTileState(next.x, next.y) == TileState.GemSeam)) continue;
-
-                    int price = cost[at] + (floor ? 0 : 1);
-                    if (cost.TryGetValue(next, out int known) && known <= price) continue;
-                    cost[next] = price;
-                    from[next] = at;
-                    if (floor) queue.AddFirst(next);
-                    else queue.AddLast(next);
-                }
+                int gold = _grid.DigOut(cell.x, cell.y);
+                if (gold > 0) _loose.Drop(cell, gold);
             }
-        }
 
-        static readonly Vector2Int[] Sides =
-            { new Vector2Int(1, 0), new Vector2Int(-1, 0), new Vector2Int(0, 1), new Vector2Int(0, -1) };
+            DugThrough?.Invoke(way.Count > 0 ? way[way.Count - 1] : _rooms.HeroGateCell);
+        }
 
         bool IsGateReachable() =>
             _rooms != null && _rooms.HasHeroGate && _grid.IsConnectedToBase(_rooms.HeroGateCell);
@@ -240,12 +219,14 @@ namespace DK
             _data.HasNextWave = false;
             _data.NextWave = new WavePlan();
 
+            bool storm = wave.Storm || HeartExposed != null && HeartExposed();
             float pace = float.MaxValue;
             foreach (var member in wave.Members) pace = Mathf.Min(pace, HeroCatalog.Get(member.Kind).MoveSpeed);
 
             for (int i = 0; i < wave.Members.Count && _heroes.Count < MaxHeroes; i++)
             {
                 var hero = BuildHero(wave.Members[i], i, pace);
+                if (storm) hero.Storm();
                 _heroes.Add(hero);
                 _data.All.Add(hero.Store());
                 RaidArrived?.Invoke(hero);
@@ -260,12 +241,48 @@ namespace DK
         /// The last wave is the Marshal. He is not a bigger knight — he walks past the vault and
         /// goes for the heart — while whoever came with him keeps the garrison busy.
         /// </summary>
-        WavePlan PlanWave() => _planner.Plan(WavesSent, !LordSent && WavesSent >= WavesBeforeLord);
+        WavePlan PlanWave()
+        {
+            bool last = WavesSent >= WavesBeforeLord;
+            var plan = _planner.Plan(WavesSent + WarBehind, last && !Storms && !LordSent, Boss);
+            plan.Storm = last && Storms;
+
+            // Every other raid of a council is somebody's own.
+            if (Council && !last && WavesSent % 2 == 1 && WavesSent / 2 < Others.Length)
+                plan.Members.Insert(0, Chronicle.Recruit(Others[WavesSent / 2]));
+
+            return plan;
+        }
+
+        static readonly HeroKind[] Others = { HeroKind.Paymaster, HeroKind.Huntress, HeroKind.Breaker };
+
+        /// <summary>What is left of a commander who has already been beaten once.</summary>
+        const float BeatenBefore = 0.4f;
+
+        float StrengthOf(HeroKind kind) =>
+            !HeroCatalog.Commands(kind) ? Strength * (1f + GrowthPerWave * (WavesSent + WarBehind))
+            : kind == Boss ? Strength : Strength * BeatenBefore;
+
+        /// <summary>While the heart is on the move they come as fast as they can be got together.</summary>
+        const float SecondsBetweenHunts = 25f;
+
+        /// <summary>
+        /// Everybody up there drops what they are doing, and nobody waits for the gate to be
+        /// opened. For when the heart sets out, and for whatever makes as much noise.
+        /// </summary>
+        public void Alarm(float seconds)
+        {
+            if (!IsGateReachable()) DigThrough();
+            if (!_data.GateOpened) _data.RaidTimer = seconds;
+            _data.GateOpened = true;
+            _data.RaidTimer = Mathf.Min(_data.RaidTimer, seconds);
+            foreach (var hero in _heroes) hero.Storm();
+        }
 
         /// <summary>Whether a raid is being got ready that somebody could be bought out of.</summary>
         public bool CanBeBetrayed =>
             GateReachable && _heroes.Count == 0 && WavesSent >= 2 && WavesSent < WavesBeforeLord &&
-            (NextWave == null || NextWave.Members.Count > 1);
+            (NextWave == null || NextWave.Members.Count > 1 && NextWave.Members.Exists(m => !HeroCatalog.Commands(m.Kind)));
 
         /// <summary>
         /// The toughest of the next raid stays at home, or, when he was lying, comes the better
@@ -275,12 +292,13 @@ namespace DK
         {
             if (NextWave == null) Scout();
 
+            // No commander can be bought, unless the letter came before anybody knew there was nobody else.
             HeroRecord toughest = null;
             foreach (var member in NextWave.Members)
-                if (toughest == null || HeroCatalog.Get(member.Kind).Health > HeroCatalog.Get(toughest.Kind).Health) toughest = member;
+                if (toughest == null || HeroCatalog.Commands(toughest.Kind) || !HeroCatalog.Commands(member.Kind) && HeroCatalog.Get(member.Kind).Health > HeroCatalog.Get(toughest.Kind).Health) toughest = member;
 
             // A new plan, because whoever shows the old one goes by the object.
-            if (honest) _data.NextWave = new WavePlan { Lord = NextWave.Lord, Members = NextWave.Members.FindAll(m => m != toughest) };
+            if (honest) _data.NextWave = new WavePlan { Lord = NextWave.Lord, Storm = NextWave.Storm, Members = NextWave.Members.FindAll(m => m != toughest) };
             else toughest.Level = Mathf.Min(HeroChronicle.MaxLevel, toughest.Level + 1);
             return toughest.Name;
         }
@@ -298,7 +316,7 @@ namespace DK
             {
                 var who = Chronicle.Recruit(kind);
                 who.Stubborn = true;
-                var hero = Embody(null, kind, Strength * (1f + GrowthPerWave * WavesSent) * Mathf.Min(1f, 0.5f + 0.1f * WavesSent));
+                var hero = Embody(null, kind, Strength * (1f + GrowthPerWave * (WavesSent + WarBehind)) * Mathf.Min(1f, 0.5f + 0.1f * WavesSent));
                 hero.Enlist(who, cell, 1000f, 0f);
                 _heroes.Add(hero);
                 _data.All.Add(hero.Store());
@@ -321,7 +339,7 @@ namespace DK
 
         HeroAI BuildHero(HeroRecord who, int place, float pace)
         {
-            var hero = Embody(null, who.Kind, who.Kind == HeroKind.Lord ? Strength : Strength * (1f + GrowthPerWave * WavesSent));
+            var hero = Embody(null, who.Kind, StrengthOf(who.Kind));
 
             // Out of the gate one behind another, off different tiles of it.
             var gate = _rooms.TilesOf(RoomType.HeroGate);
@@ -352,7 +370,8 @@ namespace DK
                 {
                     Repelled++;
                     GoldRecovered += hero.DropLoot();
-                    if (hero.Kind == HeroKind.Lord) LordDefeated = true;
+                    if (Purse > 0) _loose.Drop(hero.CurrentCell, Purse);
+                    if (LordSent && hero.Kind == Boss) LordDefeated = true;
                 }
                 else
                 {

@@ -20,6 +20,7 @@ public static partial class TestHarness
         HealingChecks();
         StageOneChecks();
         StageTwoChecks();
+        StageThreeChecks();
         BalanceChecks();
 
         var world = NewWorld("Main", 1337);

@@ -9,7 +9,7 @@ namespace DK
     /// The title, the pause menu and the end of the run. All three are the same darkened
     /// screen with different words on it, laid over a dungeon that is really there.
     /// </summary>
-    public class GameMenu : MonoBehaviour
+    public partial class GameMenu : MonoBehaviour
     {
         /// <summary>The game's own name, in the one place that shows it.</summary>
         const string GameTitle = "Grimburrow";
@@ -29,6 +29,9 @@ namespace DK
 
             if (RunSettings.Started) Close();
             else ShowTitle();
+
+            if (RunSettings.OpenWorld) ShowCampaign();
+            RunSettings.OpenWorld = false;
         }
 
         void Update()
@@ -37,7 +40,7 @@ namespace DK
 
             if (_game.Director.Finished)
             {
-                if (Input.GetKeyDown(KeyCode.R)) Begin(true);
+                if (Input.GetKeyDown(KeyCode.R) && _game.Plan.Land == LandId.None) Begin(true);
                 return;
             }
 
@@ -64,10 +67,15 @@ namespace DK
             Heading(GameTitle, 120f, new Vector2(0f, 425f), UiKit.Gold);
             Line(T("Dig deep. Pay well. Leave nobody to tell the tale", "Kop głęboko, płać uczciwie i nie zostawiaj świadków"), 32f, new Vector2(0f, 342f), UiKit.Bone);
 
-            var last = SaveGame.Latest();
+            var last = SaveGame.Latest(RunSettings.Counts);
             if (last != null)
-                UiKit.Button(UiKit.Rect(_page, "Continue", middle, new Vector2(0f, 262f), new Vector2(760f, 72f)),
-                             T("Go on: ", "Kontynuuj: ") + MapCatalog.NameOf(last.Map.Kind) + ", " + Clock(last.Elapsed), 34f, () => _game.Load(last));
+                UiKit.Button(UiKit.Rect(_page, "Continue", middle, new Vector2(-296f, 262f), new Vector2(576f, 72f)),
+                             T("Go on: ", "Kontynuuj: ") + last.Map.Name + ", " + Clock(last.Elapsed), 28f, () => _game.Load(last));
+
+            var campaign = RunSettings.Campaign;
+            UiKit.Button(UiKit.Rect(_page, "Campaign", middle, new Vector2(last != null ? 296f : 0f, 262f), new Vector2(576f, 72f)),
+                         campaign == null ? T("Begin the campaign", "Rozpocznij kampanię") : campaign.IsOver ? T("The campaign: won", "Kampania ukończona")
+                         : T($"The campaign: land {campaign.Step + 1} of {Lands.Steps}", $"Kampania: kraina {campaign.Step + 1} z {Lands.Steps}"), 32f, ShowCampaign).Tint = Chosen;
 
             var maps = new UiButton[MapCatalog.All.Length];
             void Mark()
@@ -109,7 +117,7 @@ namespace DK
                             entry.Blurb, 23f, UiKit.Bone, TextAlignmentOptions.Center);
             }
 
-            Line(T("Pick a place to dig, then how the land above will treat you. No two maps come out the same.", "Wybierz miejsce, a potem kliknij, jak potraktuje Cię świat na powierzchni. Żadna mapa się nie powtarza."), 25f, new Vector2(0f, -8f), UiKit.Ash);
+            Line(T("Or a single dungeon: pick a place to dig, then how the land above will treat you.", "Możesz też rozegrać pojedynczy loch: wybierz miejsce, a potem kliknij, jak potraktuje Cię świat na powierzchni."), 25f, new Vector2(0f, -8f), UiKit.Ash);
             // Named in the language it leads to, for whoever cannot read this one.
             Choice(T("Polski", "English"), -285f, () =>
             {
@@ -128,16 +136,17 @@ namespace DK
             Open(0.62f);
             GameClock.Stopped = true;
             Heading(T("Paused", "Pauza"), 92f, new Vector2(0f, 420f), UiKit.Gold);
-            Line(MapCatalog.NameOf(_game.Plan.Kind) + ", " + Challenge.Get(_game.Plan.Difficulty).Name + T(", map ", ", mapa ") + _game.Seed + ", " + Clock(_game.Director.Elapsed),
+            Line(_game.Plan.Name + ", " + Challenge.Get(_game.Plan.Difficulty).Name + T(", map ", ", mapa ") + _game.Seed + ", " + Clock(_game.Director.Elapsed),
                  27f, new Vector2(0f, 352f), UiKit.Ash);
             Line(_game.Plan.GoalText, 27f, new Vector2(0f, 312f), UiKit.Bone);
             Choice(T("Back to the dungeon", "Wróć do lochu"), 240f, Close);
             Choice(note ?? T("Save the game", "Zapisz grę"), 164f, () => Pause(_game.Save(SaveSlot.Manual) ? T("Saved", "Zapisano") : T("Could not be saved", "Nie udało się zapisać")));
             var saved = SaveGame.Load(SaveSlot.Manual);
-            if (saved != null) Choice(T("Load: ", "Wczytaj: ") + Clock(saved.Elapsed), 88f, () => _game.Load(saved));
+            if (saved != null && RunSettings.Counts(saved)) Choice(T("Load: ", "Wczytaj: ") + saved.Map.Name + ", " + Clock(saved.Elapsed), 88f, () => _game.Load(saved));
             else Line(T("Nothing saved yet", "Brak zapisanej gry"), 26f, new Vector2(0f, 88f), UiKit.Ash);
-            Choice(T("Dig a new map", "Nowa mapa"), 12f, () => Begin(true));
-            Choice(T("Start this map again", "Ta sama mapa od nowa"), -64f, () => Begin(false));
+            if (_game.Plan.Land != LandId.None) Choice(T("Map of the world", "Mapa świata"), 12f, ToWorld);
+            else Choice(T("Dig a new map", "Nowa mapa"), 12f, () => Begin(true));
+            if (CanRepeat) Choice(T("Start this map again", "Ta sama mapa od nowa"), -64f, () => Begin(false));
             Choice(T("Title screen", "Ekran tytułowy"), -140f, ToTitle);
             Choice(Tutorial.Wanted ? T("Guidance: on", "Podpowiedzi: tak") : T("Guidance: off", "Podpowiedzi: nie"), -216f, () =>
             {
@@ -152,8 +161,14 @@ namespace DK
         {
             Open(0.62f);
             bool won = outcome == Outcome.Won;
-            Heading(won ? T("The dungeon is yours", "Loch należy do Ciebie") : T("The heart is broken", "Serce pękło"), 104f, new Vector2(0f, 300f), won ? UiKit.Gold : UiKit.Blood);
-            Line(won && !_game.Heroes.LordDefeated ? T("The vault is full, and nobody up there can afford another raid.", "Skarbiec pęka w szwach, a na powierzchni nikogo już nie stać na kolejny najazd.")
+            var plan = _game.Plan;
+            var campaign = plan.Land != LandId.None ? RunSettings.Campaign : null;
+            bool crowned = won && campaign != null && campaign.IsOver;
+            Heading(crowned ? T("The world above is yours", "Powierzchnia należy do Ciebie") : won ? T("The dungeon is yours", "Loch należy do Ciebie") : T("The heart is broken", "Serce pękło"), 104f, new Vector2(0f, 300f), won ? UiKit.Gold : UiKit.Blood);
+            Line(crowned ? T("Seven lands, four commanders, and nobody left up there who would dare to come down.", "Siedem krain i czworo dowódców za Tobą, a na górze nie ma już nikogo, kto odważyłby się zejść pod ziemię.")
+                 : won && plan.Land != LandId.None ? T("Another land is yours: ", "Zdobyta kraina: ") + plan.Name + "."
+                 : plan.Land != LandId.None ? T("Not this time. What it takes: ", "Tym razem się nie udało. Zadanie w tej krainie: ") + plan.GoalText + "."
+                 : won && !_game.Heroes.LordDefeated ? T("The vault is full, and nobody up there can afford another raid.", "Skarbiec pęka w szwach, a na powierzchni nikogo już nie stać na kolejny najazd.")
                  : won ? T("The High Marshal lies dead in your halls, and nobody is left to send another.", "Wielki Marszałek poległ w Twoich komnatach i nie ma już kto przysłać następnego.") : T("The High Marshal will sleep well tonight.", "Wielki Marszałek będzie dziś spał spokojnie."),
                  34f, new Vector2(0f, 212f), UiKit.Bone);
 
@@ -173,8 +188,10 @@ namespace DK
                 Line(names[i], 26f, new Vector2(x, 42f), UiKit.Ash);
             }
 
-            Choice(T("Dig a new map", "Nowa mapa"), -70f, () => Begin(true));
-            Choice(T("Start this map again", "Ta sama mapa od nowa"), -150f, () => Begin(false));
+            if (plan.Land != LandId.None)
+                Choice(won && campaign?.Spoils != null ? T("Divide the spoils", "Podziel zdobycze") : T("Map of the world", "Mapa świata"), -70f, ShowCampaign);
+            else Choice(T("Dig a new map", "Nowa mapa"), -70f, () => Begin(true));
+            if (CanRepeat) Choice(T("Start this map again", "Ta sama mapa od nowa"), -150f, () => Begin(false));
             Choice(T("Title screen", "Ekran tytułowy"), -230f, ToTitle);
         }
 
@@ -206,14 +223,30 @@ namespace DK
 
         void Begin(bool newMap)
         {
+            if (!newMap && RunSettings.Land != LandId.None)
+            {
+                March(RunSettings.Land);
+                return;
+            }
+
+            RunSettings.Land = LandId.None;
             if (newMap) RunSettings.NewMap();
             RunSettings.Started = true;
             _game.Director.Restart();
         }
 
+        /// <summary>A land that is won is not there to be won twice.</summary>
+        bool CanRepeat => _game.Plan.Land == LandId.None || RunSettings.Campaign != null && RunSettings.Campaign.CanEnter(_game.Plan.Land);
+
+        void ToWorld()
+        {
+            RunSettings.OpenWorld = true;
+            ToTitle();
+        }
+
         void ToTitle()
         {
-            if (!_title) _game.Save(SaveSlot.Auto);
+            if (!_title) _game.Save(SaveGame.AutoSlot(_game.Plan));
             RunSettings.Started = false;
             RunSettings.Seed = RunSettings.ClassicSeed;
             _game.Director.Restart();

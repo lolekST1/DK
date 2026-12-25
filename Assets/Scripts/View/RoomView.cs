@@ -21,6 +21,9 @@ namespace DK
             public GameObject Go;
         }
 
+        /// <summary>Before <see cref="Configure"/>: whether there are torches, and what stands round the throne.</summary>
+        public MapPlan Plan = new MapPlan();
+
         GridManager _grid;
         RoomManager _rooms;
         LooseGold _loose;
@@ -87,6 +90,7 @@ namespace DK
             }
 
             rooms.RoomChanged += RefreshProp;
+            if (Plan.Dark) rooms.RoomChanged += (x, z) => _torchesDirty = true;
             rooms.TileGoldChanged += RefreshPile;
             loose.PileChanged += cell => RefreshPile(cell.x, cell.y);
             larder.Changed += cell => ShowGrubs(cell.x, cell.y);
@@ -126,6 +130,20 @@ namespace DK
             var at = _grid.CellToWorld(_rooms.HeartCell);
             Put(Models.HeartThrone, _material, at);
             _heartFlesh = Put(Models.HeartFlesh, _heartMaterial, at + Vector3.up * 0.86f, 0f, 0.92f).transform;
+
+            // Between the pedestal and the edge of the room, where nobody walks through them.
+            for (int i = 0; i < Plan.Upgrades.Count; i++)
+            {
+                float a = 22.5f + i * 45f;
+                Put(Models.Rune((int)Plan.Upgrades[i]), _material, at + Quaternion.Euler(0f, a, 0f) * Vector3.forward * 1.12f, a);
+            }
+
+            if (_heart != null && _heart.Destination is Vector2Int refuge)
+            {
+                var there = _grid.CellToWorld(refuge);
+                Put(Models.HeartThrone, _material, there);
+                _light.AddLamp(there, new Color(1.5f, 0.95f, 0.35f), 4f);
+            }
 
             // Half baked, so walls stop it, and half live, so it beats.
             _light.AddLamp(at, new Color(1.5f, 0.17f, 0.09f), 5f);
@@ -318,7 +336,7 @@ namespace DK
             {
                 var floor = _grid.WorldToCell(_torches[i].At);
                 if (_light.LooksSolid(_torches[i].Wall.x, _torches[i].Wall.y) &&
-                    (floor == _torches[i].Wall || !_light.LooksSolid(floor.x, floor.y))) continue;
+                    (floor == _torches[i].Wall || !_light.LooksSolid(floor.x, floor.y)) && Burns(floor)) continue;
                 Destroy(_torches[i].Go);
                 _light.RemoveLamp(_torches[i].At);
                 _torches.RemoveAt(i);
@@ -327,7 +345,7 @@ namespace DK
             for (int x = 0; x < _grid.Width; x++)
             for (int z = 0; z < _grid.Depth; z++)
             {
-                if (_light.LooksSolid(x, z)) continue;
+                if (_light.LooksSolid(x, z) || !Burns(new Vector2Int(x, z))) continue;
 
                 int first = (int)(DetailTextures.Hash(x, z, 41) * 4f);
                 for (int s = 0; s < 4; s++)
@@ -346,6 +364,9 @@ namespace DK
 
             RebuildFlames();
         }
+
+        /// <summary>Without torches there is only the light of a guard post or the heart, and it reaches as far as creatures can see by it.</summary>
+        bool Burns(Vector2Int cell) => !Plan.Dark || _rooms.IsLit(cell);
 
         bool FarFromOthers(Vector3 at)
         {
@@ -452,6 +473,13 @@ namespace DK
 
             float life = _heart != null ? 1f - _heart.Damage * 0.6f : 1f;
             _heartFlesh.localScale = new Vector3(1f + Beat * 0.09f, 1f + Beat * 0.05f, 1f + Beat * 0.09f) * 0.92f;
+            if (_heart != null)
+            {
+                var at = _heart.transform.position;
+                _heartFlesh.position = at + Vector3.up * (0.86f + (_heart.IsMoving ? 0.06f * Mathf.Sin(DungeonLight.Clock * 5f) : 0f));
+                _heartGlow.At = at + Vector3.up;
+            }
+
             _heartFlesh.localRotation = Quaternion.Euler(0f, Mathf.Sin(DungeonLight.Clock * 0.3f) * 14f, 0f);
             _heartMaterial.SetFloat("_Glow", alive ? (0.45f + Beat * 1.3f) * life : 0f);
             _heartGlow.Colour = new Color(3.4f, 0.32f, 0.14f) * (alive ? (0.22f + Beat * 0.85f) * life : 0f);

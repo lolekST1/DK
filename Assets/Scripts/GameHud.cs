@@ -57,7 +57,8 @@ namespace DK
             public GameObject Root;
             public RectTransform Fill;
             public Image Colour;
-            public TextMeshProUGUI Value;
+            public TextMeshProUGUI Name, Value;
+            public RawImage Icon;
         }
 
         class Toast
@@ -85,6 +86,10 @@ namespace DK
         UiButton _speed;
         WavePlan _shownWave;
         Meter _heart, _lord;
+        HeroKind? _lordKind;
+        CreatureAI _bought;
+        GameObject _moveHeart;
+        TextMeshProUGUI _goal;
         float _refreshTimer, _shownGold, _frameTime;
 
         static readonly StringBuilder Builder = new StringBuilder(160);
@@ -180,7 +185,24 @@ namespace DK
 
             Show(_heart, _game.Heart.Health, _game.Heart.MaxHealth, _game.Heart.Damage > 0f || _game.Heroes.LordSent);
             var lord = TheLord();
+            if (lord != null && _lordKind != lord.Kind)
+            {
+                _lordKind = lord.Kind;
+                _lord.Name.text = "  " + HeroCatalog.NameOf(lord.Kind);
+                _lord.Icon.texture = Icons.Of(Models.Of(lord.Kind));
+            }
+
             Show(_lord, lord != null ? lord.Health : 0, lord != null ? lord.MaxHealth : 1, lord != null);
+
+            _goal.text = GoalLine();
+            bool canMove = _game.Heart.CanMove;
+            if (_moveHeart.activeSelf != canMove) _moveHeart.SetActive(canMove);
+            foreach (var hero in _game.Heroes.Heroes)
+            {
+                if (hero == null || hero.Bribed == null || hero.Bribed == _bought) continue;
+                _bought = hero.Bribed;
+                Say(_bought.Soul.Name + T(" has taken the Crown's money", " bierze pieniądze Korony i odchodzi"), UiKit.Blood);
+            }
 
             _raid.text = RaidLine();
             _raid.color = _game.Heroes.HeroCount > 0 ? UiKit.Blood : UiKit.Ash;
@@ -270,11 +292,32 @@ namespace DK
         string RaidLine()
         {
             var heroes = _game.Heroes;
-            if (heroes.LordSent) return HeroCatalog.NameOf(HeroKind.Lord);
+            if (heroes.LordSent) return Boss;
             if (heroes.HeroCount > 0) return heroes.HeroCount == 1 ? T("A hero inside", "Bohater w lochu") : T(heroes.HeroCount + " heroes inside", "Bohaterowie w lochu: " + heroes.HeroCount);
             if (heroes.SecondsToDigIn >= 0f) return T("They dig in: ", "Przekopią się za ") + Mathf.CeilToInt(heroes.SecondsToDigIn) + "s";
             if (heroes.SecondsToRaid < 0f) return T("The gate is still sealed", "Brama jest zamknięta");
-            return (heroes.WavesUntilLord == 0 ? T("The Marshal in ", "Marszałek za ") : T("Raid in ", "Najazd za ")) + Mathf.CeilToInt(heroes.SecondsToRaid) + "s";
+            return (heroes.WavesUntilLord > 0 ? T("Raid in ", "Najazd za ") : _game.Plan.Storms ? T("They storm in ", "Szturm za ") : T("The commander in ", "Dowódca za ")) + Mathf.CeilToInt(heroes.SecondsToRaid) + "s";
+        }
+
+        string Boss => HeroCatalog.NameOf(_game.Plan.Boss);
+
+        /// <summary>How far whatever this map counts has got. Empty where it is only a matter of outliving somebody.</summary>
+        string GoalLine()
+        {
+            int now = _game.Director.Progress, all = _game.Plan.GoalAmount;
+            if (all <= 0) return string.Empty;
+
+            switch (_game.Plan.Goal)
+            {
+                case Goal.HoardGold: return T("Gold ", "Złoto ") + now + "/" + all;
+                case Goal.Garrison: return T("Creatures ", "Stwory ") + now + "/" + all;
+                case Goal.SlayHeroes: return T("Heroes slain ", "Zabici wrogowie ") + now + "/" + all;
+                case Goal.Unearth: return T("Chambers ", "Komnaty ") + now + "/" + all;
+                case Goal.HoldOut: return T("Hold out ", "Wytrwaj ") + $"{Mathf.Max(0, all - now) / 60}:{Mathf.Max(0, all - now) % 60:00}";
+                case Goal.MoveHeart: return _game.Heart.IsHeldUp ? T("The heart is held up", "Serce nie może przejść") : T("The way of the heart ", "Droga serca ") + now + "%";
+                case Goal.Scholar: return T("Subjects ", "Badania ") + now + "/" + all;
+                default: return T("Champions ", "Mistrzowie ") + now + "/" + all;
+            }
         }
 
         string BuildStatus()
@@ -292,7 +335,13 @@ namespace DK
             if (heroes.HeroCount > 0)
             {
                 if (heroes.LordSent)
-                    return T("The High Marshal is here, and he is not after the gold. Throw everybody at him.", "Nadszedł Wielki Marszałek i wcale nie szuka złota. Rzuć na niego wszystkich.");
+                    return Boss + T(" is in the dungeon. ", " jest już w lochu. ") + Lands.WeaknessOf(_game.Plan.Boss);
+
+                if (_game.Heart.IsHeldUp)
+                    return T("Nobody will carry the heart past a hero. Clear the way.", "Nikt nie przeniesie serca obok bohatera. Trzeba oczyścić drogę.");
+
+                if (_game.Heart.IsMoving || _game.Plan.Storms && heroes.WavesUntilLord == 0)
+                    return T("They are after the heart and not the gold. Put creatures between them and it.", "Idą prosto po serce i nie obchodzi ich złoto. Zagródź im drogę stworami.");
 
                 int loot = 0;
                 for (int i = 0; i < heroes.Heroes.Count; i++)
@@ -307,6 +356,9 @@ namespace DK
             if (creatures.CreatureCount > 0 && economy.Gold < creatures.WageBill)
                 return T("Payday needs " + creatures.WageBill + " gold and you have " + economy.Gold + ". Creatures leave after three missed paydays.",
                          "Wypłata pochłonie " + creatures.WageBill + " szt. złota, a masz " + economy.Gold + ". Po trzech zaległych stwory odejdą.");
+
+            if (_game.Heart.CanMove)
+                return T("The way to the new chamber is open. Once the heart sets out, they will all come for it.", "Droga do nowej komnaty stoi otworem. Gdy serce wyruszy, przybiegną po nie wszyscy.");
 
             // A full vault does not stall anything, it just quietly wastes every seam the imps
             // break, so nothing on screen would say so unless this does.
@@ -329,12 +381,18 @@ namespace DK
                     ? "Portal: " + creatures.ArrivalBlocker
                     : T("Somewhere out there is a portal. The map shows roughly where: dig towards it.", "Gdzieś w skale tkwi portal. Mapa pokazuje z grubsza, w którą stronę kopać.");
 
-            if (rooms.CountOf(RoomType.Library) == 0)
+            if (rooms.CountOf(RoomType.Library) == 0 && !_game.Plan.Banned.Contains(RoomType.Library))
                 return T("The dark tools have to be worked out first. Build a library [6].", "Ciemne narzędzia trzeba najpierw opracować. Zbuduj bibliotekę [6].");
 
             // Only worth saying before the first raid, while it is still news.
             if (heroes.GateReachable && heroes.WavesSent == 0)
                 return T("You have dug through to a hero gate. House some creatures before they come.", "Masz już przejście do bramy bohaterów. Sprowadź stwory, zanim ktoś z niej wyjdzie.");
+
+            // What a land counts is over the map all the time.
+            if (_game.Plan.Storms)
+                return heroes.WavesUntilLord == 0 && heroes.WavesSent > 0
+                    ? T("They have stopped caring about the gold. Every raid from now on is after the heart.", "Złoto przestało ich obchodzić. Od tej pory każdy najazd idzie po serce.")
+                    : _game.Plan.GoalText + ".";
 
             if (_game.Plan.Goal == Goal.HoardGold && !heroes.LordSent)
                 return T($"{economy.Gold} of the {_game.Plan.GoalAmount} gold that wins this map. The High Marshal comes after {heroes.WavesUntilLord} more raids.",
@@ -342,18 +400,18 @@ namespace DK
 
             if (heroes.WavesSent > 0 && !heroes.LordSent)
                 return heroes.WavesUntilLord > 0
-                    ? T(heroes.WavesUntilLord + (heroes.WavesUntilLord == 1 ? " more raid" : " more raids") + " before the High Marshal comes for the heart.",
-                        "Jeszcze " + heroes.WavesUntilLord + Plural(heroes.WavesUntilLord, " najazd", " najazdy", " najazdów") + ", a potem Wielki Marszałek ruszy po serce.")
-                    : T("The High Marshal comes next.", "Następny przyjdzie Wielki Marszałek.");
+                    ? T(heroes.WavesUntilLord + (heroes.WavesUntilLord == 1 ? " more raid" : " more raids") + ", and then for the heart comes " + Boss + ".",
+                        "Jeszcze " + heroes.WavesUntilLord + Plural(heroes.WavesUntilLord, " najazd", " najazdy", " najazdów") + ", a potem po serce przyjdzie " + Boss + ".")
+                    : T("Leading the next raid: ", "Następny najazd poprowadzi ") + Boss + ".";
 
             return string.Empty;
         }
 
-        /// <summary>The High Marshal while he is in the dungeon, or null.</summary>
+        /// <summary>A commander while one is in the dungeon, or null.</summary>
         HeroAI TheLord()
         {
             foreach (var hero in _game.Heroes.Heroes)
-                if (hero != null && hero.Kind == HeroKind.Lord && hero.IsAlive) return hero;
+                if (hero != null && HeroCatalog.Commands(hero.Kind) && hero.IsAlive) return hero;
 
             return null;
         }
@@ -375,7 +433,8 @@ namespace DK
             };
             heroes.WaveArrived += plan =>
             {
-                Say(plan.Lord ? T("The High Marshal has come for the heart", "Wielki Marszałek przyszedł po serce")
+                Say(plan.Lord ? Boss + T(" has come for the heart", " przychodzi po serce")
+                    : plan.Storm ? T("They are storming the heart", "Szturm na serce lochu")
                     : plan.Members.Count == 1 ? T(plan.Members[0].Epithet + " comes in through the gate", "Przez bramę wchodzi " + plan.Members[0].Epithet)
                     : T(plan.Members.Count + " heroes come in through the gate", "Przez bramę wchodzi drużyna bohaterów: " + plan.Members.Count), UiKit.Blood);
                 if (plan.Members.Count == 1) return;
@@ -411,6 +470,8 @@ namespace DK
                     return T("A prisoner, and glad of any company at all", "Odnaleziony więzień z radością przyłącza się do Ciebie");
                 case FindKind.Tomb:
                     return T("A tomb full of gold, and its guards are awake", "Grobowiec pełen złota, a jego strażnicy właśnie się budzą");
+                case FindKind.Refuge:
+                    return T("The new chamber is within reach", "Nowa komnata jest już osiągalna");
                 default:
                     return T("A hoard of gold", "Zakopany skarb");
             }
@@ -582,7 +643,7 @@ namespace DK
 
         void BuildWave()
         {
-            _wave = UiKit.Rect(_root, "Next raid", Vector2.zero, new Vector2(18f, 350f), new Vector2(286f, 94f));
+            _wave = UiKit.Rect(_root, "Next raid", Vector2.zero, new Vector2(18f, MapTall + 24f), new Vector2(286f, 94f));
             UiKit.Paint(_wave, UiKit.Panel, Color.white, true);
             _waveText = UiKit.Label(UiKit.Rect(_wave, "Who", new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(262f, 28f)),
                                     "", 20f, UiKit.Ash, TextAlignmentOptions.Center);
@@ -684,7 +745,7 @@ namespace DK
         static string Describe(HeroAI who)
         {
             Builder.Length = 0;
-            Builder.Append(Title(who.Record.Epithet)).Append(who.Kind == HeroKind.Lord ? T("Commander", "Dowódca") : HeroCatalog.NameOf(who.Kind));
+            Builder.Append(Title(who.Record.Epithet)).Append(HeroCatalog.Commands(who.Kind) ? T("Commander", "Dowódca") : HeroCatalog.NameOf(who.Kind));
             if (who.Record.Level > 0) Builder.Append(T(", been here " + (who.Record.Level == 1 ? "before" : who.Record.Level + " times"), ", " + (who.Record.Level + 1) + ". raz w lochu"));
             Builder.Append(", ").Append(who.Health).Append('/').Append(who.MaxHealth).Append(T(" health", " zdrowia")).Append("\n<color=#bdab99>").Append(Advice(who.Kind)).Append("</color>");
             if (who.Record.Grudge.HasValue)
@@ -700,6 +761,9 @@ namespace DK
             {
                 case HeroKind.Thief: return T("After the vault. Picks wooden locks, and only fights whoever blocks the way out.", "Idzie po skarbiec i otwiera drewniane drzwi. Bije tylko tego, kto zagradza mu wyjście.");
                 case HeroKind.Lord: return T("After the heart, and nothing else.", "Interesuje go wyłącznie serce lochu.");
+                case HeroKind.Breaker:
+                case HeroKind.Huntress:
+                case HeroKind.Paymaster: return Lands.WeaknessOf(kind);
                 case HeroKind.Archer: return T("Shoots from afar. Get somebody close.", "Strzela z daleka, więc trzeba do niego podejść.");
                 case HeroKind.Priest: return T("Heals the others. Kill first.", "Leczy pozostałych, więc zacznij od niego.");
                 case HeroKind.Wizard: return T("Burns whole crowds. Spread out.", "Pali całe grupy. Rozstaw stwory z dala od siebie.");
@@ -711,7 +775,7 @@ namespace DK
         void BuildMap()
         {
             var corner = Vector2.zero;
-            var panel = UiKit.Rect(_root, "Map", corner, new Vector2(18f, 18f), new Vector2(286f, 326f));
+            var panel = UiKit.Rect(_root, "Map", corner, new Vector2(18f, 18f), new Vector2(286f, MapTall));
             UiKit.Paint(panel, UiKit.Panel, Color.white, true);
             var map = UiKit.Rect(panel, "Chart", new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(254f, 254f));
             // Clips the view frame when the camera sits against the edge of the world.
@@ -719,10 +783,18 @@ namespace DK
             MiniMap.Create(map, _game);
             _raid = UiKit.Label(UiKit.Rect(panel, "Raid", new Vector2(0.5f, 1f), new Vector2(0f, -12f), new Vector2(254f, 38f)),
                                 "", 24f, UiKit.Ash, TextAlignmentOptions.Center);
+            _goal = UiKit.Label(UiKit.Rect(panel, "Goal", new Vector2(0.5f, 1f), new Vector2(0f, -44f), new Vector2(254f, 34f)),
+                                "", 24f, UiKit.Gold, TextAlignmentOptions.Center);
         }
+
+        /// <summary>A line taller where there is something to count.</summary>
+        float MapTall => _game.Plan.GoalAmount > 0 ? 360f : 326f;
 
         void BuildMeters()
         {
+            var move = UiKit.Rect(_root, "Move the heart", new Vector2(0.5f, 0f), new Vector2(76f, ToolSize + 102f), new Vector2(430f, 66f));
+            UiKit.Button(move, T("Send the heart on its way", "Wyślij serce w drogę"), 29f, () => _game.Heart.Move()).Tint = new Color(2.1f, 1.45f, 0.75f);
+            _moveHeart = move.gameObject;
             _heart = BuildMeter(new Vector2(0f, -18f), RoomCatalog.Get(RoomType.DungeonHeart).Name, Icons.Heart, new Color(0.92f, 0.13f, 0.09f));
             _lord = BuildMeter(new Vector2(0f, -76f), HeroCatalog.NameOf(HeroKind.Lord), Icons.Of(ModelKind.Lord), new Color(0.32f, 0.62f, 1f));
         }
@@ -731,22 +803,22 @@ namespace DK
         {
             var root = UiKit.Rect(_root, name, new Vector2(0.5f, 1f), offset, new Vector2(620f, 52f));
             UiKit.Paint(root, UiKit.Slot, Color.white);
-            Picture(root, icon, new Vector2(0f, 0.5f), new Vector2(-34f, 0f), 72f);
+            var picture = Picture(root, icon, new Vector2(0f, 0.5f), new Vector2(-34f, 0f), 72f);
 
             var track = UiKit.Fill(root, "Track");
             track.offsetMin = new Vector2(44f, 12f);
             track.offsetMax = new Vector2(-12f, -12f);
             var fill = UiKit.Fill(track, "Fill");
             var image = UiKit.Paint(fill, UiKit.Bar, colour);
-            UiKit.Shadowed(UiKit.Label(UiKit.Fill(track, "Name", 0f), "  " + name, 24f, UiKit.Bone), 1.5f);
+            var label = UiKit.Shadowed(UiKit.Label(UiKit.Fill(track, "Name", 0f), "  " + name, 24f, UiKit.Bone), 1.5f);
             var value = UiKit.Shadowed(UiKit.Label(UiKit.Fill(track, "Value", 0f), "", 22f, UiKit.Bone, TextAlignmentOptions.Right), 1.5f);
             root.gameObject.SetActive(false);
-            return new Meter { Root = root.gameObject, Fill = fill, Colour = image, Value = value };
+            return new Meter { Root = root.gameObject, Fill = fill, Colour = image, Name = label, Icon = picture, Value = value };
         }
 
         void BuildLines()
         {
-            _status = UiKit.Shadowed(UiKit.Label(UiKit.Rect(_root, "Status", new Vector2(0.5f, 0f), new Vector2(76f, ToolSize + 50f), new Vector2(1150f, 40f)),
+            _status = UiKit.Shadowed(UiKit.Label(UiKit.Rect(_root, "Status", new Vector2(0.5f, 0f), new Vector2(76f, ToolSize + 50f), new Vector2(1400f, 40f)),
                                                  "", 27f, UiKit.Bone, TextAlignmentOptions.Center));
             _toastRoot = UiKit.Rect(_root, "Toasts", new Vector2(0.5f, 1f), new Vector2(0f, -150f), new Vector2(900f, 160f));
             _diagnostics = UiKit.Shadowed(UiKit.Label(UiKit.Rect(_root, "Diagnostics", Vector2.one, new Vector2(-20f, -90f), new Vector2(900f, 30f)),

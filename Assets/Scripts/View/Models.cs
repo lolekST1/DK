@@ -22,6 +22,9 @@ namespace DK
         Priest,
         Wizard,
         Sapper,
+        Breaker,
+        Huntress,
+        Paymaster,
     }
 
     /// <summary>
@@ -82,6 +85,9 @@ namespace DK
                 case ModelKind.Priest: return Priest();
                 case ModelKind.Wizard: return Wizard();
                 case ModelKind.Sapper: return Sapper();
+                case ModelKind.Breaker: return Breaker();
+                case ModelKind.Huntress: return Huntress();
+                case ModelKind.Paymaster: return Paymaster();
                 default: return Imp();
             }
         }

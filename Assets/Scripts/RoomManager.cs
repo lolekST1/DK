@@ -68,6 +68,22 @@ namespace DK
 
         public bool HasPortal => CountOf(RoomType.Portal) > 0;
 
+        /// <summary>How far a guard post or the heart lights up a land without torches.</summary>
+        public const int LightReach = 8;
+
+        public bool IsLit(Vector2Int cell)
+        {
+            for (int x = cell.x - LightReach; x <= cell.x + LightReach; x++)
+            for (int z = cell.y - LightReach; z <= cell.y + LightReach; z++)
+            {
+                if (!_grid.InBounds(x, z) || Mathf.Abs(x - cell.x) + Mathf.Abs(z - cell.y) > LightReach) continue;
+                var room = GetRoom(new Vector2Int(x, z));
+                if (room == RoomType.GuardPost || room == RoomType.DungeonHeart) return true;
+            }
+
+            return false;
+        }
+
         /// <summary>Where heroes come in. Only meaningful once <see cref="HasHeroGate"/>.</summary>
         public Vector2Int HeroGateCell { get => _data.HeroGateCell; private set => _data.HeroGateCell = value; }
 

@@ -17,6 +17,9 @@ namespace DK
 
         /// <summary>Gold, and the two heroes who died guarding it. They are still guarding it.</summary>
         Tomb,
+
+        /// <summary>Where the heart is to be carried to. Known from the start.</summary>
+        Refuge,
     }
 
     /// <summary>One thing the map hides, and what is in it.</summary>
@@ -47,6 +50,17 @@ namespace DK
 
         /// <summary>Raised once for each, when it is opened.</summary>
         public event Action<Find> Opened;
+
+        /// <summary>How many chambers have been broken into. Heaps of gold are not chambers.</summary>
+        public int ChambersOpened
+        {
+            get
+            {
+                int count = 0;
+                foreach (var find in _finds) if (find.Opened && find.Radius > 0 && find.Kind != FindKind.Refuge) count++;
+                return count;
+            }
+        }
 
         public Discoveries(GridManager grid, RoomManager rooms, LooseGold loose, Exploration fog,
                            CreatureManager creatures, HeroManager heroes, List<Find> finds)

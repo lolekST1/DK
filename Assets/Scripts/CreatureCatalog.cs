@@ -115,6 +115,9 @@ namespace DK
         /// </summary>
         public const int AlertRange = 128;
 
+        /// <summary>The same where there are no torches.</summary>
+        public const int DarkRange = 5;
+
         /// <summary>Closer, for one told to hold a place: guarding a post means not leaving it.</summary>
         public const int GuardRange = 9;
 

@@ -5,7 +5,7 @@ mine to a vault you had to build. Creatures come through a portal for a bed, a m
 the room they like best, and earn it by fighting off the heroes who come for your gold. A library
 works out what you cannot build yet, a workshop turns out doors and traps, and after ten raids
 the High Marshal comes for the heart itself: kill him and the dungeon is yours, lose the heart
-and the run is over. A map takes about half an hour.
+and the run is over. A map takes about half an hour, and a campaign strings seven lands together.
 
 The game is inspired by the dungeon management games of the nineties. It uses none of their
 names, texts, pictures or sounds. The longer plan is in `docs/PLAN.md` (in Polish).
@@ -26,7 +26,7 @@ the button on the title screen switches it; the choice is remembered.
 
 ### Controls
 
-The game opens on a title screen with four maps and three difficulties; clicking a difficulty
+The game opens on a title screen with a campaign, four single maps and three difficulties; clicking a difficulty
 starts the run, and no two maps come out the same. Every tool has a button at the bottom of the screen — click it, or use the key. A price turns red when
 the vault cannot cover it.
 
@@ -122,6 +122,8 @@ Assets/Scripts/
   Dungeon.cs          Wires every rule over one GameState, a new one or one off a save
   SaveGame.cs         GameState to text and back, checked before anybody trusts it
   MapPlan.cs          What makes a map: size, terrain, goal, raids, forbidden rooms, events
+  Lands.cs            The twelve lands: plan, texts, ways between them
+  Campaign.cs         What is won, who comes along, upgrades and heroes who got away
   MapMaker.cs         Lays a plan out from a seed: lakes, lava, granite, things to find
   Discoveries.cs      Hoards, old rooms, prisoners and tombs, sprung when dug into
   Incidents.cs        Things that come up and want an answer within forty seconds
@@ -147,6 +149,7 @@ Assets/Scripts/
   Defences.cs         Doors and traps: price, placing, what they do to heroes
   CreatureCatalog.cs  Wage, fatigue, patience and healing per creature — the creature balance
   Pathfinder.cs       4-directional A* over the tile array
+  Tunnel.cs           Cheapest way through rock and floor, for whoever digs their own
   GridWalker.cs       Path following and turning, shared by everything that walks
   ImpAI.cs            Idle → MoveToTarget → Digging → HaulGold → ReturnToBase, one per imp
   EvilHand.cs         What the player is holding, and what a slap or a drop does
@@ -164,7 +167,7 @@ Assets/Scripts/View/  Everything seen and heard. Reads the rules above, never th
   DungeonLight.cs     Map, room and torch-light textures every shader reads; moving lights
   DetailTextures.cs   Stone height, cracks and grain, generated once
   Sculpt.cs           Turns balls, limbs and boxes into one smooth mesh
-  Models.cs, ModelsRoster.cs  Every creature, prop and icon, described with Sculpt
+  Models.cs, ModelsRoster.cs, ModelsCommanders.cs  Every creature, prop and icon, described with Sculpt
   ActorView.cs        A body for an imp, creature or hero: walk, swing, die
   RoomView.cs         Torches, room furniture, gold piles, the portal and the gate
   DefenceView.cs      Doors that sink for those who live here, traps that go off
@@ -174,6 +177,8 @@ Assets/Scripts/View/  Everything seen and heard. Reads the rules above, never th
   Fx.cs               Pooled particles
   Soundscape.cs       Every sound, synthesised at startup
   GameMenu.cs         Title, pause, save and load, end of run
+  CampaignPages.cs    Map of the world and the page of spoils
+  Parchment.cs        The parchment the map of the world is drawn on
   Autosave.cs         Writes the run down every two minutes and when the player looks away
   IncidentPanel.cs    The question an event asks, its answers and the clock
   Tutorial.cs         Advice on the first map, one step at a time
@@ -248,11 +253,29 @@ free option: a merchant with crates or a scroll, a hero who offers to stay at ho
 lying, a corridor about to come down, a creature looking for work. A cave-in can close a road
 behind raiders; those with no way out go for the heart, and the ones outside dig through.
 
+### Campaign
+
+Twelve lands on a map of the world, seven of them on any one way through. Every land brings one new
+thing, changes one rule and has a goal of its own, so what won the last one does not win the next:
+no gold in the rock, no torches, a siege from the first minute, a heart that has to be carried to
+another chamber, no portal at all. After most of the raids a land has to give come storms, which
+ignore the gold and go for the heart.
+
+Four of the lands are held by a commander. The Siege Master digs his own way and stops at granite
+and water, the Pale Huntress leaps away from whoever gets close unless she is hemmed in, the Crown
+Paymaster buys creatures that are greedy, angry or unpaid, and the High Marshal walks straight at
+the heart. All of them are in the last land.
+
+A land that is won lets one creature come along, with its name, level and memories, and gives one
+lasting upgrade out of three. Heroes who got away turn up again further on. A land that is lost can
+be tried again from the same place. `Lands.cs` holds the lands and `Campaign.cs` what is carried
+between them.
+
 ### Saving
 
 A run is saved every two minutes of play, when the window loses focus and on the way to the title
-screen, and by hand from the pause menu. One automatic and one manual save, in the browser's own
-storage. The automatic one goes when the run ends. A save made in the middle of a raid loads
+screen, and by hand from the pause menu. One manual save and two automatic ones, one for single maps
+and one for the campaign, in the browser's own storage. The automatic one goes when the run ends. A save made in the middle of a raid loads
 into exactly the same state, and `StageTwoChecks` plays both on for ninety seconds to prove it.
 
 ### Robots
@@ -260,7 +283,8 @@ into exactly the same state, and `StageTwoChecks` plays both on for ninety secon
 `Tools/HeadlessTests/run.ps1` runs the checks and then lets a robot play whole maps with several
 plans. A dungeon that does nothing has to lose, so does a crowd with nothing behind it, and at
 least two of three sensible plans have to win. `-Robots 3 -Plan turtle` plays one plan on three maps
-and prints how it went; add `-Merciless` for the hard setting.
+and prints how it went; add `-Merciless` for the hard setting. `-Land GraniteMarch` plays one land,
+and `-Campaign 0` and `-Campaign 1` play the whole campaign, one side of every fork each.
 
 Wounds only close in a lair. A creature that comes out of a fight badly hurt goes to bed
 unprompted and sleeps itself whole, which is what the quiet between raids is for — and a

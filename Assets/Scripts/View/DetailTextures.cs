@@ -124,7 +124,7 @@ namespace DK
 
         static int Wrap(int v, int period) => ((v % period) + period) % period;
 
-        static float Fbm(float u, float v, int period, int octaves, int seed)
+        internal static float Fbm(float u, float v, int period, int octaves, int seed)
         {
             float sum = 0f, amp = 0.5f, total = 0f;
             for (int i = 0; i < octaves; i++)

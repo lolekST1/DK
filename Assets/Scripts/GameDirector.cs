@@ -12,8 +12,8 @@ namespace DK
     }
 
     /// <summary>
-    /// Watches the two things that end a run: the dungeon heart falling, and the High
-    /// Marshal dying in it. Everything else in the game is indifferent to who is winning, which is
+    /// Watches what ends a run: the dungeon heart falling, the commander of the last raid
+    /// dying in it, or whatever the map counts being complete. Everything else in the game is indifferent to who is winning, which is
     /// why this is a separate component and not a flag threaded through the managers.
     ///
     /// Stopping the world is done with the timescale rather than by disabling every AI in the
@@ -36,11 +36,14 @@ namespace DK
         HeroManager _heroes;
         GameState _state = new GameState();
 
-        ResourceManager _economy;
+        Func<int> _progress;
 
-        public void Configure(DungeonHeart heart, HeroManager heroes, GameState state = null, ResourceManager economy = null)
+        /// <summary>How much of <see cref="MapPlan.GoalAmount"/> there is, on a map that counts something.</summary>
+        public int Progress => _progress != null ? _progress() : 0;
+
+        public void Configure(DungeonHeart heart, HeroManager heroes, GameState state = null, Func<int> progress = null)
         {
-            _economy = economy;
+            _progress = progress;
             if (state != null) _state = state;
             _heart = heart;
             _heroes = heroes;
@@ -65,7 +68,7 @@ namespace DK
             // Losing is event-driven; winning is a state nobody raises an event for, because
             // the Lord is just another hero as far as the roster is concerned.
             if (_heroes != null && _heroes.LordDefeated) Finish(Outcome.Won);
-            else if (_state.Map.Goal == Goal.HoardGold && _economy != null && _economy.Gold >= _state.Map.GoalAmount) Finish(Outcome.Won);
+            else if (_state.Map.GoalAmount > 0 && Progress >= _state.Map.GoalAmount && !(_state.Map.Loud && _heroes.HeroCount > 0)) Finish(Outcome.Won);
         }
 
         /// <summary>

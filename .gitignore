@@ -70,3 +70,6 @@ crashlytics-build.properties
 Thumbs.db
 # Claude Code: lokalne zgody na polecenia, moga zawierac sekrety
 .claude/settings.local.json
+
+# Burst leaves this behind after every WebGL build
+/Data/

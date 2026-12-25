@@ -58,24 +58,30 @@ namespace DK
             Spillage.Configure(Grid, state.Loose);
             if (fresh) MapMaker.LayOut(plan, Grid, Rooms, state.Finds);
 
-            Fog = new Exploration(Grid, state.Fog);
+            Fog = new Exploration(Grid, state.Fog, plan.Dark ? 1 : Exploration.Sight);
+            var refuge = state.Finds.Find(f => f.Kind == FindKind.Refuge);
+            if (refuge != null) Fog.Reveal(refuge.Cell, refuge.Radius);
             Economy = Make<ResourceManager>("ResourceManager");
             Economy.Configure(Rooms, Spillage, state.Economy);
             Battlefield = Make<Battlefield>("Battlefield");
             Heart = Make<DungeonHeart>("DungeonHeart");
             Heart.transform.position = Grid.CellToWorld(Rooms.HeartCell);
-            Heart.Configure(Battlefield, Rooms.HeartCell, DungeonHeart.DefaultHealth, state.Heart);
+            Heart.Configure(Battlefield, Rooms.HeartCell, plan.HeartHealth, state.Heart);
+            if (refuge != null) Heart.AllowMoving(Grid, refuge.Cell);
 
-            Research = new Research(state.Research, plan.Banned);
+            if (fresh) foreach (var topic in plan.Known) state.Research.Known[(int)topic] = true;
+            Research = new Research(state.Research, plan.Banned, plan.BookFactor);
             Rooms.Vetoes.Add((_, room) => plan.Banned.Contains(room) ? Lang.T("not on this map", "na tej mapie niedostępne") : null);
             Rooms.Vetoes.Add(Research.Veto);
             Workshop = new Workshop(Rooms, state.Workshop);
             Larder = Make<Larder>("Larder");
             Larder.Configure(Rooms, state.Larder);
             Defences = Make<Defences>("Defences");
+            Defences.TrapFactor = plan.TrapFactor;
             Defences.Configure(Grid, Rooms, Economy, Battlefield, Workshop, Research, state.Defences);
 
             Creatures = Make<CreatureManager>("CreatureManager");
+            Creatures.Plan = plan;
             Creatures.SpawnInterval = plan.SpawnInterval;
             Creatures.PaydayInterval = plan.PaydayInterval;
             Creatures.MaxCreatures = plan.MaxCreatures;
@@ -90,17 +96,36 @@ namespace DK
             Heroes.MaxHeroes = plan.MaxHeroes;
             Heroes.WavesBeforeLord = plan.RaidsBeforeLord;
             Heroes.Strength = plan.HeroStrength;
+            Heroes.Boss = plan.Boss;
+            Heroes.Storms = plan.Storms;
+            Heroes.Council = plan.Council;
+            Heroes.WarBehind = plan.WarBehind;
+            Heroes.Purse = plan.Purse;
+            Heroes.HeartExposed = () => Heart.IsMoving;
+            Heart.SetOut += () => Heroes.Alarm(SecondsToAlarm);
             Heroes.Configure(Grid, Rooms, Economy, Spillage, Battlefield, Heart, Defences, plan.Seed, state.Heroes);
             Creatures.HeroesSlain = () => Heroes.Repelled;
             Discoveries = new Discoveries(Grid, Rooms, Spillage, Fog, Creatures, Heroes, state.Finds);
+            if (plan.Loud)
+                Discoveries.Opened += find =>
+                {
+                    if (find.Radius > 0) Heroes.Alarm(SecondsToAnswer);
+                };
 
             Director = Make<GameDirector>("GameDirector");
-            Director.Configure(Heart, Heroes, state, Economy);
+            Director.Configure(Heart, Heroes, state, Progress);
 
             _homes = PickHomeCells(Spellbook.MaxImps);
             foreach (var saved in state.Imps) AddImp(default, saved);
             if (fresh)
-                for (int i = 0; i < plan.Imps; i++) state.Imps.Add(AddImp(_homes[i]).Store());
+            {
+                for (int i = 0; i < plan.Imps; i++) state.Imps.Add(AddImp(_homes[i % _homes.Count]).Store());
+                for (int i = 0; i < plan.Company.Count; i++)
+                    Creatures.Welcome(plan.Company[i].Kind, _homes[i % _homes.Count], plan.Company[i]);
+
+                int over = plan.ExtraGold - Rooms.DepositAnywhere(plan.ExtraGold);
+                if (over > 0) Spillage.Drop(_homes[0], over);
+            }
 
             Hand = new EvilHand(Grid, state.Held);
             Spells = Make<Spellbook>("Spellbook");
@@ -117,6 +142,32 @@ namespace DK
             Hand.Resume(id => _imps.Find(imp => imp.Id == id) as IGrabbable ?? Rooms.Worker(id) as IGrabbable);
         }
 
+        /// <summary>From the moment the heart sets out until the first of them is there.</summary>
+        const float SecondsToAlarm = 10f;
+
+        /// <summary>The same for the noise of a chamber being broken into.</summary>
+        const float SecondsToAnswer = 30f;
+
+        /// <summary>What the map counts, for <see cref="GameDirector"/>.</summary>
+        int Progress()
+        {
+            switch (Plan.Goal)
+            {
+                case Goal.HoardGold: return Economy.Gold;
+                case Goal.Garrison: return Creatures.CreatureCount;
+                case Goal.SlayHeroes: return Heroes.Repelled;
+                case Goal.Unearth: return Discoveries.ChambersOpened;
+                case Goal.HoldOut: return Mathf.FloorToInt(State.Elapsed);
+                case Goal.MoveHeart: return Heart.WayDone;
+                case Goal.Scholar: return Research.KnownCount;
+                case Goal.Champions:
+                    int count = 0;
+                    foreach (var creature in Creatures.Creatures) if (creature.Level >= MapPlan.ChampionLevel) count++;
+                    return count;
+                default: return 0;
+            }
+        }
+
         /// <summary>
         /// The state, fit to be written down. Almost all of it always is; where everybody stands
         /// is Unity's to know, and is fetched here.
@@ -127,6 +178,7 @@ namespace DK
             foreach (var creature in Creatures.Creatures) creature.Store();
             foreach (var hero in Heroes.Heroes) hero.Store();
             Battlefield.Store(State.Combatants);
+            Heart.Store();
             return State;
         }
 

@@ -104,6 +104,13 @@ namespace DK
                     if (grid.InBounds(x, z) && !_game.Fog.IsExplored(x, z)) Block(x * Scale, z * Scale, Scale, hint);
             }
 
+            // Where the heart has to go, and where it is by now.
+            if (_game.Heart.Destination is Vector2Int refuge)
+            {
+                if (blink) Block((refuge.x - 1) * Scale, (refuge.y - 1) * Scale, 3 * Scale, new Color32(255, 214, 120, 255));
+                if (_game.Heart.IsMoving) Block(_game.Heart.Cell.x * Scale - 2, _game.Heart.Cell.y * Scale - 2, Scale + 4, new Color32(255, 40, 30, 255));
+            }
+
             foreach (var view in ActorView.All)
             {
                 if (view.Source == null) continue;

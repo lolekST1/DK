@@ -33,3 +33,11 @@ data | decyzja | uzasadnienie | jak cofnąć
 2026-12-25 | Na Wyrobisku Skąpca bohaterowie sami przekopują się po 6 minutach | bez tego wystarczyło nie otwierać bramy i uzbierać złoto | `DigInAfter` w `MapPlan.cs`
 2026-12-25 | Znaleziony pokój sprzedaje się za zero | sprzedaż gotowej komnaty dawała więcej niż pilnowany grobowiec | `Inherited` w `RoomManager.cs`
 2026-12-25 | Wyrobisko Skąpca można wygrać złotem | mapa ma mieć własny cel, a nie tylko inny układ | `MapCatalog.Make` w `MapPlan.cs`
+2026-12-25 | Kampania ma jeden zapis (`dk.campaign`) i osobny autozapis krainy | pojedyncza mapa zagrana w przerwie nie może kasować postępu krainy | `SaveGame.AutoSlot`
+2026-12-25 | Droga przez kampanię to 7 z 12 krain, a wygranej krainy nie da się powtórzyć | jedno przejście ma nie pokazywać wszystkiego, a powtórki pozwalałyby zbierać ulepszenia bez końca | `Campaign.CanEnter`
+2026-12-25 | Po najazdach danej krainy zaczynają się szturmy na serce | bez nich krainę z celem innym niż walka dało się przeczekać | `Storms` w `Lands.cs`
+2026-12-25 | Mistrz Oblężeń woli skałę od podłogi | przy tańszej podłodze w prawdziwej grze nigdy nie kopał | `Floor` i `Rock` w `HeroAI.TryTunnel`
+2026-12-25 | W krainie Pod Wzgórzem Marszałka pozostali dowódcy wracają z 40% siły | wszyscy w pełni sił czynili ostatnią krainę nie do przejścia | `BeatenBefore` w `HeroManager.cs`
+2026-12-25 | Dowódcy nie da się przekupić listem z powierzchni | 120 sztuk złota zastępowało walkę z nim | `CanBeBetrayed` i `Betray` w `HeroManager.cs`
+2026-12-25 | Na ekranie zdobyczy widać 12 najlepszych stworów | więcej się nie mieści, a słabszych i tak nikt nie zabiera | `shown` w `CampaignPages.cs`
+2026-12-25 | W Bezsłonecznej Sztolni odkopanie komnaty ściąga szturm | samo kopanie w ciemności nie stawiało przed wyborem | `Loud` w `Lands.cs`

@@ -170,7 +170,7 @@ namespace DK
             }
 
             // Only somebody with a tale to take home bothers to live to tell it.
-            if (IsAlive && !IsFleeing && !_data.Cornered && Record != null && !Record.Stubborn && !_stats.GoesForTheHeart && Health * 4 <= MaxHealth)
+            if (IsAlive && !IsFleeing && Record != null && !Record.Stubborn && !Besieges && Health * 4 <= MaxHealth)
             {
                 IsFleeing = true;
                 BeginEscape();
@@ -232,6 +232,7 @@ namespace DK
             float dt = Time.deltaTime;
 
             if (_stats.Healing > 0) TickPrayers(dt);
+            if (_stats.Leaps || _stats.Bribes) TickTricks(dt);
 
             _walker.MoveSpeed = State == HeroState.Advancing ? Mathf.Min(_stats.MoveSpeed, _data.Pace) : _stats.MoveSpeed;
 
@@ -286,11 +287,150 @@ namespace DK
             Prayers++;
         }
 
-        bool Besieges => _stats.GoesForTheHeart || _data.Cornered;
+        bool Besieges => _stats.GoesForTheHeart || _data.Cornered || _data.Storming;
+
+        /// <summary>Sends it for the heart instead of the gold. Whoever already has some goes home with it.</summary>
+        public void Storm() => _data.Storming = CarriedGold <= 0 && !IsFleeing;
+
+        // ---------------------------------------------------------------- what only commanders do
+
+        /// <summary>Counts up with every jump or bribe, and who was bribed last.</summary>
+        public int Tricks => _data.Tricks;
+        public CreatureAI Bribed { get; private set; }
+
+        /// <summary>At work on the rock in front of it.</summary>
+        public bool IsTunnelling => _data.DigTimer > 0f;
+
+        public const float SecondsBetweenLeaps = 7f, SecondsBetweenBribes = 8f, SecondsPerRock = 1.5f;
+        const int BribeRange = 5;
+
+        /// <summary>
+        /// Clear of whoever got next to it, along floor it could have walked. With nobody
+        /// letting it past there is nowhere to jump, which is how it is caught.
+        /// </summary>
+        bool TryLeap()
+        {
+            if (_battlefield == null || !_battlefield.TryFindNearestEnemy(this, 1, out _)) return false;
+
+            const int Furthest = 4;
+            var here = CurrentCell;
+            var best = here;
+            int widest = 2;
+            var steps = new Dictionary<Vector2Int, int> { [here] = 0 };
+            var open = new Queue<Vector2Int>(steps.Keys);
+            while (open.Count > 0)
+            {
+                var at = open.Dequeue();
+                int room = NearestEnemy(at);
+                if (room > widest)
+                {
+                    widest = room;
+                    best = at;
+                }
+
+                if (steps[at] == Furthest) continue;
+                foreach (var side in Tunnel.Sides)
+                {
+                    var next = at + side;
+                    if (steps.ContainsKey(next) || !_grid.IsWalkable(next) || NearestEnemy(next) == 0) continue;
+                    if (_defences != null && _defences.DoorAgainst(Kind, next) != null) continue;
+                    steps[next] = steps[at] + 1;
+                    open.Enqueue(next);
+                }
+            }
+
+            if (best == here) return false;
+
+            _walker.Stop();
+            transform.position = _grid.CellToWorld(best);
+            _data.Tricks++;
+            return true;
+        }
+
+        int NearestEnemy(Vector2Int cell)
+        {
+            int nearest = int.MaxValue;
+            foreach (var other in _battlefield.Combatants)
+                if (other.Side == Side.Dungeon && !other.IsStructure && other.IsAlive)
+                    nearest = Mathf.Min(nearest, Mathf.Abs(other.Cell.x - cell.x) + Mathf.Abs(other.Cell.y - cell.y));
+
+            return nearest;
+        }
+
+        bool TryBribe()
+        {
+            if (_battlefield == null) return false;
+
+            foreach (var other in _battlefield.Combatants)
+            {
+                if (!(other is CreatureAI creature) || !Battlefield.InReach(this, creature, BribeRange) || !creature.TakeBribe()) continue;
+
+                Bribed = creature;
+                _data.Tricks++;
+                return true;
+            }
+
+            return false;
+        }
+
+        void TickTricks(float dt)
+        {
+            _data.TrickTimer -= dt;
+            if (_data.TrickTimer > 0f) return;
+
+            if (_stats.Leaps && TryLeap()) _data.TrickTimer = SecondsBetweenLeaps;
+            else if (_stats.Bribes && TryBribe()) _data.TrickTimer = SecondsBetweenBribes;
+        }
+
+        /// <summary>
+        /// One stretch of the straightest way to the heart: along the floor as far as it goes,
+        /// or through one tile of rock, which he likes better. Worked out afresh every time, so what the keeper builds
+        /// or floods on the way is taken into account.
+        /// </summary>
+        bool TryTunnel()
+        {
+            const int Floor = 3, Rock = 2;
+            var way = Tunnel.Route(_grid, CurrentCell, cell => cell == _heart.Cell, Floor, Rock);
+            if (way == null || way.Count == 0) return false;
+
+            int floor = 0;
+            while (floor < way.Count && _grid.IsWalkable(way[floor])) floor++;
+            if (floor > 0)
+            {
+                if (!_walker.SetPath(way[floor - 1])) return false;
+                _data.Goal = way[floor - 1];
+                _data.HasGoal = true;
+                return true;
+            }
+
+            _data.Goal = way[0];
+            _data.DigTimer = SecondsPerRock;
+            Swings++;
+            return true;
+        }
+
+        void TickTunnel(float dt)
+        {
+            _walker.FaceTowards(_grid.CellToWorld(_data.Goal), dt);
+            _data.DigTimer -= dt;
+            if (_data.DigTimer > 0f) return;
+
+            _data.DecisionCooldown = 0f;
+            if (!_grid.IsDiggable(_data.Goal.x, _data.Goal.y)) return;
+
+            int gold = _grid.DigOut(_data.Goal.x, _data.Goal.y);
+            if (gold > 0 && _loose != null) _loose.Drop(_data.Goal, gold);
+        }
 
         void TickAdvancing(float dt)
         {
             if (TryFindFight()) return;
+
+            if (IsTunnelling)
+            {
+                TickTunnel(dt);
+                return;
+            }
 
             if (_data.HasGoal && _walker.Advance(dt)) return;
 
@@ -464,6 +604,7 @@ namespace DK
             if (_heart == null || !_heart.IsAlive) return false;
 
             if (Battlefield.InReach(this, _heart)) return Engage(_heart);
+            if (_stats.Tunnels) return TryTunnel();
             if (!_walker.SetPath(_heart.Cell)) return false;
 
             _data.Goal = _heart.Cell;
@@ -566,6 +707,7 @@ namespace DK
             // stronger. The Lord could clear a full garrison on his own that way.
             if (State != HeroState.Fighting) _data.SwingTimer = 0f;
 
+            _data.DigTimer = 0f;
             _enemy = enemy;
             State = HeroState.Fighting;
             return true;

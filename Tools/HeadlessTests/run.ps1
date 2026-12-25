@@ -1,9 +1,10 @@
 # Checks the game rules on a machine without Unity: PowerShell 7 ships the Roslyn compiler,
 # and Add-Type is a way to reach it.
 #   pwsh -NoProfile -File Tools/HeadlessTests/run.ps1
+# -Campaign 0 and 1 play the whole campaign, one side of every fork each.
 # With -Robots N it plays N whole runs with every strategy instead, and prints how they went;
-# -Plan picks one strategy, -Map one of MapKind and -Minutes prints every minute of it; -Merciless is the top difficulty.
-param([int]$Robots = 0, [string]$Plan = '', [string]$Map = 'Hollow', [switch]$Minutes, [switch]$Merciless)
+# -Plan picks one strategy, -Map one of MapKind (or -Land one of LandId) and -Minutes prints every minute of it; -Merciless is the top difficulty.
+param([int]$Robots = 0, [string]$Plan = '', [string]$Map = 'Hollow', [string]$Land = '', [int]$Campaign = -1, [switch]$Minutes, [switch]$Merciless)
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path "$PSScriptRoot/../.."
 
@@ -15,5 +16,7 @@ $files = (Get-ChildItem "$PSScriptRoot/*.cs").FullName +
 
 Add-Type -Path $files -IgnoreWarnings -WarningAction SilentlyContinue
 if ($Merciless) { [RobotPlayer]::Merciless() }
+if ($Campaign -ge 0) { exit [TestHarness]::PlayCampaign($Campaign) }
+if ($Robots -and $Land) { exit [TestHarness]::RobotsIn($Land, $Robots, $Plan, $Minutes) }
 if ($Robots) { exit [TestHarness]::Robots($Robots, $Plan, $Minutes, $Map) }
 exit [TestHarness]::Main()

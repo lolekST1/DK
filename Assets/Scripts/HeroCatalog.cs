@@ -12,6 +12,11 @@ namespace DK
         Priest,
         Wizard,
         Sapper,
+
+        // Commanders of the campaign. They stay last, like their models.
+        Breaker,
+        Huntress,
+        Paymaster,
     }
 
     /// <summary>
@@ -59,7 +64,31 @@ namespace DK
             /// </summary>
             public bool FightsBack;
 
+            /// <summary>Goes through rock rather than round it.</summary>
+            public bool Tunnels;
+
+            /// <summary>Jumps clear when somebody gets next to it.</summary>
+            public bool Leaps;
+
+            /// <summary>Pays creatures with a grievance to go home.</summary>
+            public bool Bribes;
+
             public Color Colour;
+        }
+
+        /// <summary>Those who lead, and of whom there is only one each.</summary>
+        public static bool Commands(HeroKind kind) => kind == HeroKind.Lord || kind >= HeroKind.Breaker;
+
+        /// <summary>Who comes with a commander.</summary>
+        public static HeroKind[] BodyguardOf(HeroKind commander)
+        {
+            switch (commander)
+            {
+                case HeroKind.Breaker: return new[] { HeroKind.Sapper, HeroKind.Knight };
+                case HeroKind.Huntress: return new[] { HeroKind.Archer, HeroKind.Archer };
+                case HeroKind.Paymaster: return new[] { HeroKind.Knight, HeroKind.Knight, HeroKind.Knight };
+                default: return new[] { HeroKind.Knight, HeroKind.Knight, HeroKind.Priest, HeroKind.Archer };
+            }
         }
 
         public static Entry Get(HeroKind kind)
@@ -106,6 +135,66 @@ namespace DK
                         GoesForTheHeart = true,
                         FightsBack = true,
                         Colour = new Color(0.94f, 0.86f, 0.42f),
+                    };
+
+                case HeroKind.Breaker:
+                    return new Entry
+                    {
+                        Name = T("The Siege Master", "Mistrz Oblężeń"),
+
+                        // Corridors and doors mean nothing to it, so it is met in the open or
+                        // not at all. Slow, and neither granite nor water lets it through.
+                        Health = 1200,
+                        Damage = 18,
+                        AttackInterval = 1.6f,
+                        MoveSpeed = 1.8f,
+                        Reach = 1,
+                        Demolition = 200,
+                        AlertRange = 4,
+                        GoesForTheHeart = true,
+                        FightsBack = true,
+                        Tunnels = true,
+                        Colour = new Color(0.78f, 0.42f, 0.18f),
+                    };
+
+                case HeroKind.Huntress:
+                    return new Entry
+                    {
+                        Name = T("The Pale Huntress", "Blada Łowczyni"),
+
+                        // Hunts the garrison first and the heart after. Hits from further off
+                        // than anything else, and is worth little once she cannot get away.
+                        Health = 850,
+                        Damage = 18,
+                        AttackInterval = 1.2f,
+                        MoveSpeed = 3f,
+                        Reach = 6,
+                        Demolition = 25,
+                        AlertRange = 40,
+                        GoesForTheHeart = true,
+                        FightsBack = true,
+                        Leaps = true,
+                        Colour = new Color(0.78f, 0.88f, 0.96f),
+                    };
+
+                case HeroKind.Paymaster:
+                    return new Entry
+                    {
+                        Name = T("The Crown Paymaster", "Płatnik Koronny"),
+
+                        // Hardly a fighter. Takes the garrison apart by its grudges, and has
+                        // nothing to offer one that is paid, fed and housed.
+                        Health = 1100,
+                        Damage = 10,
+                        AttackInterval = 1.3f,
+                        MoveSpeed = 2.2f,
+                        Reach = 1,
+                        Demolition = 40,
+                        AlertRange = 6,
+                        GoesForTheHeart = true,
+                        FightsBack = true,
+                        Bribes = true,
+                        Colour = new Color(0.62f, 0.20f, 0.42f),
                     };
 
                 case HeroKind.Archer:

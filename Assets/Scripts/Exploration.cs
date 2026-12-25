@@ -16,11 +16,13 @@ namespace DK
         /// <summary>How far past the last dug tile the rock can be made out.</summary>
         public const int Sight = 2;
 
+        readonly int _sight;
         readonly GridManager _grid;
         readonly ExplorationData _data;
 
-        public Exploration(GridManager grid, ExplorationData data = null)
+        public Exploration(GridManager grid, ExplorationData data = null, int sight = Sight)
         {
+            _sight = sight;
             _grid = grid;
             _data = data ?? new ExplorationData();
             if (_data.Seen.Length == 0)
@@ -74,14 +76,15 @@ namespace DK
                 if (_looked[i] || !_grid.IsConnectedToBase(x, z)) continue;
 
                 _looked[i] = true;
-                LookAround(x, z);
+                Reveal(new Vector2Int(x, z), _sight);
             }
         }
 
-        void LookAround(int cx, int cz)
+        /// <summary>Everything this near a cell is known from now on.</summary>
+        public void Reveal(Vector2Int middle, int reach)
         {
-            for (int x = cx - Sight; x <= cx + Sight; x++)
-            for (int z = cz - Sight; z <= cz + Sight; z++)
+            for (int x = middle.x - reach; x <= middle.x + reach; x++)
+            for (int z = middle.y - reach; z <= middle.y + reach; z++)
             {
                 if (!_grid.InBounds(x, z) || _data.Seen[_grid.Index(x, z)]) continue;
 

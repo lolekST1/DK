@@ -27,20 +27,24 @@ namespace DK
 
         readonly ResearchData _data;
 
-        public Research(ResearchData data = null, List<RoomType> banned = null)
+        public Research(ResearchData data = null, List<RoomType> banned = null, float pace = 1f)
         {
+            _pace = pace;
             _data = data ?? new ResearchData();
             _banned = banned ?? new List<RoomType>();
             if (IsUseless(Current)) MoveOn();
         }
 
         readonly List<RoomType> _banned;
+        readonly float _pace;
 
         /// <summary>Whether it leads to nothing this map allows, and is not worth a scholar's time.</summary>
-        bool IsUseless(Topic topic) =>
-            topic == Topic.TrainingRoom ? _banned.Contains(RoomType.TrainingRoom)
-            : topic == Topic.GuardPost ? _banned.Contains(RoomType.GuardPost)
-            : (topic == Topic.Workshop || topic == Topic.IronDoor || topic == Topic.FireTrap) && _banned.Contains(RoomType.Workshop);
+        public static bool IsUseless(Topic topic, List<RoomType> banned) =>
+            topic == Topic.TrainingRoom ? banned.Contains(RoomType.TrainingRoom)
+            : topic == Topic.GuardPost ? banned.Contains(RoomType.GuardPost)
+            : (topic == Topic.Workshop || topic == Topic.IronDoor || topic == Topic.FireTrap) && banned.Contains(RoomType.Workshop);
+
+        bool IsUseless(Topic topic) => IsUseless(topic, _banned);
 
         void MoveOn()
         {
@@ -101,7 +105,7 @@ namespace DK
         {
             if (Complete) return;
 
-            _data.Done[(int)Current] += work;
+            _data.Done[(int)Current] += work * _pace;
             if (_data.Done[(int)Current] < CostOf(Current)) return;
 
             var learned = Current;

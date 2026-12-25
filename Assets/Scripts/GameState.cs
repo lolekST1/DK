@@ -186,10 +186,15 @@ namespace DK
     }
 
     [Serializable]
-    public class HeartData
+    public class HeartData : ActorData
     {
         public int Health, MaxHealth;
         public Vector2Int Cell;
+
+        /// <summary>Being carried somewhere else, and how many steps that was to begin with.</summary>
+        public bool Moving;
+        public Vector2Int Destination;
+        public int Steps;
     }
 
     /// <summary>What everybody who walks has.</summary>
@@ -279,6 +284,13 @@ namespace DK
 
         /// <summary>No way out, so it goes for the heart instead.</summary>
         public bool Cornered;
+
+        /// <summary>Came for the heart, whatever its trade usually comes for.</summary>
+        public bool Storming;
+
+        /// <summary>Until a commander can do again what only they do, how often they have, and how far the pick is through the rock.</summary>
+        public float TrickTimer, DigTimer;
+        public int Tricks;
     }
 
     [Serializable]

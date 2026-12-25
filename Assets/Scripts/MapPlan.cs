@@ -21,11 +21,43 @@ namespace DK
 
     public enum Goal
     {
-        /// <summary>Outlive the raids and kill the High Marshal.</summary>
+        /// <summary>Outlive the raids and kill whoever leads the last of them: <see cref="MapPlan.Boss"/>.</summary>
         SlayMarshal,
 
         /// <summary>Have so much gold in the vaults at one moment, or kill the Marshal after all.</summary>
         HoardGold,
+
+        // The rest belong to the campaign. Each counts something up to MapPlan.GoalAmount.
+
+        /// <summary>Have so many creatures at once.</summary>
+        Garrison,
+
+        /// <summary>Kill so many heroes.</summary>
+        SlayHeroes,
+
+        /// <summary>Break into so many buried chambers.</summary>
+        Unearth,
+
+        /// <summary>Still be there after so many seconds.</summary>
+        HoldOut,
+
+        /// <summary>Carry the heart to another place. Counts the way in hundredths.</summary>
+        MoveHeart,
+
+        /// <summary>Know so many things.</summary>
+        Scholar,
+
+        /// <summary>Have so many creatures of <see cref="MapPlan.ChampionLevel"/>.</summary>
+        Champions,
+    }
+
+    /// <summary>A creature that comes along from the land before.</summary>
+    [Serializable]
+    public class Follower
+    {
+        public CreatureKind Kind;
+        public int Level;
+        public Soul Soul = new Soul();
     }
 
     /// <summary>What a difficulty changes, whatever the map.</summary>
@@ -131,9 +163,81 @@ namespace DK
         /// <summary>Whether merchants, traitors and falling roofs turn up.</summary>
         public bool Incidents = true;
 
-        public string GoalText => Goal == Goal.HoardGold
-            ? T($"Have {GoalAmount} gold in your vaults at once, or slay the High Marshal", $"Zgromadź w skarbcu {GoalAmount} sztuk złota albo pokonaj Wielkiego Marszałka")
-            : T("Survive the raids and slay the High Marshal", "Przetrwaj najazdy i pokonaj Wielkiego Marszałka");
+        // ---------------------------------------------------------------- what only the campaign uses
+
+        /// <summary>Which land of which campaign this is. <see cref="LandId.None"/> is a map played for itself.</summary>
+        public LandId Land;
+        public int Campaign;
+
+        /// <summary>What the keeper brought from the lands before. The figures below already reckon with it.</summary>
+        public List<Upgrade> Upgrades = new List<Upgrade>();
+
+        /// <summary>Who leads the last raid.</summary>
+        public HeroKind Boss = HeroKind.Lord;
+
+        /// <summary>Nobody leads the last raid: from then on every one of them goes for the heart instead of the vault.</summary>
+        public bool Storms;
+
+        /// <summary>The other commanders lead raids of their own on the way to the last one.</summary>
+        public bool Council;
+
+        /// <summary>How far into the war the first raid here is, in raids. Later ones are larger and tougher.</summary>
+        public int WarBehind;
+
+        /// <summary>No torches: short sight, and creatures only notice heroes who are near them or near a light.</summary>
+        public bool Dark;
+
+        /// <summary>Breaking into a chamber brings the next raid down at once, and nothing counts as won while anybody is still inside.</summary>
+        public bool Loud;
+
+        /// <summary>What every hero has on him when he dies.</summary>
+        public int Purse;
+
+        public bool NoPortal, NoGems;
+
+        /// <summary>Every ruin has a prisoner in it, for a land where nobody else comes.</summary>
+        public bool Prisoners;
+
+        public const int ChampionLevel = 3;
+
+        /// <summary>What the library knows before anybody has read a word.</summary>
+        public List<Topic> Known = new List<Topic>();
+
+        /// <summary>Who is there from the start.</summary>
+        public List<Follower> Company = new List<Follower>();
+
+        /// <summary>On top of what every dungeon starts with.</summary>
+        public int ExtraGold;
+        public int HeartHealth = DungeonHeart.DefaultHealth;
+        public float WageFactor = 1f, MendFactor = 1f, TrapFactor = 1f, BookFactor = 1f;
+
+        public string Name => Land == LandId.None ? MapCatalog.NameOf(Kind) : Lands.Get(Land).Name;
+
+        public string GoalText
+        {
+            get
+            {
+                string boss = HeroCatalog.NameOf(Boss);
+                switch (Goal)
+                {
+                    case Goal.HoardGold:
+                        return Storms
+                            ? T($"Have {GoalAmount} gold in your vaults at once", $"Zgromadź w skarbcu {GoalAmount} sztuk złota")
+                            : T($"Have {GoalAmount} gold in your vaults at once, or slay the High Marshal", $"Zgromadź w skarbcu {GoalAmount} sztuk złota albo pokonaj Wielkiego Marszałka");
+                    case Goal.Garrison: return T($"House {GoalAmount} creatures at once", $"Zbierz w lochu załogę liczącą {GoalAmount} stworów");
+                    case Goal.SlayHeroes: return T($"Slay {GoalAmount} heroes", $"Pokonaj bohaterów w liczbie {GoalAmount}");
+                    case Goal.Unearth: return T($"Break into {GoalAmount} buried chambers", $"Odkop w ciemności zasypane komnaty w liczbie {GoalAmount}");
+                    case Goal.HoldOut: return T($"Hold out for {GoalAmount / 60} minutes", $"Utrzymaj się przez {GoalAmount / 60} minut");
+                    case Goal.MoveHeart: return T("Carry the heart to its new chamber", "Przenieś serce lochu do nowej komnaty");
+                    case Goal.Scholar: return T($"Work out {GoalAmount} subjects in the library", $"Opracuj w bibliotece zagadnienia w liczbie {GoalAmount}");
+                    case Goal.Champions: return T($"Train {GoalAmount} creatures to level {ChampionLevel}", $"Wyszkol na poziom {ChampionLevel} stwory w liczbie {GoalAmount}");
+                    default:
+                        return Boss == HeroKind.Lord
+                            ? T("Survive the raids and slay the High Marshal", "Przetrwaj najazdy i pokonaj Wielkiego Marszałka")
+                            : T($"Survive the raids and end this commander: {boss}", $"Przetrwaj najazdy i rozpraw się z dowództwem: {boss}");
+                }
+            }
+        }
     }
 
     /// <summary>The maps there are to choose from.</summary>

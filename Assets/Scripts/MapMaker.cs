@@ -48,8 +48,11 @@ namespace DK
                 _grid.Depth * (n ? 3 : 1) / 4 + random.Next(-2, 3));
 
             var portal = Corner(east, north);
-            _grid.CarveChamber(portal, Radius);
-            _rooms.BuildPortal(portal, Radius);
+            if (!_plan.NoPortal)
+            {
+                _grid.CarveChamber(portal, Radius);
+                _rooms.BuildPortal(portal, Radius);
+            }
 
             var gate = Corner(!east, !north);
             _grid.CarveChamber(gate, Radius);
@@ -58,11 +61,23 @@ namespace DK
             // Gems never run out, so they lie as far from everything as the map goes: in the
             // corner behind the portal, where whoever digs them has to be looked after.
             var gems = new Vector2Int(east ? 3 : _grid.Width - 4, north ? _grid.Depth - 4 : 3);
-            _grid.PlaceGems(gems);
-            _grid.PlaceGems(gems + new Vector2Int(1, 0));
-            _grid.PlaceGems(gems + new Vector2Int(0, 1));
+            if (!_plan.NoGems)
+            {
+                _grid.PlaceGems(gems);
+                _grid.PlaceGems(gems + new Vector2Int(1, 0));
+                _grid.PlaceGems(gems + new Vector2Int(0, 1));
+            }
 
             _landmarks.AddRange(new[] { portal, gate, gems });
+            if (_plan.Goal == Goal.MoveHeart)
+            {
+                // As far from the gate as from the portal, so the way there is a way of its own.
+                var refuge = Corner(east, !north);
+                _grid.CarveChamber(refuge, Radius);
+                _finds.Add(new Find { Kind = FindKind.Refuge, Cell = refuge, Radius = Radius });
+                _landmarks.Add(refuge);
+            }
+
             for (int i = 0; i < _plan.Caches; i++)
                 Bury(random, 0, new Find { Kind = FindKind.Hoard, Gold = _plan.CacheGold });
 
@@ -80,12 +95,12 @@ namespace DK
         Find Ruin(System.Random random, int index)
         {
             // In turn and not at random, so that no map is all tombs.
-            switch (index % 3)
+            switch (_plan.Prisoners ? 2 : index % 3)
             {
                 case 0:
                     var left = new List<RoomType> { RoomType.Library, RoomType.Hatchery, RoomType.TrainingRoom, RoomType.GuardPost };
                     left.RemoveAll(_plan.Banned.Contains);
-                    return new Find { Kind = FindKind.OldRoom, Room = left[random.Next(left.Count)] };
+                    return new Find { Kind = FindKind.OldRoom, Room = _plan.Goal == Goal.Scholar ? RoomType.Library : left[random.Next(left.Count)] };
                 case 1:
                     return new Find { Kind = FindKind.Tomb, Gold = 250 };
                 default:

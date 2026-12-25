@@ -15,10 +15,11 @@ namespace DK
         const string Key = "dk.guidance";
         const float FarewellSeconds = 25f;
 
-        struct Step
+        class Step
         {
             public string Title, Text;
             public Func<bool> Done;
+            public bool On = true;
         }
 
         public static bool Wanted
@@ -45,6 +46,8 @@ namespace DK
             int rock = game.Grid.StandingBlocks;
             var rooms = game.Rooms;
 
+            bool library = !game.Plan.Banned.Contains(RoomType.Library);
+
             _steps = new[]
             {
                 new Step { Title = T("Dig", "Kopanie"), Done = () => game.Grid.StandingBlocks <= rock - 6 || rooms.CountOf(RoomType.Treasury) > 0,
@@ -55,17 +58,20 @@ namespace DK
                     Text = T("Press 3 and paint a lair. Every creature wants a tile of its own before it will move in, and only sleep closes its wounds.", "Naciśnij 3 i zbuduj legowisko. Każdy stwór wprowadzi się dopiero wtedy, gdy znajdzie własne pole, a jego rany goją się tylko we śnie.") },
                 new Step { Title = T("Food", "Jedzenie"), Done = () => rooms.CountOf(RoomType.Hatchery) >= 3,
                     Text = T("Press 4 for a hatchery. Hungry creatures turn sour, and sour creatures leave. A big hatchery also draws Shellbacks.", "Pod 4 czeka wylęgarnia. Głodne stwory robią się nieznośne i w końcu odchodzą, a duża wylęgarnia przyciąga do tego skorupiaki.") },
-                new Step { Title = T("The portal", "Portal"), Done = () => game.Creatures.PortalConnected,
+                new Step { On = rooms.HasPortal, Title = T("The portal", "Portal"), Done = () => game.Creatures.PortalConnected,
                     Text = T("Your creatures come through a portal somewhere in the rock. The map in the corner shows roughly where it is, so dig towards it.", "Stwory przybywają przez portal ukryty gdzieś w skale. Mapa w rogu ekranu pokazuje z grubsza, gdzie go szukać, więc kop w tamtą stronę.") },
-                new Step { Title = T("A library", "Biblioteka"), Done = () => rooms.CountOf(RoomType.Library) >= 2,
+                new Step { On = library, Title = T("A library", "Biblioteka"), Done = () => rooms.CountOf(RoomType.Library) >= 2,
                     Text = T("Press 6 for a library. Every tile of it can bring a Scribe, and Scribes work out the tools that are still dark in the bar below.", "Naciśnij 6 i zbuduj bibliotekę. Każde jej pole może przyciągnąć skrybę, a skrybowie opracują narzędzia, które na pasku są jeszcze ciemne.") },
-                new Step { Title = T("Choose what to learn", "Wybór badań"), Done = () => game.Research.KnownCount > 0,
+                new Step { On = library, Title = T("Choose what to learn", "Wybór badań"), Done = () => game.Research.KnownCount > 0,
                     Text = T("Click any dark tool to have it studied next. Lightning is quick relief, a workshop gives you doors and traps, and training makes few creatures worth many.", "Kliknij ciemne narzędzie, żeby skrybowie zajęli się nim najpierw. Piorun ratuje od razu, warsztat daje drzwi i pułapki, a trening sprawia, że kilka stworów wystarczy za tuzin.") },
                 new Step { Title = T("Hold the line", "Obrona"), Done = () => game.Heroes.WavesSent > 0 && game.Heroes.HeroCount == 0,
                     Text = T("Raids come through the hero gate, and the faces over the map tell you who is next. Left click lifts a creature and right click drops it, so put them where the heroes are.", "Bohaterowie wchodzą przez swoją bramę, a twarze nad mapą zapowiadają, kto będzie następny. Podnoś stwory lewym przyciskiem i upuszczaj prawym tam, gdzie są potrzebne.") },
                 new Step { Title = T("The rest is yours", "Reszta należy do Ciebie"), Done = () => (_farewell += Time.unscaledDeltaTime) > FarewellSeconds,
-                    Text = T("Wages fall due every minute and a half. After ten raids the High Marshal comes for the heart himself, and killing him wins the dungeon.", "Wypłata przypada co półtorej minuty. Po dziesięciu najazdach Wielki Marszałek sam ruszy po serce lochu, a jego śmierć oznacza Twoje zwycięstwo.") },
+                    Text = T("Keep gold by for payday, which comes round sooner than it seems. And what wins this dungeon: ", "Odkładaj złoto na wypłaty, bo ich dzień nadchodzi szybciej, niż się wydaje. Twoje zadanie w tym lochu: ") + game.Plan.GoalText + "." },
             };
+
+            // No use asking for what this map does not have.
+            _steps = Array.FindAll(_steps, step => step.On);
 
             // Under the purse, on the side of the screen nothing else uses.
             _panel = UiKit.Rect(hud.Root, "Guidance", new Vector2(0f, 1f), new Vector2(18f, -246f), new Vector2(400f, 262f));
