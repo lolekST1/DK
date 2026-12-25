@@ -150,6 +150,8 @@ public class RobotPlayer
         if (_plan.Casts) Cast();
     }
 
+    bool _portalReached;
+
     void Dig()
     {
         if (!_portalMarked && Minutes > 0.5f)
@@ -157,6 +159,10 @@ public class RobotPlayer
             _portalMarked = true;
             Corridor(_portal, null);
         }
+
+        // The roof may have come down on it since.
+        _portalReached |= Dungeon.Creatures.PortalConnected;
+        if (_portalReached && !Dungeon.Creatures.PortalConnected && _grid.QueuedCount < 4) Corridor(_portal, null);
 
         if (!_gateMarked && Minutes > _plan.OpensGate)
         {

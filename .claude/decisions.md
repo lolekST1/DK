@@ -24,3 +24,10 @@ data | decyzja | uzasadnienie | jak cofnąć
 2026-12-25 | Domyślny język bierze się z przeglądarki lub systemu | gracz od razu widzi swój język | `LoadLanguage` w `RunSettings.cs`
 2026-12-25 | Zmiana języka tylko na ekranie tytułowym | scena wczytuje się wtedy od nowa, więc nic nie zostaje w połowie przetłumaczone | przycisk w `ShowTitle` w `GameMenu.cs`
 2026-12-25 | Linia diagnostyczna pod F1 i log zostają po angielsku | to dane dla autora, nie dla gracza | `Refresh` w `GameHud.cs`
+2026-12-25 | Zapis leży w pamięci przeglądarki (`PlayerPrefs`), jeden automatyczny i jeden ręczny | działa bez serwera i bez konta; więcej miejsc na zapis nic dziś nie daje | `SaveGame.cs`
+2026-12-25 | Zapis automatyczny znika po końcu gry | cofanie przegranej o dwie minuty odbierałoby jej znaczenie; ręczny zostaje | `Autosave.cs`
+2026-12-25 | Zdarzenie rozstrzyga się samo po 40 sekundach darmową opcją | gra się nie zatrzymuje, a brak decyzji też jest decyzją | `Incidents.cs`
+2026-12-25 | Mostu nie da się rozebrać | inaczej zdejmowany most byłby darmową bramą nie do przejścia | wpis `Bridge` w `RoomCatalog.cs`
+2026-12-25 | Bohaterowie odcięci zawałem atakują serce, a ci na zewnątrz przekopują się po 45 sekundach | bez tego jeden zawał kończył najazdy na zawsze | `SecondsToDigThrough` w `HeroManager.cs`
+2026-12-25 | Strażnicy grobowca są słabsi, dopóki najazdów było mało | otwarcie grobowca w pierwszych minutach kończyło grę | `Wake` w `HeroManager.cs`
+2026-12-25 | Wyrobisko Skąpca można wygrać złotem | mapa ma mieć własny cel, a nie tylko inny układ | `MapCatalog.Make` w `MapPlan.cs`
