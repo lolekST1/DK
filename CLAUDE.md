@@ -178,6 +178,10 @@ buys visual depth rather than the stacked floors the original has. Not worth eit
   that changes play goes there, or it is lost on loading. `Dungeon` wires the rules (game, robots and
   tests all use it), `MapPlan`/`MapCatalog` describe a map, `MapMaker` lays it out, `SaveGame` checks
   what it reads. "Save/load" in the original scope list above is therefore done.
+- **Stage three of `docs/PLAN.md`: the campaign.** `Lands` describes twelve lands as `MapPlan`s and
+  `Campaign` carries things between them (own PlayerPrefs key, own automatic save slot). A rule that
+  differs in one land is a field of `MapPlan`, never a check on `LandId` in a rule class. The commanders
+  (`Breaker`, `Huntress`, `Paymaster`, `Lord`) are `HeroKind`s; `HeroCatalog.Commands` tells them apart.
 - **Balance is checked by robots.** `RobotPlayer` plays whole maps in the harness. After changing any
   number run `Tools/HeadlessTests/run.ps1`, and `-Robots 3 -Plan <name>` for a closer look.
 
@@ -186,6 +190,9 @@ buys visual depth rather than the stacked floors the original has. Not worth eit
   after those are made. Harness checks read the English one.
 
 Watch out for:
+- A save of a land only counts while `RunSettings.Counts` says so. Offer no save to the player without it.
+- A trait has to be seen in play, not only in its own check: the Siege Master once passed his and still
+  never dug in a real run, because the floor was always the cheaper way.
 - `ModelKind` lists creatures and heroes in the order of `CreatureKind` and `HeroKind`; `Models.Of` relies
   on it. `RoomType` numbers are used by `DKFloor.shader`. `PlayerTools.Keys` follows `PlayerTool`.
 - A thin `Box` in `Sculpt` comes out full of holes when it is thinner than the cell size given to `P`/`Prop`.
