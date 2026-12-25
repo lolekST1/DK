@@ -76,6 +76,8 @@ namespace DK
             PickLanded = null;
         }
 
+        float _seed;
+
         void Build()
         {
             if (_shader == null) _shader = Resources.Load<Shader>("Shaders/DKEntity");
@@ -102,6 +104,7 @@ namespace DK
                 _sack.gameObject.SetActive(false);
             }
 
+            _seed = Random.value * 6.28f;
             transform.position = _last = Source.transform.position;
             transform.rotation = Source.transform.rotation;
             transform.localScale = Vector3.one * 0.01f;
@@ -141,7 +144,7 @@ namespace DK
             if (_creature == null) return false;
             health = _creature.Health / (float)Mathf.Max(1, _creature.MaxHealth);
             level = _creature.Level;
-            return health < 1f || level > 1;
+            return health < 1f || level > 0;
         }
 
         public void Hit() => _flash = 1f;
@@ -187,7 +190,7 @@ namespace DK
             transform.position = at;
             transform.rotation = Source.transform.rotation;
 
-            float size = _baseScale * (_creature != null ? 1f + 0.07f * (_creature.Level - 1) : 1f);
+            float size = _baseScale * (_creature != null ? 1f + 0.07f * _creature.Level : 1f);
             float squash = _landing < 1f ? 0.8f + 0.2f * _landing : 1f;
             transform.localScale = Vector3.Lerp(transform.localScale, new Vector3(size, size * squash, size),
                                                 1f - Mathf.Exp(-9f * Mathf.Max(dt, 0.0001f)));
@@ -356,7 +359,7 @@ namespace DK
 
         Vector3 _bodyHome => Models.Get(_kind).Body.Joint;
 
-        float GetInstanceSeed() => (transform.GetSiblingIndex() * 1.618f) % 6.28f;
+        float GetInstanceSeed() => _seed;
 
         void Dangle()
         {

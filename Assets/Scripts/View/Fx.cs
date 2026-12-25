@@ -19,6 +19,9 @@ namespace DK
     /// <summary>One particle system per kind, shared by the whole dungeon.</summary>
     public class Fx : MonoBehaviour
     {
+        /// <summary>Particles carry 8-bit colour, so the brightness above white has to live in the material.</summary>
+        const float Boost = 5f;
+
         ParticleSystem[] _systems;
         Material _soft, _glow, _solid, _ring;
 
@@ -36,6 +39,8 @@ namespace DK
             _soft = NewMaterial(0, 0f);
             _glow = NewMaterial(0, 1f);
             _ring = NewMaterial(4, 1f);
+            _glow.SetColor("_Color", new Color(Boost, Boost, Boost, 1f));
+            _ring.SetColor("_Color", new Color(Boost, Boost, Boost, 1f));
             _solid = new Material(Resources.Load<Shader>("Shaders/DKEntity"));
 
             _systems = new ParticleSystem[5];
@@ -124,13 +129,14 @@ namespace DK
                           float up = 0.5f, float spread = 0.1f)
         {
             var system = _systems[(int)kind];
+            float dim = kind == FxKind.Sparks || kind == FxKind.Motes ? 1f / Boost : 1f;
             var p = new ParticleSystem.EmitParams();
 
             for (int i = 0; i < count; i++)
             {
                 var way = Random.onUnitSphere;
                 way.y = Mathf.Abs(way.y) * 0.6f + up;
-                float k = Random.Range(0.75f, 1.1f);
+                float k = Random.Range(0.75f, 1.1f) * dim;
 
                 p.position = at + Random.insideUnitSphere * spread;
                 p.velocity = way * (speed * Random.Range(0.45f, 1.1f));
@@ -151,7 +157,7 @@ namespace DK
                 velocity = Vector3.zero,
                 startSize = size,
                 startLifetime = life,
-                startColor = colour,
+                startColor = new Color(colour.r / Boost, colour.g / Boost, colour.b / Boost, colour.a),
             }, 1);
         }
     }

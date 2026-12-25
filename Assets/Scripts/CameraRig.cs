@@ -30,7 +30,7 @@ namespace DK
         public bool Locked;
 
         Bounds _panBounds;
-        float _distance = 14f, _targetDistance = 14f;
+        float _distance = 12f, _targetDistance = 12f;
         float _yaw, _targetYaw;
         Vector3 _target;
         float _shake;

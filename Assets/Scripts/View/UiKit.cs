@@ -11,7 +11,7 @@ namespace DK
     {
         public static readonly Color Gold = new Color(1f, 0.80f, 0.38f);
         public static readonly Color Bone = new Color(0.90f, 0.85f, 0.76f);
-        public static readonly Color Ash = new Color(0.62f, 0.56f, 0.50f);
+        public static readonly Color Ash = new Color(0.74f, 0.67f, 0.60f);
         public static readonly Color Blood = new Color(0.86f, 0.16f, 0.10f);
 
         static TMP_FontAsset _display, _text;

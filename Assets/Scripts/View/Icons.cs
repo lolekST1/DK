@@ -12,9 +12,6 @@ namespace DK
     {
         const int Size = 160;
 
-        /// <summary>A layer nothing else in the project uses.</summary>
-        const int Layer = 31;
-
         static readonly Dictionary<string, RenderTexture> Taken = new Dictionary<string, RenderTexture>();
 
         public static Texture Of(PlayerTool tool)
@@ -71,57 +68,40 @@ namespace DK
                 hideFlags = HideFlags.DontUnloadUnusedAsset,
             };
 
-            var stage = new GameObject("Studio");
-            stage.transform.position = new Vector3(0f, -500f, 0f);
             var material = new Material(Resources.Load<Shader>("Shaders/DKEntity"));
-
-            var bounds = new Bounds();
-            for (int i = 0; i < meshes.Length; i++)
-            {
-                var part = new GameObject("Part", typeof(MeshFilter), typeof(MeshRenderer)) { layer = Layer };
-                part.transform.SetParent(stage.transform, false);
-                part.transform.localPosition = joints[i];
-                part.GetComponent<MeshFilter>().sharedMesh = meshes[i];
-                var renderer = part.GetComponent<MeshRenderer>();
-                renderer.sharedMaterial = material;
-                renderer.shadowCastingMode = ShadowCastingMode.Off;
-                if (i == 0) bounds = renderer.bounds;
-                else bounds.Encapsulate(renderer.bounds);
-            }
-
-            var lens = new GameObject("Lens").AddComponent<Camera>();
-            lens.transform.SetParent(stage.transform, false);
-            lens.clearFlags = CameraClearFlags.SolidColor;
-            lens.backgroundColor = Color.clear;
-            lens.cullingMask = 1 << Layer;
-            lens.orthographic = true;
-            lens.allowHDR = false;
-            lens.nearClipPlane = 0.1f;
-            lens.farClipPlane = 20f;
-            lens.targetTexture = target;
-            lens.enabled = false;
-
+            material.EnableKeyword("DK_STUDIO");
             var turn = Quaternion.Euler(pitch, yaw, 0f);
+
             // As large as the outline seen from here allows, plus a little air.
             var inverse = Quaternion.Inverse(turn);
-            var half = Vector2.zero;
-            for (int i = 0; i < 8; i++)
-            {
-                var corner = inverse * Vector3.Scale(bounds.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i >> 1 & 2) - 1));
-                half = Vector2.Max(half, new Vector2(Mathf.Abs(corner.x), Mathf.Abs(corner.y)));
-            }
+            Vector2 low = Vector2.one * 99f, high = Vector2.one * -99f;
+            for (int i = 0; i < meshes.Length; i++)
+                foreach (var vertex in meshes[i].vertices)
+                {
+                    Vector2 seen = inverse * (vertex + joints[i]);
+                    low = Vector2.Min(low, seen);
+                    high = Vector2.Max(high, seen);
+                }
 
-            lens.orthographicSize = Mathf.Max(half.x, half.y) * 0.93f * crop;
-            var focus = bounds.center + Vector3.up * (bounds.extents.y * (1f - crop) * 0.8f);
-            lens.transform.SetPositionAndRotation(focus - turn * Vector3.forward * 8f, turn);
+            // A crop keeps the top of the figure and lets its feet go.
+            var half = (high - low) * 0.5f * crop;
+            float reach = Mathf.Max(half.x, half.y) * 1.06f;
+            var focus = turn * new Vector3((low.x + high.x) * 0.5f, high.y - half.y, 0f);
+            var eye = focus - turn * Vector3.forward * 8f;
+            var view = Matrix4x4.Scale(new Vector3(1f, 1f, -1f)) * Matrix4x4.TRS(eye, turn, Vector3.one).inverse;
 
-            Shader.SetGlobalVector("_DKStudio", new Vector4(1f, 0f, 0f, 0f));
-            lens.Render();
-            Shader.SetGlobalVector("_DKStudio", Vector4.zero);
-
-            // Not at the end of the frame: the next one to be photographed would be in the shot.
-            Object.DestroyImmediate(stage);
-            Object.DestroyImmediate(material);
+            // Drawn straight into the picture. A second camera would need the pipeline to be
+            // up already, and this runs before the first frame.
+            var draw = new CommandBuffer { name = "Icon" };
+            draw.SetRenderTarget(target);
+            draw.ClearRenderTarget(true, true, Color.clear);
+            draw.SetViewProjectionMatrices(view, Matrix4x4.Ortho(-reach, reach, -reach, reach, 0.1f, 20f));
+            draw.SetGlobalVector("_WorldSpaceCameraPos", eye);
+            for (int i = 0; i < meshes.Length; i++)
+                draw.DrawMesh(meshes[i], Matrix4x4.Translate(joints[i]), material, 0, 0);
+            Graphics.ExecuteCommandBuffer(draw);
+            draw.Release();
+            Object.Destroy(material);
             Taken[name] = target;
             return target;
         }

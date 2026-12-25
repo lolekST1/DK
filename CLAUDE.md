@@ -160,10 +160,19 @@ Verticality was considered and dropped: doing it properly means `Vector2Int` bec
 `Vector3Int` across every file, and the terrain-elevation version that keeps 2D coordinates
 buys visual depth rather than the stacked floors the original has. Not worth either price yet.
 
-Watch out for: materials are created at runtime, so nothing in the project references a
-shader, so a build strips them all. `ProjectAutoSetup` keeps them in Always Included Shaders.
-Without that, `Shader.Find` returns null in the player and the game renders unlit — in the
-Editor everything looks right, which is what makes it expensive to find.
+- **A face, a hand and a menu.** Everything drawn or heard moved to `Assets/Scripts/View/`, which
+  listens to events from the rule classes and is never called by them. `GameBootstrap` builds
+  rules first, view second. New rules: `EvilHand` (lift, drop, slap), `Exploration` (fog),
+  `Spellbook` (lightning, heal, summon imp), `RunSettings` (seed and difficulty; static, because
+  a new run reloads the scene). Portal and gate positions now come from the seed.
+
+Watch out for:
+- Materials are created at runtime, so nothing references a shader and a build strips any that is
+  not in `Assets/Resources`. Load ours from there; never `Shader.Find` a URP one.
+- A `Limb` in `Sculpt` is a capsule: a short fat one is a ball. Use a thin `Box` for bands.
+- A renderer asset made from code has no `postProcessData`, and post processing then does nothing
+  without a word. `ProjectAutoSetup.EnsureLook` assigns it.
+- Kinds that lack `HealPerSecond` in `CreatureCatalog` go to bed wounded and never get up.
 
 ## Workflow
 Follow the usual approach: work independently, self-fix compile/runtime

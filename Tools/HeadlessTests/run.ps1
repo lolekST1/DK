@@ -1,5 +1,5 @@
-# Same checks as run.sh, on a machine with neither Unity nor Mono: PowerShell 7 ships the
-# Roslyn compiler, and Add-Type is a way to reach it.
+# Checks the game rules on a machine without Unity: PowerShell 7 ships the Roslyn compiler,
+# and Add-Type is a way to reach it.
 #   pwsh -NoProfile -File Tools/HeadlessTests/run.ps1
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path "$PSScriptRoot/../.."

@@ -60,6 +60,7 @@ namespace DK
 
         void OnPick(ImpAI imp)
         {
+            _light.SetDigProgress(imp.DigTarget, imp.DigProgress);
             var target = _game.Grid.CellToWorld(imp.DigTarget);
             var face = Vector3.Lerp(imp.transform.position, target, 0.5f) + Vector3.up * 0.35f;
             bool gold = _game.Grid.GetTileState(imp.DigTarget.x, imp.DigTarget.y) == TileState.GoldSeam;
@@ -247,8 +248,8 @@ namespace DK
                 var full = hostile ? new Color(0.25f, 0.62f, 1f) : new Color(0.18f, 0.85f, 0.22f);
                 var colour = Color.Lerp(new Color(1f, 0.10f, 0.05f), full, Mathf.Clamp01(health * 1.4f - 0.2f));
                 Bar(cam, at, -(1f - health) * w * 0.5f, w * health, h, colour);
-                for (int i = 1; i < level; i++)
-                    Bar(cam, at + cam.up * (0.10f * size), (i - 1 - (level - 2) * 0.5f) * 0.10f * size, 0.06f * size, 0.06f * size, new Color(1.2f, 0.8f, 0.2f, 1f));
+                for (int i = 0; i < level; i++)
+                    Bar(cam, at + cam.up * (0.10f * size), (i - (level - 1) * 0.5f) * 0.10f * size, 0.06f * size, 0.06f * size, new Color(1.2f, 0.8f, 0.2f, 1f));
             }
 
             _bars.Clear();

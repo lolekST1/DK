@@ -69,6 +69,7 @@ namespace DK
 
         readonly List<ImpAI> _imps = new List<ImpAI>();
         readonly Dictionary<Vector2Int, int> _caches = new Dictionary<Vector2Int, int>();
+        List<Vector2Int> _homes;
         Fx _fx;
         VolumeProfile _look;
 
@@ -109,6 +110,7 @@ namespace DK
             Economy.Configure(Rooms, Spillage);
             Battlefield = Make<Battlefield>("Battlefield");
             Heart = Make<DungeonHeart>("DungeonHeart");
+            Heart.transform.position = Grid.CellToWorld(Rooms.HeartCell);
             Heart.Configure(Battlefield, Rooms.HeartCell, HeartHealth);
 
             Creatures = Make<CreatureManager>("CreatureManager");
@@ -128,7 +130,8 @@ namespace DK
             Director = Make<GameDirector>("GameDirector");
             Director.Configure(Heart, Heroes);
 
-            foreach (var home in PickHomeCells(ImpCount)) CreateImp(home, home);
+            _homes = PickHomeCells(Spellbook.MaxImps);
+            for (int i = 0; i < ImpCount; i++) CreateImp(_homes[i], _homes[i]);
 
             Hand = new EvilHand(Grid);
             Spells = Make<Spellbook>("Spellbook");
@@ -223,7 +226,7 @@ namespace DK
             return imp;
         }
 
-        void SummonImp(Vector2Int cell) => Embody(CreateImp(_imps[0].HomeCell, cell));
+        void SummonImp(Vector2Int cell) => Embody(CreateImp(_homes[_imps.Count % _homes.Count], cell));
 
         // ---------------------------------------------------------------- everything seen and heard
 

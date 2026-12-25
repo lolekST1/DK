@@ -101,6 +101,7 @@ namespace DK
             grid.TileChanged += OnTileChanged;
             rooms.RoomChanged += OnRoomChanged;
             fog.Revealed += OnRevealed;
+            fog.FalseMarkChanged += (x, z) => WriteMap(x, z, 0f);
 
             Shader.SetGlobalVector("_DKMapSize", new Vector4(_w, _d, Border, 0f));
             Shader.SetGlobalTexture("_DKMap", _map);
@@ -108,7 +109,6 @@ namespace DK
             Shader.SetGlobalTexture("_DKLight", _light);
             Shader.SetGlobalTexture("_DKDetail", DetailTextures.Detail);
             Shader.SetGlobalTexture("_DKDetailN", DetailTextures.Slope);
-            Shader.SetGlobalVector("_DKStudio", Vector4.zero);
             SetHover(default, 0f, false, Color.clear);
             LateUpdate();
         }
@@ -142,7 +142,7 @@ namespace DK
         {
             int i = Index(x, z);
             bool known = _fog.IsExplored(x, z);
-            bool marked = _grid.IsMarkedForDigging(x, z);
+            bool marked = _fog.LooksMarked(x, z);
             _mapPixels[i] = new Color32(
                 (byte)(LooksSolid(x, z) ? 255 : 0),
                 (byte)(marked ? 128 + progress * 127f : 0f),

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace DK
@@ -17,6 +18,7 @@ namespace DK
 
         readonly GridManager _grid;
         readonly bool[,] _explored;
+        readonly HashSet<Vector2Int> _falseMarks = new HashSet<Vector2Int>();
 
         public Exploration(GridManager grid)
         {
@@ -32,6 +34,24 @@ namespace DK
         public bool IsExplored(int x, int z) => _grid.InBounds(x, z) && _explored[x, z];
 
         public bool IsExplored(Vector2Int cell) => IsExplored(cell.x, cell.y);
+
+        /// <summary>Raised when a mark over an unseen cavern is made or taken back.</summary>
+        public event Action<int, int> FalseMarkChanged;
+
+        /// <summary>
+        /// A cavern nobody has seen takes a mark like any rock would. Refusing one would draw
+        /// the portal, the gate and every cache on the map for whoever drags across the dark.
+        /// Nothing is queued: there is nothing to dig, and the mark goes once the place is seen.
+        /// </summary>
+        public void SetFalseMark(Vector2Int cell, bool on)
+        {
+            if (IsExplored(cell) || !_grid.IsWalkable(cell.x, cell.y)) return;
+            if (on ? _falseMarks.Add(cell) : _falseMarks.Remove(cell)) FalseMarkChanged?.Invoke(cell.x, cell.y);
+        }
+
+        /// <summary>Marked for digging, as far as the player can tell.</summary>
+        public bool LooksMarked(int x, int z) =>
+            _grid.IsMarkedForDigging(x, z) || !IsExplored(x, z) && _falseMarks.Contains(new Vector2Int(x, z));
 
         void Refresh()
         {

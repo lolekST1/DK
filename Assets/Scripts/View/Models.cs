@@ -74,8 +74,8 @@ namespace DK
         {
             Height = 0.62f,
             Body = P("ImpBody", 0.017f, 0f, 0.19f, 0f, new Sculpt().Soft(0.05f)
-                .Paint(0.62f, 0.25f, 0.16f).Limb(0f, 0.02f, 0f, 0f, 0.17f, 0.015f, 0.075f, 0.085f)
-                .Paint(0.80f, 0.45f, 0.28f).Ball(0f, 0.05f, 0.045f, 0.062f, 0.07f, 0.05f)
+                .Paint(0.62f, 0.25f, 0.16f).Limb(0f, 0.02f, 0f, 0f, 0.15f, 0.01f, 0.088f, 0.078f).Limb(0f, 0.15f, 0.01f, 0f, 0.24f, 0.015f, 0.055f, 0.045f).Balls(0.075f, 0.145f, 0f, 0.04f, 0.04f, 0.04f)
+                .Paint(0.80f, 0.45f, 0.28f).Ball(0f, 0.045f, 0.045f, 0.075f, 0.075f, 0.065f)
                 .Soft(0.02f).Paint(0.23f, 0.14f, 0.08f, 0.15f).Box(0f, -0.015f, 0f, 0.085f, 0.035f, 0.078f, 0.02f)
                 .Box(0f, -0.06f, 0.065f, 0.04f, 0.045f, 0.012f, 0.008f)
                 .Paint(0.75f, 0.52f, 0.18f, 1.7f).Box(0f, 0.012f, 0.085f, 0.02f, 0.016f, 0.008f)),
@@ -85,14 +85,14 @@ namespace DK
                 .Limb(0f, 0.055f, 0.10f, 0f, 0.025f, 0.165f, 0.026f, 0.017f)
                 .Soft(0.02f).Limbs(0.085f, 0.075f, -0.01f, 0.235f, 0.125f, -0.05f, 0.042f, 0.006f)
                 .Paint(0.85f, 0.45f, 0.32f).Limbs(0.10f, 0.08f, 0.018f, 0.19f, 0.112f, -0.018f, 0.022f, 0.004f)
-                .Soft(0.01f).Paint(0.86f, 0.80f, 0.62f, 0.6f).Limbs(0.045f, 0.15f, 0.02f, 0.06f, 0.205f, -0.005f, 0.018f, 0.004f)
+                .Soft(0.01f).Paint(0.86f, 0.80f, 0.62f, 0.6f).Limbs(0.05f, 0.14f, 0.02f, 0.075f, 0.225f, -0.01f, 0.026f, 0.009f)
                 .Paint(0.10f, 0.03f, 0.03f).Ball(0f, -0.008f, 0.112f, 0.045f, 0.009f, 0.02f)
-                .Paint(1f, 0.80f, 0.16f, 0.9f, 4.5f).Balls(0.042f, 0.078f, 0.092f, 0.022f, 0.019f, 0.018f)),
-            ArmL = P("ImpArmL", 0.015f, -0.095f, 0.335f, 0f, new Sculpt().Soft(0.03f)
+                .Paint(1f, 0.80f, 0.16f, 0.9f, 4.5f).Balls(0.045f, 0.078f, 0.098f, 0.029f, 0.025f, 0.024f)),
+            ArmL = P("ImpArmL", 0.015f, -0.082f, 0.335f, 0f, new Sculpt().Soft(0.03f)
                 .Paint(0.62f, 0.25f, 0.16f).Limb(0f, 0f, 0f, -0.025f, -0.10f, 0.01f, 0.033f, 0.026f)
                 .Limb(-0.025f, -0.10f, 0.01f, -0.015f, -0.185f, 0.045f, 0.027f, 0.024f)
                 .Paint(0.80f, 0.45f, 0.28f).Ball(-0.012f, -0.205f, 0.055f, 0.033f)),
-            ArmR = P("ImpArmR", 0.015f, 0.095f, 0.335f, 0f, new Sculpt().Soft(0.03f)
+            ArmR = P("ImpArmR", 0.015f, 0.082f, 0.335f, 0f, new Sculpt().Soft(0.03f)
                 .Paint(0.62f, 0.25f, 0.16f).Limb(0f, 0f, 0f, 0.025f, -0.10f, 0.01f, 0.033f, 0.026f)
                 .Limb(0.025f, -0.10f, 0.01f, 0.015f, -0.185f, 0.045f, 0.027f, 0.024f)
                 .Paint(0.80f, 0.45f, 0.28f).Ball(0.012f, -0.205f, 0.055f, 0.033f)
@@ -326,19 +326,19 @@ namespace DK
 
         /// <summary>Palm down, fingers towards +z. The fingers curl round their own knuckle.</summary>
         public static Mesh HandPalm => Prop("HandPalm", 0.024f, c => c.Soft(0.05f)
-            .Paint(0.50f, 0.16f, 0.12f, 0.45f).Box(0f, 0f, 0f, 0.15f, 0.055f, 0.16f, 0.05f)
-            .Limb(0f, 0.005f, -0.14f, 0f, 0.05f, -0.42f, 0.10f, 0.085f)
+            .Paint(0.74f, 0.47f, 0.34f, 0.40f).Box(0f, 0f, 0f, 0.15f, 0.055f, 0.16f, 0.05f)
+            .Limb(0f, 0.005f, -0.14f, 0f, 0.02f, -0.36f, 0.085f, 0.085f)
             .Balls(0.115f, 0.035f, 0.13f, 0.045f, 0.045f, 0.045f).Balls(0.04f, 0.045f, 0.15f, 0.045f, 0.045f, 0.045f)
-            .Soft(0.01f).Paint(0.16f, 0.13f, 0.15f, 1.5f).Limb(0f, 0.025f, -0.235f, 0f, 0.035f, -0.36f, 0.122f, 0.125f)
-            .Paint(0.80f, 0.60f, 0.22f, 1.8f).Limb(0f, 0.022f, -0.225f, 0f, 0.024f, -0.245f, 0.13f, 0.13f).Limb(0f, 0.036f, -0.355f, 0f, 0.038f, -0.375f, 0.134f, 0.134f)
-            .Paint(0.95f, 0.12f, 0.05f, 0.9f, 2.4f).Ball(0f, 0.152f, -0.30f, 0.035f, 0.02f, 0.042f)
-            .Paint(0.72f, 0.70f, 0.74f, 1.7f).Limbs(0.12f, 0.03f, -0.30f, 0.21f, 0.05f, -0.33f, 0.028f, 0.003f));
+            .Soft(0.01f).Paint(0.16f, 0.13f, 0.15f, 1.5f).Box(0f, 0.025f, -0.34f, 0.115f, 0.090f, 0.115f, 0.05f)
+            .Paint(0.80f, 0.60f, 0.22f, 1.8f).Box(0f, 0.025f, -0.25f, 0.125f, 0.100f, 0.016f, 0.015f).Box(0f, 0.025f, -0.42f, 0.125f, 0.100f, 0.016f, 0.015f)
+            .Paint(0.95f, 0.12f, 0.05f, 0.9f, 2.4f).Ball(0f, 0.115f, -0.335f, 0.04f, 0.025f, 0.045f)
+            .Paint(0.72f, 0.70f, 0.74f, 1.7f).Limbs(0.11f, 0.03f, -0.34f, 0.20f, 0.06f, -0.38f, 0.026f, 0.004f));
 
         public static Mesh HandFinger => Prop("HandFinger", 0.0175f, c => c.Soft(0.02f)
-            .Paint(0.50f, 0.16f, 0.12f, 0.45f).Limb(0f, 0f, 0f, 0f, 0.02f, 0.12f, 0.040f, 0.034f)
-            .Limb(0f, 0.02f, 0.12f, 0f, -0.012f, 0.215f, 0.035f, 0.026f)
-            .Paint(0.62f, 0.22f, 0.16f, 0.45f).Ball(0f, 0.03f, 0.12f, 0.036f, 0.03f, 0.036f)
-            .Soft(0.006f).Paint(0.13f, 0.10f, 0.10f, 0.95f).Limb(0f, -0.005f, 0.215f, 0f, -0.06f, 0.325f, 0.024f, 0.003f));
+            .Paint(0.74f, 0.47f, 0.34f, 0.40f).Limb(0f, 0f, 0f, 0f, 0.02f, 0.12f, 0.042f, 0.036f)
+            .Limb(0f, 0.02f, 0.12f, 0f, -0.005f, 0.245f, 0.034f, 0.024f)
+            .Paint(0.82f, 0.50f, 0.36f, 0.40f).Ball(0f, 0.03f, 0.12f, 0.036f, 0.03f, 0.036f)
+            .Soft(0.006f).Paint(0.13f, 0.10f, 0.10f, 0.95f).Limb(0f, 0.002f, 0.245f, 0f, -0.045f, 0.39f, 0.023f, 0.003f));
 
         // ---------------------------------------------------------------- props
 
@@ -349,8 +349,8 @@ namespace DK
             .Paint(0.9f, 0.32f, 0.06f, 0.1f, 2.2f).Ball(0f, 0.065f, 0.118f, 0.032f, 0.022f, 0.032f));
 
         public static Mesh HeartFlesh => Prop("HeartFlesh", 0.034f, c => c.Soft(0.12f)
-            .Paint(0.62f, 0.035f, 0.045f, 0.9f, 0.12f).Ball(0.12f, 0.12f, 0f, 0.30f, 0.32f, 0.27f).Ball(-0.15f, 0.09f, 0.02f, 0.27f, 0.29f, 0.25f)
-            .Limb(0f, 0f, 0f, 0.03f, -0.36f, 0.03f, 0.27f, 0.07f)
+            .Paint(0.50f, 0.03f, 0.05f, 0.62f, 0.05f).Ball(0.12f, 0.12f, 0f, 0.30f, 0.32f, 0.27f).Ball(-0.15f, 0.09f, 0.02f, 0.27f, 0.29f, 0.25f)
+            .Limb(0f, 0f, 0f, 0.05f, -0.42f, 0.03f, 0.25f, 0.05f)
             .Soft(0.05f).Paint(0.42f, 0.03f, 0.06f, 0.8f).Limb(0.05f, 0.32f, -0.02f, 0.16f, 0.56f, -0.05f, 0.095f, 0.075f)
             .Limb(-0.08f, 0.32f, 0f, -0.17f, 0.52f, 0.06f, 0.08f, 0.06f).Limb(0.16f, 0.52f, -0.05f, 0.32f, 0.56f, -0.10f, 0.07f, 0.05f)
             .Soft(0.02f).Paint(1f, 0.10f, 0.03f, 0.9f, 2.6f).Limb(0.05f, 0.30f, 0.24f, 0.12f, 0.02f, 0.285f, 0.018f, 0.014f)
@@ -360,8 +360,8 @@ namespace DK
 
         public static Mesh HeartThrone => Prop("HeartThrone", 0.04f, c =>
         {
-            c.Soft(0.03f).Paint(0.20f, 0.17f, 0.19f, 0.5f).Limb(0f, 0f, 0f, 0f, 0.07f, 0f, 0.62f, 0.56f)
-                .Limb(0f, 0.07f, 0f, 0f, 0.17f, 0f, 0.44f, 0.36f);
+            c.Soft(0.03f).Paint(0.20f, 0.17f, 0.19f, 0.5f).Ball(0f, 0.02f, 0f, 0.66f, 0.11f, 0.66f)
+                .Ball(0f, 0.13f, 0f, 0.46f, 0.13f, 0.46f).Ball(0f, 0.27f, 0f, 0.27f, 0.12f, 0.27f);
             for (int i = 0; i < 6; i++)
             {
                 var d = Quaternion.Euler(0f, i * 60f + 30f, 0f) * Vector3.forward;

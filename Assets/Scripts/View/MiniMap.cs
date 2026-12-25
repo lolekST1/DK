@@ -117,7 +117,7 @@ namespace DK
 
         Color32 Colour(int x, int z)
         {
-            if (_game.Grid.IsMarkedForDigging(x, z)) return Marked;
+            if (_game.Fog.LooksMarked(x, z)) return Marked;
             if (!_game.Fog.IsExplored(x, z)) return Unknown;
             if (!_game.Grid.IsWalkable(x, z)) return _game.Grid.GetTileState(x, z) == TileState.GoldSeam ? Seam : Rock;
 

@@ -83,7 +83,7 @@ Shader "DK/Rock"
                 half glint = pow(saturate(SAMPLE_TEXTURE2D(_DKDetail, sampler_DKDetail,
                              p.xz * 1.9 + p.y * 1.3 + GetCameraPositionWS().xz * 0.02).b), 14) * 22;
                 albedo = lerp(albedo, half3(0.95, 0.60, 0.16) * (0.65 + d.b * 0.6), gold);
-                sf.metal = gold * 0.75;
+                sf.metal = gold * 0.45;
                 sf.smooth = lerp(sf.smooth, 0.62, gold);
                 sf.emission += gold * half3(0.095, 0.052, 0.010) + gold * glint * half3(1.0, 0.72, 0.28) * 0.35;
 
@@ -109,8 +109,8 @@ Shader "DK/Rock"
 
                 sf.albedo = albedo;
                 half3 c = DKShade(sf);
-                c += DKHoverGlow(p) * smoothstep(0.3, 0.7, n.y);
-                return half4(DKFog(c, p, max(known, mark * 0.75)), 1);
+                c = DKFog(c, p, max(known, mark * 0.75));
+                return half4(c + DKHoverGlow(p) * smoothstep(0.3, 0.7, n.y), 1);
             }
             ENDHLSL
         }

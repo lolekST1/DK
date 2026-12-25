@@ -18,7 +18,6 @@ float4 _DKPointPos[8];      // xyz, w range
 float4 _DKPointCol[8];
 float4 _DKHover;            // xy cell centre, z half extent, w 1 square / 2 circle / 0 none
 float4 _DKHoverColor;
-float4 _DKStudio;           // x 1 while baking icons
 float _DKClock;             // unscaled seconds, so menus stay alive with the world stopped
 
 float2 DKMapUV(float3 p) { return (p.xz + _DKMapSize.z) / _DKMapSize.xy; }
@@ -57,7 +56,9 @@ half3 DKShade(DKSurface s)
     half3 specular = lerp(half3(0.06, 0.06, 0.06), s.albedo, s.metal);
     half3 result = 0;
 
-    if (_DKStudio.x > 0.5)
+    // Icons are drawn before there is a shadow map, and WebGL refuses a draw whose shader so much
+    // as mentions one that is not bound. Hence a variant and not a branch.
+#if defined(DK_STUDIO)
     {
         half3 k = normalize(half3(-0.5, 0.75, 0.6)), r = normalize(half3(0.8, 0.2, 0.3));
         result = (diffuse + specular * 0.5) * (saturate(dot(s.n, k) * 0.7 + 0.3) * half3(1.5, 1.35, 1.15) + 0.25);
@@ -65,7 +66,7 @@ half3 DKShade(DKSurface s)
         result += (diffuse + specular) * pow(saturate(dot(s.n, r)), 2) * half3(0.9, 0.5, 0.3);
         return result + s.emission;
     }
-
+#else
     // Night sky seen through the missing ceiling: cold, dim, and only from above.
     half3 ambient = lerp(half3(0.020, 0.017, 0.022), half3(0.075, 0.088, 0.145), s.n.y * 0.5 + 0.5);
     result += (diffuse + specular * 0.4) * ambient * s.ao;
@@ -103,6 +104,7 @@ half3 DKShade(DKSurface s)
     }
 
     return result + s.emission;
+#endif
 }
 
 /// How well this spot is known, 0 to 1, with a ragged edge that drifts.

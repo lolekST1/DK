@@ -6,6 +6,7 @@ Shader "DK/Entity"
         _Flash ("Flash", Color) = (0, 0, 0, 0)
         _Fade ("Fade", Range(0, 1)) = 0
         _Glow ("Glow", Float) = 1
+        _Lit ("Own light", Range(0, 1)) = 0
     }
 
     SubShader
@@ -23,6 +24,7 @@ Shader "DK/Entity"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile_local_fragment _ DK_STUDIO
             #include "DKCommon.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
@@ -30,6 +32,7 @@ Shader "DK/Entity"
                 half4 _Flash;
                 half _Fade;
                 half _Glow;
+                half _Lit;
             CBUFFER_END
 
             // Colour carries occlusion in alpha; uv is gloss, glow; metal is gloss past one.
@@ -67,7 +70,7 @@ Shader "DK/Entity"
                 s.pos = i.ws;
                 s.lightPos = i.ws;
                 s.n = normalize(i.n);
-                s.albedo = i.col.rgb * lerp(1, _Tint.rgb, _Tint.a) * (0.82 + grain * 0.36);
+                s.albedo = i.col.rgb * lerp(1, _Tint.rgb, _Tint.a) * (0.92 + grain * 0.16);
                 s.metal = saturate(i.uv.x - 1);
                 s.smooth = gloss;
                 s.ao = i.col.a;
@@ -76,7 +79,10 @@ Shader "DK/Entity"
                 half3 v = normalize(GetCameraPositionWS() - i.ws);
                 half rim = pow(1 - saturate(dot(s.n, v)), 3) * saturate(s.n.y * 0.6 + 0.6);
                 half3 c = DKShade(s);
-                c += rim * (DKBaked(DKMapUV(i.ws)) * 0.45 + half3(0.05, 0.065, 0.12)) * (1 - _DKStudio.x);
+                c += s.albedo * _Lit * (0.35 + 0.65 * saturate(dot(s.n, normalize(half3(-0.3, 0.9, -0.3))))) * s.ao;
+            #if !defined(DK_STUDIO)
+                c += rim * (DKBaked(DKMapUV(i.ws)) * 0.45 + half3(0.05, 0.065, 0.12));
+            #endif
                 c = lerp(c, _Flash.rgb, _Flash.a);
                 c += _Fade > 0 ? smoothstep(0.10, 0.0, burn) * half3(3.0, 0.9, 0.2) : 0;
                 return half4(c, 1);

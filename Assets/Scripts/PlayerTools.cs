@@ -63,7 +63,7 @@ namespace DK
         public Func<bool> PointerOverUi;
 
         static readonly Color DigColour = new Color(1.1f, 0.62f, 0.22f);
-        static readonly Color FloorColour = new Color(0.32f, 0.30f, 0.28f);
+        static readonly Color FloorColour = new Color(0.16f, 0.14f, 0.12f);
         static readonly Color BuildColour = new Color(0.25f, 1.0f, 0.35f);
         static readonly Color BlockedColour = new Color(1.1f, 0.13f, 0.08f);
         static readonly Color SellColour = new Color(1.2f, 0.80f, 0.15f);
@@ -101,6 +101,11 @@ namespace DK
                 _light.SetHover(default, 0f, false, Color.clear);
                 return;
             }
+
+            // Asked every frame and not only over the map, or letting go outside it would be missed
+            // and the tool would go on painting by itself.
+            if (!Input.GetMouseButton(0)) _dragPrimary = false;
+            if (!Input.GetMouseButton(1)) _dragSecondary = false;
 
             for (int i = 0; i < 8; i++)
                 if (Input.GetKeyDown(KeyCode.Alpha1 + i)) SelectTool((PlayerTool)i);
@@ -151,6 +156,9 @@ namespace DK
                 || TryPick(ray, FloorPlane, out cell, out point))
             {
                 _cell = cell;
+                // Seen through a dug tile, the face of the rock behind it is hit at floor level: lift
+                // the point onto that rock, or the hand ends up inside it.
+                if (_light.LooksSolid(cell.x, cell.y)) point.y = GridManager.BlockHeight;
                 HoverPoint = point;
                 HasHover = true;
             }
@@ -250,9 +258,6 @@ namespace DK
 
         void HandleButtons()
         {
-            if (Input.GetMouseButtonUp(0)) _dragPrimary = false;
-            if (Input.GetMouseButtonUp(1)) _dragSecondary = false;
-
             if (Input.GetMouseButtonDown(0) && !PressPrimary()) _dragPrimary = true;
             if (Input.GetMouseButtonDown(1) && !PressSecondary()) _dragSecondary = true;
 
@@ -299,7 +304,7 @@ namespace DK
             switch (CurrentTool)
             {
                 case PlayerTool.Dig:
-                    _grid.MarkForDigging(_cell.x, _cell.y);
+                    if (!_grid.MarkForDigging(_cell.x, _cell.y)) _fog.SetFalseMark(_cell, true);
                     break;
 
                 case PlayerTool.Sell:
@@ -315,8 +320,8 @@ namespace DK
         /// <summary>Right-drag undoes the left: unmark while digging, tear out while building.</summary>
         void PaintSecondary()
         {
-            if (CurrentTool == PlayerTool.Dig) _grid.UnmarkForDigging(_cell.x, _cell.y);
-            else Sell();
+            if (CurrentTool != PlayerTool.Dig) Sell();
+            else if (!_grid.UnmarkForDigging(_cell.x, _cell.y)) _fog.SetFalseMark(_cell, false);
         }
 
         void Sell()

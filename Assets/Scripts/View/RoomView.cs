@@ -380,11 +380,11 @@ namespace DK
             float rate = 0.95f + (_heart != null ? _heart.Damage * 1.3f : 0f);
             float before = _beatClock;
             _beatClock += Time.unscaledDeltaTime * rate;
-            if ((int)before != (int)_beatClock) HeartBeat?.Invoke();
+            bool alive = _heart == null || _heart.IsAlive;
+            if (alive && (int)before != (int)_beatClock) HeartBeat?.Invoke();
 
             float t = _beatClock % 1f;
             Beat = Mathf.Exp(-t * 9f) + 0.65f * Mathf.Exp(-Mathf.Abs(t - 0.22f) * 13f);
-            bool alive = _heart == null || _heart.IsAlive;
             if (!alive) Beat = 0f;
 
             float life = _heart != null ? 1f - _heart.Damage * 0.6f : 1f;
