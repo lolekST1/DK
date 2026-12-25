@@ -26,6 +26,9 @@ namespace DK
         static readonly Color32 Gems = new Color32(80, 214, 255, 255);
         static readonly Color32 Marked = new Color32(214, 104, 40, 255);
         static readonly Color32 Floor = new Color32(134, 116, 100, 255);
+        static readonly Color32 Water = new Color32(38, 92, 128, 255);
+        static readonly Color32 Lava = new Color32(255, 96, 24, 255);
+        static readonly Color32 Granite = new Color32(34, 34, 42, 255);
 
         public static MiniMap Create(RectTransform rect, GameBootstrap game)
         {
@@ -76,7 +79,8 @@ namespace DK
 
             _timer -= Time.unscaledDeltaTime;
             if (_timer > 0f) return;
-            _timer = 0.12f;
+            // Four times the ground on the largest map, so half as often.
+            _timer = _pixels.Length > 60000 ? 0.25f : 0.12f;
             Draw();
         }
 
@@ -123,7 +127,8 @@ namespace DK
             if (!_game.Grid.IsWalkable(x, z)) 
             {
                 var state = _game.Grid.GetTileState(x, z);
-                return state == TileState.GoldSeam ? Seam : state == TileState.GemSeam ? Gems : Rock;
+                return state == TileState.GoldSeam ? Seam : state == TileState.GemSeam ? Gems : state == TileState.Water ? Water
+                     : state == TileState.Lava ? Lava : state == TileState.Granite ? Granite : Rock;
             }
 
             var piece = _game.Defences.At(new Vector2Int(x, z));
@@ -141,6 +146,7 @@ namespace DK
                 case RoomType.GuardPost: return new Color32(160, 52, 52, 255);
                 case RoomType.Portal: return new Color32(168, 78, 240, 255);
                 case RoomType.HeroGate: return new Color32(90, 160, 240, 255);
+                case RoomType.Bridge: return new Color32(150, 104, 62, 255);
                 default: return Floor;
             }
         }

@@ -172,6 +172,43 @@ Shader "DK/Floor"
                     bump = 0.45;
                     trimColor = half3(0.23, 0.23, 0.26); trimMetal = 1;
                 }
+                else if (room == 11)    // bridge: planks, with the water showing between them
+                {
+                    slab = Slabs(p.xz, float2(0.25, 40), 0);
+                    half grain = SAMPLE_TEXTURE2D(_DKDetail, sampler_DKDetail, float2(p.x * 3.1, p.z * 0.35)).b;
+                    albedo = half3(0.34, 0.20, 0.095) * (0.5 + slab.y * 0.45 + grain * 0.5);
+                    smooth = 0.3;
+                    bump = 0.3;
+                    trimColor = half3(0.16, 0.09, 0.05);
+                }
+                else if (room == 20)    // water: black and restless, muddy where it is shallow
+                {
+                    slab = float2(1, 0);
+                    half2 a = SAMPLE_TEXTURE2D(_DKDetailN, sampler_DKDetailN, p.xz * 0.23 + float2(0.021, 0.013) * _DKClock).rg * 2 - 1;
+                    half2 b = SAMPLE_TEXTURE2D(_DKDetailN, sampler_DKDetailN, p.zx * 0.31 - float2(0.017, 0.024) * _DKClock).rg * 2 - 1;
+                    slope = (a + b) * 0.5;
+                    half shore = smoothstep(0.34, 0.02, edge + (d.r - 0.5) * 0.24);
+                    half ripple = smoothstep(0.035, 0.0, abs(edge - 0.13 - 0.05 * sin(_DKClock * 0.9 + (p.x + p.z) * 1.7) - (d.r - 0.5) * 0.12));
+                    albedo = lerp(half3(0.012, 0.040, 0.055), half3(0.075, 0.060, 0.042), shore) + ripple * half3(0.05, 0.07, 0.075);
+                    emission = half3(0.004, 0.020, 0.028) * (1 - shore);
+                    smooth = 0.94;
+                    bump = 0.55;
+                    trim = 0;
+                }
+                else if (room == 21)    // lava: a crust that keeps splitting
+                {
+                    slab = float2(1, 0);
+                    half2 flow = float2(0.011, 0.007) * _DKClock;
+                    half crust = SAMPLE_TEXTURE2D(_DKDetail, sampler_DKDetail, p.xz * 0.21 + flow).r;
+                    half split = SAMPLE_TEXTURE2D(_DKDetail, sampler_DKDetail, p.xz * 0.34 - flow * 1.4).g;
+                    half heat = saturate(smoothstep(0.54, 0.26, crust) + smoothstep(0.16, 0.0, split));
+                    heat *= smoothstep(0.02, 0.16, edge + (d.r - 0.5) * 0.12);
+                    heat *= 0.82 + 0.18 * sin(_DKClock * 0.8 + macro * 17);
+                    albedo = half3(0.055, 0.032, 0.026) * (0.5 + d.r);
+                    emission = lerp(half3(0.10, 0.008, 0.0), half3(2.3, 0.46, 0.05), heat * heat);
+                    smooth = 0.3;
+                    trim = 0;
+                }
                 else                    // bare floor: worn flagstones over dirt
                 {
                     float2 wob = (d.ar - 0.5) * 0.07;
@@ -193,7 +230,7 @@ Shader "DK/Floor"
                 albedo = lerp(albedo, trimColor * (0.75 + d.r * 0.5), trim);
                 metal = lerp(metal, trimMetal * 0.8, trim);
                 smooth = lerp(smooth, 0.55, trim);
-                albedo *= lerp(1, 0.45, room > 0 ? smoothstep(0.022, 0.0, abs(edge - 0.082)) : 0);
+                albedo *= lerp(1, 0.45, room > 0 && room < 20 ? smoothstep(0.022, 0.0, abs(edge - 0.082)) : 0);
 
                 DKSurface s;
                 s.pos = p;

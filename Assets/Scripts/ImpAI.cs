@@ -47,13 +47,13 @@ namespace DK
         /// </summary>
         public float FullVaultPatience = 1.5f;
 
-        public ImpState State { get; private set; } = ImpState.Idle;
+        public ImpState State { get => _data.State; private set => _data.State = value; }
 
         /// <summary>Gold mined and not yet banked.</summary>
-        public int CarriedGold { get; private set; }
+        public int CarriedGold { get => _data.CarriedGold; private set => _data.CarriedGold = value; }
 
-        public bool HasDigTarget { get; private set; }
-        public Vector2Int DigTarget => _digTarget;
+        public bool HasDigTarget { get => _data.HasDigTarget; private set => _data.HasDigTarget = value; }
+        public Vector2Int DigTarget => _data.DigTarget;
 
         /// <summary>
         /// Where this imp stands when it has nothing to do. Imps do not sleep and do not take
@@ -61,28 +61,18 @@ namespace DK
         /// and with a crew of six that quietly swallowed the first six a player built. Nothing
         /// on screen said so — the portal just reported no free lair.
         /// </summary>
-        public Vector2Int HomeCell => _fallbackHome;
+        public Vector2Int HomeCell => _data.Home;
 
+        public int Id => _data.Id;
+
+        ImpData _data = new ImpData();
         GridManager _grid;
         ResourceManager _resources;
         RoomManager _rooms;
         LooseGold _loose;
 
-        readonly List<Vector2Int> _path = new List<Vector2Int>();
         readonly List<Vector2Int> _depositScratch = new List<Vector2Int>();
         readonly List<Vector2Int> _looseScratch = new List<Vector2Int>();
-
-        int _pathIndex;
-        Vector2Int _digTarget;
-        Vector2Int _haulTarget;
-        Vector2Int _fetchTarget;
-        Vector2Int _fallbackHome;
-        bool _haulHasTarget;
-        bool _hasFetchTarget;
-        float _haulWaitTimer;
-        float _digTimer;
-        float _repathCooldown;
-        float _hustle;
 
         static readonly Vector2Int[] Neighbours =
         {
@@ -93,16 +83,31 @@ namespace DK
         };
 
         public void Configure(GridManager grid, ResourceManager resources, RoomManager rooms,
-                              LooseGold loose, Vector2Int fallbackHome)
+                              LooseGold loose, Vector2Int fallbackHome, ImpData saved = null)
         {
             _grid = grid;
             _resources = resources;
             _rooms = rooms;
             _loose = loose;
 
-            _fallbackHome = grid.IsWalkable(fallbackHome) ? fallbackHome : grid.BaseCell;
+            if (saved != null)
+            {
+                _data = saved;
+                _data.Place(transform);
+                return;
+            }
 
-            transform.position = grid.CellToWorld(_fallbackHome);
+            _data.Id = grid.NewId();
+            _data.Home = grid.IsWalkable(fallbackHome) ? fallbackHome : grid.BaseCell;
+
+            transform.position = grid.CellToWorld(_data.Home);
+        }
+
+        /// <summary>What it is in the state of the game, with where it stands brought up to date.</summary>
+        public ImpData Store()
+        {
+            _data.Store(transform);
+            return _data;
         }
 
         void OnDestroy()
@@ -118,8 +123,8 @@ namespace DK
             if (_grid == null || IsHeld) return;
 
             float dt = Time.deltaTime;
-            _hustle = Mathf.Max(0f, _hustle - dt);
-            _repathCooldown -= dt;
+            _data.Hustle = Mathf.Max(0f, _data.Hustle - dt);
+            _data.RepathCooldown -= dt;
 
             switch (State)
             {
@@ -148,8 +153,8 @@ namespace DK
 
         void TickIdle()
         {
-            if (_repathCooldown > 0f) return;
-            _repathCooldown = 0.2f;
+            if (_data.RepathCooldown > 0f) return;
+            _data.RepathCooldown = 0.2f;
 
             // Read home first: this lookup is what moves an imp into a lair the player just
             // built, and going idle between tiles is the only moment it is cheap to do.
@@ -157,8 +162,8 @@ namespace DK
 
             if (CarriedGold > 0)
             {
-                _haulHasTarget = false;
-                _repathCooldown = 0f;
+                _data.HasHaulTarget = false;
+                _data.RepathCooldown = 0f;
                 State = ImpState.HaulGold;
                 return;
             }
@@ -185,7 +190,7 @@ namespace DK
         void TickMoveToTarget(float dt)
         {
             // The player can cancel a mark, or the tile can vanish, while we are en route.
-            if (!_grid.IsMarkedForDigging(_digTarget.x, _digTarget.y))
+            if (!_grid.IsMarkedForDigging(_data.DigTarget.x, _data.DigTarget.y))
             {
                 ReleaseTarget();
                 State = ImpState.Idle;
@@ -194,33 +199,41 @@ namespace DK
 
             if (FollowPath(dt)) return;
 
-            State = ImpState.Digging;
-            _digTimer = 0f;
-        }
-
-        void TickDigging(float dt)
-        {
-            if (!_grid.IsDiggable(_digTarget.x, _digTarget.y) ||
-                !_grid.IsMarkedForDigging(_digTarget.x, _digTarget.y))
+            var reach = _data.DigTarget - CurrentCell;
+            if (Mathf.Abs(reach.x) + Mathf.Abs(reach.y) != 1)
             {
                 ReleaseTarget();
                 State = ImpState.Idle;
                 return;
             }
 
-            FaceTowards(_grid.CellToWorld(_digTarget), dt);
+            State = ImpState.Digging;
+            _data.DigTimer = 0f;
+        }
 
-            bool gems = _grid.GetTileState(_digTarget.x, _digTarget.y) == TileState.GemSeam;
-            _digTimer += dt * Pace;
-            if (_digTimer < (gems ? DigDuration * GridManager.GemHardness : DigDuration)) return;
+        void TickDigging(float dt)
+        {
+            if (!_grid.IsDiggable(_data.DigTarget.x, _data.DigTarget.y) ||
+                !_grid.IsMarkedForDigging(_data.DigTarget.x, _data.DigTarget.y))
+            {
+                ReleaseTarget();
+                State = ImpState.Idle;
+                return;
+            }
 
-            int gold = _grid.DigOut(_digTarget.x, _digTarget.y);
+            FaceTowards(_grid.CellToWorld(_data.DigTarget), dt);
+
+            bool gems = _grid.GetTileState(_data.DigTarget.x, _data.DigTarget.y) == TileState.GemSeam;
+            _data.DigTimer += dt * Pace;
+            if (_data.DigTimer < (gems ? DigDuration * GridManager.GemHardness : DigDuration)) return;
+
+            int gold = _grid.DigOut(_data.DigTarget.x, _data.DigTarget.y);
 
             if (gems)
             {
                 // The seam still stands, so what comes off it lands at the imp's feet. It keeps
                 // at it until the heap is in the way.
-                _digTimer = 0f;
+                _data.DigTimer = 0f;
                 if (_loose != null) _loose.Drop(CurrentCell, gold);
                 if (!HeapedUp(CurrentCell)) return;
 
@@ -234,17 +247,17 @@ namespace DK
             // — somebody collects the piles once there is nothing left to dig.
             if (gold > 0)
             {
-                if (_loose != null) _loose.Drop(_digTarget, gold);
+                if (_loose != null) _loose.Drop(_data.DigTarget, gold);
                 else CarriedGold += gold;
             }
 
             ReleaseTarget();
-            _repathCooldown = 0f;
+            _data.RepathCooldown = 0f;
 
             if (CarriedGold > 0)
             {
-                _haulHasTarget = false;
-                _haulWaitTimer = 0f;
+                _data.HasHaulTarget = false;
+                _data.HaulWaitTimer = 0f;
                 State = ImpState.HaulGold;
                 return;
             }
@@ -256,23 +269,23 @@ namespace DK
         {
             if (CarriedGold <= 0)
             {
-                _haulHasTarget = false;
+                _data.HasHaulTarget = false;
                 State = ImpState.Idle;
                 return;
             }
 
-            if (_haulHasTarget)
+            if (_data.HasHaulTarget)
             {
                 if (FollowPath(dt)) return;
 
                 // Arrived. Whatever does not fit stays on our back — another imp may have
                 // topped the tile up while we were walking.
-                int banked = _resources != null ? _resources.Bank(_haulTarget, CarriedGold) : 0;
+                int banked = _resources != null && CurrentCell == _data.HaulTarget ? _resources.Bank(_data.HaulTarget, CarriedGold) : 0;
                 CarriedGold -= banked;
 
-                _haulHasTarget = false;
-                _repathCooldown = banked > 0 ? 0f : 0.5f;
-                if (banked > 0) _haulWaitTimer = 0f;
+                _data.HasHaulTarget = false;
+                _data.RepathCooldown = banked > 0 ? 0f : 0.5f;
+                if (banked > 0) _data.HaulWaitTimer = 0f;
 
                 if (CarriedGold <= 0) State = ImpState.Idle;
                 return;
@@ -282,8 +295,8 @@ namespace DK
             // an imp frozen forever holding gold reads as a broken imp, not as a full vault.
             float patience = _rooms != null && _rooms.FreeCapacity == 0 ? FullVaultPatience : HaulPatience;
 
-            _haulWaitTimer += dt;
-            if (_haulWaitTimer >= patience)
+            _data.HaulWaitTimer += dt;
+            if (_data.HaulWaitTimer >= patience)
             {
                 // Dropped, not destroyed: the gold stays on the floor and somebody comes back
                 // for it once there is room. The tally still counts it, because a pile the
@@ -292,8 +305,8 @@ namespace DK
                 if (_resources != null) _resources.ReportSpill(CarriedGold);
                 CarriedGold = 0;
 
-                _haulWaitTimer = 0f;
-                _repathCooldown = 0f;
+                _data.HaulWaitTimer = 0f;
+                _data.RepathCooldown = 0f;
                 State = ImpState.Idle;
                 return;
             }
@@ -302,13 +315,13 @@ namespace DK
             // would look like a bug even though it is only a full vault.
             if (FollowPath(dt)) return;
 
-            if (_repathCooldown > 0f) return;
-            _repathCooldown = 0.5f;
+            if (_data.RepathCooldown > 0f) return;
+            _data.RepathCooldown = 0.5f;
 
             if (TrySelectHaulTarget())
             {
-                _haulHasTarget = true;
-                _haulWaitTimer = 0f;
+                _data.HasHaulTarget = true;
+                _data.HaulWaitTimer = 0f;
                 return;
             }
 
@@ -319,7 +332,7 @@ namespace DK
         {
             // Another imp may have got there first, and the player may have dug the floor out
             // from under a pile that no longer matters.
-            if (_loose == null || _loose.AmountAt(_fetchTarget) <= 0)
+            if (_loose == null || _loose.AmountAt(_data.FetchTarget) <= 0)
             {
                 ReleaseFetchTarget();
                 State = ImpState.Idle;
@@ -328,7 +341,7 @@ namespace DK
 
             if (FollowPath(dt)) return;
 
-            int picked = _loose.Take(_fetchTarget);
+            int picked = CurrentCell == _data.FetchTarget ? _loose.Take(_data.FetchTarget) : 0;
             ReleaseFetchTarget();
 
             if (picked <= 0)
@@ -339,9 +352,9 @@ namespace DK
 
             CarriedGold += picked;
 
-            _haulHasTarget = false;
-            _haulWaitTimer = 0f;
-            _repathCooldown = 0f;
+            _data.HasHaulTarget = false;
+            _data.HaulWaitTimer = 0f;
+            _data.RepathCooldown = 0f;
             State = ImpState.HaulGold;
         }
 
@@ -380,7 +393,7 @@ namespace DK
             foreach (var target in _grid.QueuedTiles)
             {
                 if (!_grid.IsDiggable(target.x, target.y)) continue;
-                if (_grid.IsClaimedByOther(target, this)) continue;
+                if (_grid.IsClaimedByOther(target, Id)) continue;
                 bool gems = _grid.GetTileState(target.x, target.y) == TileState.GemSeam;
 
                 for (int i = 0; i < Neighbours.Length; i++)
@@ -396,10 +409,10 @@ namespace DK
                 }
             }
 
-            if (best == int.MaxValue || !_grid.TryClaimTile(bestTarget, this)) return false;
+            if (best == int.MaxValue || !_grid.TryClaimTile(bestTarget, Id)) return false;
 
             CommitFloodPath(bestStand);
-            _digTarget = bestTarget;
+            _data.DigTarget = bestTarget;
             HasDigTarget = true;
             return true;
         }
@@ -419,21 +432,21 @@ namespace DK
             if (_loose == null || _loose.Total <= 0) return false;
             if (_rooms == null || _rooms.FreeCapacity <= 0) return false;
 
-            _loose.CollectPiles(CurrentCell, this, _looseScratch);
-            if (!TryNearest(_looseScratch, out var cell) || !_loose.TryClaim(cell, this)) return false;
+            _loose.CollectPiles(CurrentCell, Id, _looseScratch);
+            if (!TryNearest(_looseScratch, out var cell) || !_loose.TryClaim(cell, Id)) return false;
 
             CommitFloodPath(cell);
-            _fetchTarget = cell;
-            _hasFetchTarget = true;
+            _data.FetchTarget = cell;
+            _data.HasFetchTarget = true;
             return true;
         }
 
         void ReleaseFetchTarget()
         {
-            if (!_hasFetchTarget) return;
+            if (!_data.HasFetchTarget) return;
 
-            _hasFetchTarget = false;
-            if (_loose != null) _loose.Release(_fetchTarget, this);
+            _data.HasFetchTarget = false;
+            if (_loose != null) _loose.Release(_data.FetchTarget, Id);
         }
 
         /// <summary>Nearest storage tile with space that we can actually walk to.</summary>
@@ -445,7 +458,7 @@ namespace DK
             if (!TryNearest(_depositScratch, out var cell)) return false;
 
             CommitFloodPath(cell);
-            _haulTarget = cell;
+            _data.HaulTarget = cell;
             return true;
         }
 
@@ -472,8 +485,8 @@ namespace DK
 
         void CommitFloodPath(Vector2Int goal)
         {
-            Pathfinder.FloodPath(goal, _path);
-            _pathIndex = 0;
+            Pathfinder.FloodPath(goal, _data.Path);
+            _data.PathIndex = 0;
         }
 
         void ReleaseTarget()
@@ -481,7 +494,7 @@ namespace DK
             if (!HasDigTarget) return;
 
             HasDigTarget = false;
-            if (_grid != null) _grid.ReleaseTile(_digTarget, this);
+            if (_grid != null) _grid.ReleaseTile(_data.DigTarget, Id);
         }
 
         /// <summary>
@@ -494,22 +507,30 @@ namespace DK
         /// </summary>
         bool SetPath(Vector2Int goal)
         {
-            _pathIndex = 0;
-            return Pathfinder.TryFindPath(_grid, CurrentCell, goal, _path);
+            _data.PathIndex = 0;
+            return Pathfinder.TryFindPath(_grid, CurrentCell, goal, _data.Path);
         }
 
         /// <summary>Advances along the current path. Returns true while still moving.</summary>
         bool FollowPath(float dt)
         {
-            while (_pathIndex < _path.Count)
+            while (_data.PathIndex < _data.Path.Count)
             {
-                var waypoint = _grid.CellToWorld(_path[_pathIndex]);
+                // The roof has come down since the route was laid.
+                if (!_grid.IsWalkable(_data.Path[_data.PathIndex]))
+                {
+                    _data.Path.Clear();
+                    _data.PathIndex = 0;
+                    return false;
+                }
+
+                var waypoint = _grid.CellToWorld(_data.Path[_data.PathIndex]);
                 var position = transform.position;
                 var flatDelta = new Vector3(waypoint.x - position.x, 0f, waypoint.z - position.z);
 
                 if (flatDelta.sqrMagnitude <= 0.0025f)
                 {
-                    _pathIndex++;
+                    _data.PathIndex++;
                     continue;
                 }
 
@@ -517,7 +538,7 @@ namespace DK
                 if (flatDelta.magnitude <= step)
                 {
                     transform.position = new Vector3(waypoint.x, position.y, waypoint.z);
-                    _pathIndex++;
+                    _data.PathIndex++;
                     continue;
                 }
 
@@ -541,13 +562,13 @@ namespace DK
         // ---------------------------------------------------------------- the player's hand
 
         /// <summary>Digging and walking pace while the sting of a slap lasts.</summary>
-        float Pace => _hustle > 0f ? CreatureAI.SlapSpeed : 1f;
+        float Pace => _data.Hustle > 0f ? CreatureAI.SlapSpeed : 1f;
 
         /// <summary>How far through the current tile it is, 0 to 1.</summary>
-        public float DigProgress => State == ImpState.Digging ? Mathf.Clamp01(_digTimer / DigDuration) : 0f;
+        public float DigProgress => State == ImpState.Digging ? Mathf.Clamp01(_data.DigTimer / DigDuration) : 0f;
 
         /// <summary>At the one kind of rock that never gives way.</summary>
-        public bool IsAtGems => HasDigTarget && _grid.GetTileState(_digTarget.x, _digTarget.y) == TileState.GemSeam;
+        public bool IsAtGems => HasDigTarget && _grid.GetTileState(_data.DigTarget.x, _data.DigTarget.y) == TileState.GemSeam;
 
         public bool IsHeld => State == ImpState.Held;
 
@@ -560,9 +581,9 @@ namespace DK
 
             ReleaseTarget();
             ReleaseFetchTarget();
-            _path.Clear();
-            _pathIndex = 0;
-            _haulHasTarget = false;
+            _data.Path.Clear();
+            _data.PathIndex = 0;
+            _data.HasHaulTarget = false;
             State = ImpState.Held;
         }
 
@@ -572,12 +593,12 @@ namespace DK
 
             transform.position = _grid.CellToWorld(cell);
             State = ImpState.Idle;
-            _repathCooldown = 0.3f;
+            _data.RepathCooldown = 0.3f;
         }
 
         public void Slap()
         {
-            if (!IsHeld) _hustle = CreatureAI.SlapSeconds;
+            if (!IsHeld) _data.Hustle = CreatureAI.SlapSeconds;
         }
     }
 }

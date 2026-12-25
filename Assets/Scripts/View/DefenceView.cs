@@ -35,6 +35,7 @@ namespace DK
             defences.Placed += OnPlaced;
             defences.Triggered += OnTriggered;
             defences.Removed += OnRemoved;
+            foreach (var piece in defences.Pieces) Build(piece);
         }
 
         void OnDestroy()
@@ -56,6 +57,13 @@ namespace DK
 
         void OnPlaced(Defence rule)
         {
+            Build(rule).gameObject.AddComponent<Pop>();
+            _fx.Burst(FxKind.Dust, rule.Position + Vector3.up * 0.1f, 8, new Color(0.42f, 0.36f, 0.30f, 0.5f), 1f, 0.34f, 0.9f, 0.05f, 0.4f);
+            _sound.Play(Sfx.Build, rule.Position, 0.9f);
+        }
+
+        Transform Build(Defence rule)
+        {
             var root = new GameObject(rule.Kind.ToString()).transform;
             root.SetParent(transform, false);
             root.position = rule.Position;
@@ -64,11 +72,8 @@ namespace DK
             Put(rule.IsDoor ? Models.DoorFrame : Models.TrapPlate(rule.Kind), root);
             var moving = rule.IsDoor ? Put(Models.Leaf(rule.Kind), root)
                        : rule.Kind == DefenceKind.SpikeTrap ? Put(Models.Spikes, root) : null;
-            _pieces.Add(new Piece { Rule = rule, Root = root, Moving = moving, Health = rule.Health });
-            root.gameObject.AddComponent<Pop>();
-
-            _fx.Burst(FxKind.Dust, rule.Position + Vector3.up * 0.1f, 8, new Color(0.42f, 0.36f, 0.30f, 0.5f), 1f, 0.34f, 0.9f, 0.05f, 0.4f);
-            _sound.Play(Sfx.Build, rule.Position, 0.9f);
+            _pieces.Add(new Piece { Rule = rule, Root = root, Moving = moving, Health = rule.Health, Sprung = rule.Sprung });
+            return root;
         }
 
         void OnTriggered(Defence trap)

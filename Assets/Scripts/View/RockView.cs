@@ -51,7 +51,7 @@ namespace DK
 
             BuildFloor();
 
-            grid.TileDug += (x, z, was) => MarkDirty(x, z);
+            grid.TileChanged += MarkDirty;
             fog.Revealed += MarkDirty;
         }
 

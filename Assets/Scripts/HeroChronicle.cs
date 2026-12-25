@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using static DK.Lang;
@@ -5,16 +6,29 @@ using static DK.Lang;
 namespace DK
 {
     /// <summary>One hero, for as long as they live. Outlasts the body that walks the dungeon.</summary>
+    [Serializable]
     public class HeroRecord
     {
-        public string Name;
+        public string Name = "";
         public HeroKind Kind;
 
         /// <summary>Goes up every time they get out alive.</summary>
         public int Level;
 
         /// <summary>What hurt them worst last time, and what they have armed themselves against.</summary>
-        public CreatureKind? Grudge;
+        public CreatureKind? Grudge
+        {
+            get => HasGrudge ? GrudgeKind : (CreatureKind?)null;
+            set
+            {
+                HasGrudge = value.HasValue;
+                GrudgeKind = value.GetValueOrDefault();
+            }
+        }
+
+        // A save cannot carry a maybe.
+        public bool HasGrudge;
+        public CreatureKind GrudgeKind;
 
         /// <summary>Never turns to run, so is never seen twice.</summary>
         public bool Stubborn;
@@ -63,33 +77,33 @@ namespace DK
             new[] { "of Ashford", "of the Mill", "Greycloak", "Fairhand", "of Tarn", "Oakes", "Longstride", "of the Vale", "Redmane", "Thorne" },
             new[] { "z Jesionowa", "z Młyna", "Szary Płaszcz", "Jasna Dłoń", "znad Stawu", "z Dąbrowy", "Długi Krok", "z Doliny", "Ruda Grzywa", "Cierń" });
 
-        readonly System.Random _random;
-        readonly List<HeroRecord> _waiting = new List<HeroRecord>();
-        int _spread;
+        readonly ChronicleData _data;
 
-        public HeroChronicle(int seed) => _random = new System.Random(seed ^ 0x5EED);
+        public HeroChronicle(ChronicleData data) => _data = data;
+
+        public HeroChronicle(int seed, ChronicleData data = null) : this(data ?? new ChronicleData()) => _data.Dice = new Dice(seed ^ 0x5EED);
 
         /// <summary>Alive, angry and on their way back.</summary>
-        public IReadOnlyList<HeroRecord> Waiting => _waiting;
+        public IReadOnlyList<HeroRecord> Waiting => _data.Waiting;
 
         /// <summary>Thieves drawn by gold that has already left, and not yet sent.</summary>
-        public int Rumours { get; private set; }
+        public int Rumours { get => _data.Rumours; private set => _data.Rumours = value; }
 
         public HeroRecord Recruit(HeroKind kind) => new HeroRecord
         {
             Name = kind == HeroKind.Lord ? HeroCatalog.NameOf(kind)
-                 : Given[_random.Next(Given.Length)] + " " + Homes[_random.Next(Homes.Length)],
+                 : Given[_data.Dice.Next(Given.Length)] + " " + Homes[_data.Dice.Next(Homes.Length)],
             Kind = kind,
-            Stubborn = _random.Next(3) == 0 || kind == HeroKind.Lord,
+            Stubborn = _data.Dice.Next(3) == 0 || kind == HeroKind.Lord,
         };
 
         /// <summary>Takes the next veteran off the list, or null.</summary>
         public HeroRecord CallBack()
         {
-            if (_waiting.Count == 0) return null;
+            if (_data.Waiting.Count == 0) return null;
 
-            var veteran = _waiting[0];
-            _waiting.RemoveAt(0);
+            var veteran = _data.Waiting[0];
+            _data.Waiting.RemoveAt(0);
             return veteran;
         }
 
@@ -107,19 +121,20 @@ namespace DK
 
             hero.Level = Mathf.Min(MaxLevel, hero.Level + 1);
             if (tormentor.HasValue) hero.Grudge = tormentor;
-            _waiting.Add(hero);
+            _data.Waiting.Add(hero);
 
-            _spread += loot;
-            Rumours += _spread / GoldPerRumour;
-            _spread %= GoldPerRumour;
+            _data.Spread += loot;
+            Rumours += _data.Spread / GoldPerRumour;
+            _data.Spread %= GoldPerRumour;
         }
     }
 
     /// <summary>Who is coming, settled before they come so that the player can be told.</summary>
+    [Serializable]
     public class WavePlan
     {
         public bool Lord;
-        public readonly List<HeroRecord> Members = new List<HeroRecord>();
+        public List<HeroRecord> Members = new List<HeroRecord>();
     }
 
     /// <summary>

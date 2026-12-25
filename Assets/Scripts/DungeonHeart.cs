@@ -20,9 +20,14 @@ namespace DK
         /// </summary>
         public const int DefaultHealth = 400;
 
-        public int MaxHealth { get; private set; } = DefaultHealth;
+        /// <summary>Everybody on the battlefield has a number, and there is only one heart.</summary>
+        public const int Number = 1;
 
-        public int Health { get; private set; } = DefaultHealth;
+        int ICombatant.Id => Number;
+
+        public int MaxHealth { get => _data.MaxHealth; private set => _data.MaxHealth = value; }
+
+        public int Health { get => _data.Health; private set => _data.Health = value; }
 
         public bool IsAlive => Health > 0;
 
@@ -32,9 +37,9 @@ namespace DK
         Side ICombatant.Side => Side.Dungeon;
 
         /// <summary>The heart's centre tile — what a besieger walks to.</summary>
-        public Vector2Int Cell => _cell;
+        public Vector2Int Cell => _data.Cell;
 
-        Vector2Int ICombatant.Cell => _cell;
+        Vector2Int ICombatant.Cell => _data.Cell;
 
         Vector3 ICombatant.Position => transform.position;
 
@@ -47,14 +52,17 @@ namespace DK
         public event Action<int, int> Damaged;
 
         Battlefield _battlefield;
-        Vector2Int _cell;
+        HeartData _data = new HeartData { Health = DefaultHealth, MaxHealth = DefaultHealth };
 
-        public void Configure(Battlefield battlefield, Vector2Int cell, int maxHealth)
+        public void Configure(Battlefield battlefield, Vector2Int cell, int maxHealth, HeartData data = null)
         {
             _battlefield = battlefield;
-            _cell = cell;
-            MaxHealth = Mathf.Max(1, maxHealth);
-            Health = MaxHealth;
+            _data = data ?? new HeartData();
+            if (_data.MaxHealth == 0)
+            {
+                _data.Cell = cell;
+                Health = MaxHealth = Mathf.Max(1, maxHealth);
+            }
 
             if (_battlefield != null) _battlefield.Register(this);
         }

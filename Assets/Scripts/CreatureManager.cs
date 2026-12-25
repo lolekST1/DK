@@ -86,32 +86,29 @@ namespace DK
         JobBoard _jobs;
         Larder _larder;
         Defences _defences;
-        System.Random _souls;
         Transform _root;
+        CreaturesData _data = new CreaturesData();
+        bool _bare;
 
         readonly List<CreatureAI> _creatures = new List<CreatureAI>();
-
-        float _spawnTimer;
-        float _paydayTimer;
-        int _spawnCounter;
 
         public IReadOnlyList<CreatureAI> Creatures => _creatures;
 
         public int CreatureCount => _creatures.Count;
 
         /// <summary>Gold the dungeon has paid out in wages over the run.</summary>
-        public int TotalWagesPaid { get; private set; }
+        public int TotalWagesPaid { get => _data.TotalWagesPaid; private set => _data.TotalWagesPaid = value; }
 
         /// <summary>How many wage payments the vault has failed to cover.</summary>
-        public int MissedPayments { get; private set; }
+        public int MissedPayments { get => _data.MissedPayments; private set => _data.MissedPayments = value; }
 
         /// <summary>Creatures that gave up and walked back out of the portal.</summary>
-        public int Departed { get; private set; }
+        public int Departed { get => _data.Departed; private set => _data.Departed = value; }
 
         /// <summary>Creatures killed defending the dungeon.</summary>
-        public int Fallen { get; private set; }
+        public int Fallen { get => _data.Fallen; private set => _data.Fallen = value; }
 
-        public float SecondsToPayday => Mathf.Max(0f, _paydayTimer);
+        public float SecondsToPayday => Mathf.Max(0f, _data.PaydayTimer);
 
         /// <summary>True once a dug route joins the portal to the heart.</summary>
         public bool PortalConnected { get; private set; }
@@ -130,12 +127,15 @@ namespace DK
 
         public void Configure(GridManager grid, RoomManager rooms, ResourceManager economy,
                               Battlefield battlefield, JobBoard jobs = null, Larder larder = null,
-                              Defences defences = null, System.Random souls = null)
+                              Defences defences = null, CreaturesData data = null)
         {
+            // Nobody gives a bare simulation souls: its checks count on every beetle being like the last.
+            _bare = data == null;
+            _data = data ?? new CreaturesData();
             _jobs = jobs;
             _larder = larder;
             _defences = defences;
-            _souls = souls;
+
             _grid = grid;
             _rooms = rooms;
             _economy = economy;
@@ -144,8 +144,19 @@ namespace DK
             _root = new GameObject("Creatures").transform;
             _root.SetParent(transform, false);
 
-            _paydayTimer = PaydayInterval;
-            _spawnTimer = SpawnInterval;
+            foreach (var saved in _data.All) _creatures.Add(Embody(saved));
+            if (_jobs != null) _jobs.WageBill = WageBill;
+            if (_data.Running) return;
+
+            _data.Running = true;
+            _data.PaydayTimer = PaydayInterval;
+            _data.SpawnTimer = SpawnInterval;
+        }
+
+        /// <summary>The second half of a load: who was fighting whom, once everybody is back.</summary>
+        public void Resume()
+        {
+            foreach (var creature in _creatures) creature.Resume();
         }
 
         void Update()
@@ -179,14 +190,14 @@ namespace DK
             {
                 // No mouths to feed, no clock running. Otherwise the first creature to arrive
                 // would be billed a fraction of a second later, which reads as a bug.
-                _paydayTimer = PaydayInterval;
+                _data.PaydayTimer = PaydayInterval;
                 return;
             }
 
-            _paydayTimer -= dt;
-            if (_paydayTimer > 0f) return;
+            _data.PaydayTimer -= dt;
+            if (_data.PaydayTimer > 0f) return;
 
-            _paydayTimer = PaydayInterval;
+            _data.PaydayTimer = PaydayInterval;
             RunPayday();
         }
 
@@ -226,14 +237,14 @@ namespace DK
             {
                 // Hold the timer at the full interval while blocked, so clearing the blocker
                 // does not instantly dump a creature the player did not see coming.
-                _spawnTimer = SpawnInterval;
+                _data.SpawnTimer = SpawnInterval;
                 return;
             }
 
-            _spawnTimer -= dt;
-            if (_spawnTimer > 0f) return;
+            _data.SpawnTimer -= dt;
+            if (_data.SpawnTimer > 0f) return;
 
-            _spawnTimer = SpawnInterval;
+            _data.SpawnTimer = SpawnInterval;
             Spawn();
         }
 
@@ -254,23 +265,29 @@ namespace DK
         bool IsPortalConnected() => _grid.IsConnectedToBase(_rooms.PortalCell);
 
         /// <summary>Puts one creature on the portal tile. Public so tests do not have to wait.</summary>
-        public CreatureAI Spawn()
+        public CreatureAI Spawn() => Welcome(NextKind, _rooms.PortalCell);
+
+        /// <summary>Takes one in wherever it is, whether there is a bed for it or not.</summary>
+        public CreatureAI Welcome(CreatureKind kind, Vector2Int cell)
         {
-            var creature = BuildCreature(_spawnCounter++, NextKind, _rooms.PortalCell);
+            var creature = Embody(null, kind, cell);
             _creatures.Add(creature);
+            _data.All.Add(creature.Store());
 
             CreatureArrived?.Invoke(creature);
             return creature;
         }
 
-        CreatureAI BuildCreature(int index, CreatureKind kind, Vector2Int cell)
+        /// <summary>One off a save, or somebody new when there is none.</summary>
+        CreatureAI Embody(CreatureData saved, CreatureKind kind = default, Vector2Int cell = default)
         {
-            var root = new GameObject($"Creature_{index}");
+            var root = new GameObject("Creature");
             root.transform.SetParent(_root, false);
 
             var creature = root.AddComponent<CreatureAI>();
             creature.Configure(_grid, _rooms, _battlefield, kind, cell, _jobs, _larder, _defences,
-                               _souls != null ? new Soul(_souls) : null);
+                               _bare || saved != null ? null : new Soul(_data.Souls), saved);
+            root.name = "Creature_" + creature.Id;
             return creature;
         }
 
@@ -284,6 +301,7 @@ namespace DK
                 if (creature == null)
                 {
                     _creatures.RemoveAt(i);
+                    _data.All.RemoveAt(i);
                     continue;
                 }
 
@@ -295,11 +313,12 @@ namespace DK
                 else Departed++;
 
                 _creatures.RemoveAt(i);
+                _data.All.RemoveAt(i);
 
                 // Give the lair back now rather than leaving it to OnDestroy: Unity does not
                 // destroy the object until the end of the frame, and a lair that stays
                 // occupied until then can block the very next arrival check.
-                if (_rooms != null) _rooms.UnregisterWorker(creature);
+                if (_rooms != null) _rooms.UnregisterWorker(creature.Id);
 
                 CreatureLeft?.Invoke(creature, reason);
                 Destroy(creature.gameObject);

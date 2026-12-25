@@ -15,26 +15,31 @@ namespace DK
     }
 
     /// <summary>One door or trap standing on one tile.</summary>
+    [Serializable]
     public class Defence : ICombatant
     {
-        public DefenceKind Kind { get; internal set; }
-        public Vector2Int Cell { get; internal set; }
-        public Vector3 Position { get; internal set; }
+        public int Number;
+        public DefenceKind Kind;
+        public Vector2Int Tile;
+        public Vector3 Place;
 
         /// <summary>Doors only.</summary>
-        public int Health { get; internal set; }
+        public int Health;
 
         /// <summary>Traps only: how many more times it can go off before it needs new parts.</summary>
-        public int Charges { get; internal set; }
+        public int Charges;
 
         /// <summary>Doors only: which way the passage through it runs.</summary>
-        public bool AlongX { get; internal set; }
+        public bool AlongX;
 
         /// <summary>Counts up every time a trap goes off, so the view can show each one.</summary>
-        public int Sprung { get; internal set; }
+        public int Sprung;
 
-        internal float Cooldown;
+        public float Cooldown;
 
+        public int Id => Number;
+        public Vector2Int Cell => Tile;
+        public Vector3 Position => Place;
         public Side Side => Side.Dungeon;
         public bool IsAlive => !IsDoor || Health > 0;
         public bool IsStructure => true;
@@ -85,10 +90,10 @@ namespace DK
         Workshop _workshop;
         Research _research;
 
-        readonly List<Defence> _pieces = new List<Defence>();
+        DefencesData _data = new DefencesData();
         readonly Dictionary<Vector2Int, Defence> _at = new Dictionary<Vector2Int, Defence>();
 
-        public IReadOnlyList<Defence> Pieces => _pieces;
+        public IReadOnlyList<Defence> Pieces => _data.Pieces;
 
         public event Action<Defence> Placed;
         public event Action<Defence> Triggered;
@@ -116,7 +121,7 @@ namespace DK
         }
 
         public void Configure(GridManager grid, RoomManager rooms, ResourceManager economy, Battlefield battlefield,
-                              Workshop workshop, Research research)
+                              Workshop workshop, Research research, DefencesData data = null)
         {
             _grid = grid;
             _rooms = rooms;
@@ -124,6 +129,8 @@ namespace DK
             _battlefield = battlefield;
             _workshop = workshop;
             _research = research;
+            _data = data ?? new DefencesData();
+            foreach (var piece in _data.Pieces) Stand(piece);
             rooms.Vetoes.Add((cell, _) => At(cell) != null ? T("there is a " + Get(At(cell).Kind).Name.ToLowerInvariant() + " here", IsDoor(At(cell).Kind) ? "to pole zajmują drzwi" : "to pole zajmuje pułapka") : null);
         }
 
@@ -177,19 +184,25 @@ namespace DK
 
             var piece = new Defence
             {
+                Number = _grid.NewId(),
                 Kind = kind,
-                Cell = cell,
-                Position = _grid.CellToWorld(cell),
+                Tile = cell,
+                Place = _grid.CellToWorld(cell),
                 Health = entry.Health,
                 Charges = entry.Charges,
                 AlongX = alongX,
-                Struck = OnStruck,
             };
-            _pieces.Add(piece);
-            _at[cell] = piece;
-            if (piece.IsDoor) _battlefield.Register(piece);
+            _data.Pieces.Add(piece);
+            Stand(piece);
             Placed?.Invoke(piece);
             return true;
+        }
+
+        void Stand(Defence piece)
+        {
+            piece.Struck = OnStruck;
+            _at[piece.Cell] = piece;
+            if (piece.IsDoor) _battlefield.Register(piece);
         }
 
         /// <summary>Half the gold back. The parts are gone.</summary>
@@ -213,7 +226,7 @@ namespace DK
 
         void Remove(Defence piece, bool byHero)
         {
-            _pieces.Remove(piece);
+            _data.Pieces.Remove(piece);
             _at.Remove(piece.Cell);
             _battlefield.Unregister(piece);
             Removed?.Invoke(piece, byHero);
@@ -228,9 +241,9 @@ namespace DK
             float dt = Time.deltaTime;
             bool raid = _battlefield.CountOf(Side.Hero) > 0;
 
-            for (int i = _pieces.Count - 1; i >= 0; i--)
+            for (int i = _data.Pieces.Count - 1; i >= 0; i--)
             {
-                var trap = _pieces[i];
+                var trap = _data.Pieces[i];
                 if (trap.IsDoor) continue;
 
                 trap.Cooldown = Mathf.Max(0f, trap.Cooldown - dt);
@@ -243,8 +256,16 @@ namespace DK
 
         void Rearm(Defence trap)
         {
-            if (trap.Cooldown > 0f || !_workshop.TryUse(1)) return;
+            if (trap.Cooldown > 0f || !(trap.Kind == DefenceKind.FireTrap && ByLava(trap.Cell)) && !_workshop.TryUse(1)) return;
             trap.Charges = Get(trap.Kind).Charges;
+        }
+
+        bool ByLava(Vector2Int cell)
+        {
+            foreach (var side in Sides)
+                if (_grid.GetTileState(cell.x + side.x, cell.y + side.y) == TileState.Lava) return true;
+
+            return false;
         }
 
         void Trigger(Defence trap)
@@ -297,7 +318,7 @@ namespace DK
                 float t = i / (float)steps;
                 var cell = new Vector2Int(Mathf.FloorToInt(from.x + (to.x - from.x) * t + 0.5f),
                                           Mathf.FloorToInt(from.y + (to.y - from.y) * t + 0.5f));
-                if (!grid.IsWalkable(cell)) return false;
+                if (!grid.IsOpen(cell.x, cell.y)) return false;
                 if (defences != null && defences.At(cell) is Defence piece && piece.IsDoor) return false;
             }
 

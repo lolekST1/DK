@@ -47,6 +47,13 @@ namespace DK
             game.Grid.GemsChipped += OnGems;
             game.Research.Learned += _ => sound.Play(Sfx.Learned, 0.8f);
             game.Workshop.PartMade += () => sound.Play(Sfx.Build, 0.25f);
+            game.Heroes.DugThrough += OnDugThrough;
+            game.Dungeon.Discoveries.Opened += OnFind;
+            game.Incidents.Begun += () => sound.Play(game.Incidents.Current == IncidentKind.CaveIn ? Sfx.Rubble : Sfx.Portal, 0.8f);
+
+            // A loaded run comes with everybody in it, and nobody makes an entrance.
+            foreach (var creature in game.Creatures.Creatures) Embody(creature);
+            foreach (var hero in game.Heroes.Heroes) Embody(hero);
 
             BuildBars();
         }
@@ -92,6 +99,9 @@ namespace DK
 
         void OnDug(int x, int z, TileState was)
         {
+            // Bridged, not dug.
+            if (was == TileState.Water) return;
+
             var at = At(x, z) + Vector3.up * 0.4f;
             _fx.Burst(FxKind.Chips, at, 16, Stone * 0.75f, 2.4f, 0.12f, 1.0f, 0.5f, 0.35f);
             _fx.Burst(FxKind.Dust, at, 9, new Color(0.30f, 0.25f, 0.21f, 0.5f), 0.9f, 0.5f, 1.5f, 0.15f, 0.35f);
@@ -146,17 +156,54 @@ namespace DK
             _sound.Play(steel ? Sfx.Clash : Sfx.Thud, at, 0.75f);
         }
 
+        ActorView Embody(HeroAI hero) => ActorView.Create(hero, Models.Of(hero.Kind), transform, _fx, Color.clear);
+
+        ActorView Embody(CreatureAI creature) => ActorView.Create(creature, Models.Of(creature.Kind), transform, _fx, Color.clear);
+
         void OnRaid(HeroAI hero)
         {
-            var at = At(_game.Rooms.HeroGateCell.x, _game.Rooms.HeroGateCell.y);
+            var at = hero.transform.position;
             bool lord = hero.Kind == HeroKind.Lord;
-            ActorView.Create(hero, Models.Of(hero.Kind), transform, _fx, Color.clear);
+            Embody(hero);
 
             _light.Flash(at + Vector3.up, new Color(2.5f, 4f, 7f), 6f, 1.1f);
             _fx.Ring(at, 3.5f, new Color(0.8f, 1.5f, 3f, 1f), 0.9f);
             _fx.Burst(FxKind.Motes, at + Vector3.up * 0.6f, 22, new Color(0.6f, 1.2f, 2.6f, 1f), 1.7f, 0.1f, 1.1f, 0.6f, 0.4f);
             _sound.Play(Sfx.Alarm);
             if (lord) _game.Rig.Shake(0.35f);
+        }
+
+        void OnDugThrough(Vector2Int cell)
+        {
+            var at = At(cell.x, cell.y);
+            _fx.Burst(FxKind.Dust, at + Vector3.up * 0.4f, 24, new Color(0.35f, 0.30f, 0.26f, 0.6f), 1.8f, 0.35f, 1.3f, 0.5f, 0.6f);
+            _sound.Play(Sfx.Rubble, at);
+            _sound.Play(Sfx.Alarm);
+        }
+
+        void OnFind(Find find)
+        {
+            var at = At(find.Cell.x, find.Cell.y);
+            _light.Flash(at + Vector3.up, new Color(5f, 3.6f, 1.4f), 5f, 1.2f);
+            _fx.Ring(at + Vector3.up * 0.1f, 2.6f, new Color(2.2f, 1.6f, 0.6f, 1f), 0.9f);
+            _sound.Play(Sfx.Learned, at);
+        }
+
+        float _dust;
+
+        /// <summary>A roof about to come down says so, right where it will.</summary>
+        void ShakeDust()
+        {
+            _dust -= Time.deltaTime;
+            if (_dust > 0f) return;
+            _dust = 0.12f;
+
+            foreach (var cell in _game.Incidents.Cells)
+            {
+                var at = At(cell.x, cell.y) + new Vector3(Random.Range(-0.4f, 0.4f), 1.1f, Random.Range(-0.4f, 0.4f));
+                _fx.Burst(FxKind.Dust, at, 1, new Color(0.55f, 0.46f, 0.38f, 0.5f), 0.2f, 0.22f, 1.1f, -0.9f, 0.2f);
+                if (Random.value < 0.3f) _fx.Ring(At(cell.x, cell.y) + Vector3.up * 0.05f, 0.7f, new Color(1.6f, 0.5f, 0.15f, 1f), 0.5f);
+            }
         }
 
         void OnHeroGone(HeroAI hero, bool killed, int loot)
@@ -169,9 +216,9 @@ namespace DK
 
         void OnCreatureArrived(CreatureAI creature)
         {
-            ActorView.Create(creature, Models.Of(creature.Kind), transform, _fx, Color.clear);
+            Embody(creature);
 
-            var at = At(_game.Rooms.PortalCell.x, _game.Rooms.PortalCell.y);
+            var at = creature.transform.position;
             _light.Flash(at + Vector3.up, new Color(3f, 0.9f, 6f), 5f, 1f);
             _fx.Ring(at + Vector3.up * 0.15f, 3f, new Color(1.5f, 0.5f, 3f, 1f), 0.8f);
             _fx.Burst(FxKind.Motes, at + Vector3.up * 0.4f, 20, new Color(1.1f, 0.4f, 2.4f, 1f), 1.6f, 0.1f, 1.2f, 0.8f, 0.5f);
@@ -259,6 +306,7 @@ namespace DK
         /// <summary>All of them in one mesh, remade every frame: a dozen quads, one draw.</summary>
         void LateUpdate()
         {
+            ShakeDust();
             _sound.Dread = Mathf.MoveTowards(_sound.Dread,
                 _game.Heroes.LordSent && !_game.Director.Finished ? 1f : _game.Heroes.HeroCount > 0 ? 0.5f : 0f,
                 Time.unscaledDeltaTime * 0.4f);

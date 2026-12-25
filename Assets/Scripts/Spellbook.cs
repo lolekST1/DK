@@ -37,17 +37,16 @@ namespace DK
         Research _research;
         Func<int> _impCount;
         Action<Vector2Int> _summonImp;
-
-        readonly float[] _cooldowns = new float[All.Length];
-        int _startingImps;
+        SpellData _data = new SpellData();
 
         /// <summary>Raised when a spell goes off, with the tile it was aimed at.</summary>
         public event Action<Spell, Vector2Int> WasCast;
 
         public void Configure(GridManager grid, ResourceManager economy, HeroManager heroes,
                               CreatureManager creatures, Exploration exploration,
-                              Func<int> impCount, Action<Vector2Int> summonImp, Research research = null)
+                              Func<int> impCount, Action<Vector2Int> summonImp, Research research = null, SpellData data = null)
         {
+            _data = data ?? new SpellData();
             _research = research;
             _grid = grid;
             _economy = economy;
@@ -56,13 +55,13 @@ namespace DK
             _exploration = exploration;
             _impCount = impCount;
             _summonImp = summonImp;
-            _startingImps = impCount();
+            if (_data.StartingImps < 0) _data.StartingImps = impCount();
         }
 
         void Update()
         {
-            for (int i = 0; i < _cooldowns.Length; i++)
-                _cooldowns[i] = Mathf.Max(0f, _cooldowns[i] - Time.deltaTime);
+            for (int i = 0; i < _data.Cooldowns.Length; i++)
+                _data.Cooldowns[i] = Mathf.Max(0f, _data.Cooldowns[i] - Time.deltaTime);
         }
 
         /// <summary>Each extra imp costs more than the last, so a crew is bought and not farmed.</summary>
@@ -73,7 +72,7 @@ namespace DK
                 case Spell.Lightning: return 60;
                 case Spell.Heal: return 50;
                 case Spell.Rally: return 30;
-                default: return 150 + 50 * Mathf.Max(0, _impCount() - _startingImps);
+                default: return 150 + 50 * Mathf.Max(0, _impCount() - _data.StartingImps);
             }
         }
 
@@ -81,7 +80,7 @@ namespace DK
             spell == Spell.Lightning ? 3f : spell == Spell.Heal ? 5f : spell == Spell.Rally ? 12f : 2f;
 
         /// <summary>1 straight after casting, 0 when ready.</summary>
-        public float CooldownLeft(Spell spell) => _cooldowns[(int)spell] / CooldownOf(spell);
+        public float CooldownLeft(Spell spell) => _data.Cooldowns[(int)spell] / CooldownOf(spell);
 
         /// <summary>Whether it could be cast here, and why not when it could not.</summary>
         public bool CanCast(Spell spell, Vector2Int cell, out string reason)
@@ -89,7 +88,7 @@ namespace DK
             if (_research != null && Research.Needs(spell, out var topic) && !_research.Knows(topic)) reason = T("the library has not worked it out yet", "biblioteka jeszcze tego nie opracowała");
             else if (_exploration != null && !_exploration.IsExplored(cell)) reason = T("cannot see into the dark", "ciemność niczego nie zdradza");
             else if (!_grid.IsConnectedToBase(cell)) reason = T("needs dug-out floor", "tu trzeba najpierw wykopać podłogę");
-            else if (_cooldowns[(int)spell] > 0f) reason = T("still recovering", "czar jeszcze nie odzyskał mocy");
+            else if (_data.Cooldowns[(int)spell] > 0f) reason = T("still recovering", "czar jeszcze nie odzyskał mocy");
             else if (spell == Spell.SummonImp && _impCount() >= MaxImps) reason = T("the crew is as large as it gets", "więcej chochlików już się nie zmieści");
             else if (_economy.Gold < CostOf(spell)) reason = T($"needs {CostOf(spell)} gold", $"potrzeba {CostOf(spell)} sztuk złota");
             else reason = null;
@@ -101,7 +100,7 @@ namespace DK
         {
             if (!CanCast(spell, cell, out _) || !_economy.TrySpend(CostOf(spell))) return false;
 
-            _cooldowns[(int)spell] = CooldownOf(spell);
+            _data.Cooldowns[(int)spell] = CooldownOf(spell);
 
             switch (spell)
             {

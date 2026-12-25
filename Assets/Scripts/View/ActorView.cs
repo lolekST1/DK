@@ -57,6 +57,9 @@ namespace DK
             view._imp = source as ImpAI;
             view._creature = source as CreatureAI;
             view._hero = source as HeroAI;
+            // One off a save has swung before, and is not to be seen doing it all again.
+            view._seenSwings = view._creature != null ? view._creature.Swings : view._hero != null ? view._hero.Swings : 0;
+            view._seenPrayers = view._hero != null ? view._hero.Prayers : 0;
             view._kind = kind;
             view._fx = fx;
             view._tint = tint;

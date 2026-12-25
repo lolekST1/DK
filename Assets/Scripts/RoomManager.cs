@@ -10,8 +10,8 @@ namespace DK
     /// rooms, how much gold each storage tile holds, and which imp sleeps where.
     ///
     /// Terrain stays <see cref="GridManager"/>'s job. A room only ever exists on a tile that
-    /// is already <see cref="TileState.Dug"/>, and dug tiles never revert, so the two layers
-    /// never have to reconcile.
+    /// is already <see cref="TileState.Dug"/>, and a roof never comes down on a room, so the two
+    /// layers never have to reconcile.
     ///
     /// Gold does not teleport into a counter any more: an imp carries what it mined here and
     /// drops it on a storage tile, so the vault is a physical place with a physical limit.
@@ -28,10 +28,9 @@ namespace DK
         public const int HeartRadius = 1;
 
         GridManager _grid;
+        RoomData _data = new RoomData();
 
-        RoomType[,] _rooms;
-        int[,] _stored;
-
+        // Worked out from the rooms, and never saved.
         readonly List<Vector2Int> _storageTiles = new List<Vector2Int>();
 
         // By room, in the order they were built.
@@ -44,31 +43,33 @@ namespace DK
             return lists;
         }
 
-        // Lair ownership is two-way so selling a tile can evict exactly one imp.
-        readonly Dictionary<Vector2Int, object> _lairOwner = new Dictionary<Vector2Int, object>();
-        readonly Dictionary<object, Vector2Int> _workerLair = new Dictionary<object, Vector2Int>();
-        readonly Dictionary<object, Vector2Int> _workerFallback = new Dictionary<object, Vector2Int>();
+        // Who goes by which number, where they stand when they have no lair, and which lair
+        // is theirs: the way back from the owners written on the tiles.
+        readonly Dictionary<int, object> _workers = new Dictionary<int, object>();
+        readonly Dictionary<int, Vector2Int> _workerFallback = new Dictionary<int, Vector2Int>();
+        readonly Dictionary<int, Vector2Int> _workerLair = new Dictionary<int, Vector2Int>();
 
-        int _gold;
         int _capacity;
 
         /// <summary>Gold sitting in storage right now.</summary>
-        public int StoredGold => _gold;
+        public int StoredGold => _data.Gold;
 
         /// <summary>Total gold every storage tile could hold.</summary>
         public int StorageCapacity => _capacity;
 
-        public int FreeCapacity => Mathf.Max(0, _capacity - _gold);
+        public int FreeCapacity => Mathf.Max(0, _capacity - _data.Gold);
+
+        public GridManager Grid => _grid;
 
         public Vector2Int HeartCell => _grid != null ? _grid.BaseCell : default;
 
         /// <summary>Where creatures walk in. Only meaningful once <see cref="HasPortal"/>.</summary>
-        public Vector2Int PortalCell { get; private set; }
+        public Vector2Int PortalCell { get => _data.PortalCell; private set => _data.PortalCell = value; }
 
         public bool HasPortal => CountOf(RoomType.Portal) > 0;
 
         /// <summary>Where heroes come in. Only meaningful once <see cref="HasHeroGate"/>.</summary>
-        public Vector2Int HeroGateCell { get; private set; }
+        public Vector2Int HeroGateCell { get => _data.HeroGateCell; private set => _data.HeroGateCell = value; }
 
         public bool HasHeroGate => CountOf(RoomType.HeroGate) > 0;
 
@@ -90,25 +91,55 @@ namespace DK
 
         // ---------------------------------------------------------------- setup
 
-        public void Configure(GridManager grid)
+        public void Configure(GridManager grid, RoomData data = null)
         {
             _grid = grid;
+            _data = data ?? new RoomData();
 
-            _rooms = new RoomType[grid.Width, grid.Depth];
-            _stored = new int[grid.Width, grid.Depth];
+            if (_data.Rooms.Length > 0)
+            {
+                Resume();
+                return;
+            }
+
+            int count = grid.Width * grid.Depth;
+            _data.Rooms = new RoomType[count];
+            _data.Stored = new int[count];
+            _data.LairOwner = new int[count];
+            _data.Inherited = new bool[count];
             BuildHeart();
+        }
+
+        void Resume()
+        {
+            foreach (var cell in _data.Built)
+            {
+                int index = _grid.Index(cell);
+                var type = _data.Rooms[index];
+                _tiles[(int)type].Add(cell);
+                if (_data.LairOwner[index] != 0) _workerLair[_data.LairOwner[index]] = cell;
+
+                if (RoomCatalog.CapacityOf(type) == 0) continue;
+                _storageTiles.Add(cell);
+                _capacity += RoomCatalog.CapacityOf(type);
+            }
+        }
+
+        /// <summary>A room nobody paid for: what the map comes with, and what somebody left behind.</summary>
+        public void Inherit(Vector2Int centre, int radius, RoomType type)
+        {
+            for (int x = centre.x - radius; x <= centre.x + radius; x++)
+            for (int z = centre.y - radius; z <= centre.y + radius; z++)
+            {
+                if (!_grid.IsWalkable(x, z) || GetRoom(x, z) != RoomType.None) continue;
+                SetRoom(x, z, type);
+                _data.Inherited[_grid.Index(x, z)] = true;
+            }
         }
 
         void BuildHeart()
         {
-            var centre = _grid.BaseCell;
-
-            for (int x = centre.x - HeartRadius; x <= centre.x + HeartRadius; x++)
-            for (int z = centre.y - HeartRadius; z <= centre.y + HeartRadius; z++)
-            {
-                if (!_grid.IsWalkable(x, z)) continue;
-                SetRoom(x, z, RoomType.DungeonHeart);
-            }
+            Inherit(_grid.BaseCell, HeartRadius, RoomType.DungeonHeart);
 
             // Seed capital lives in the heart like everything else, so the HUD reads honestly
             // from the very first frame.
@@ -121,13 +152,7 @@ namespace DK
         /// </summary>
         public void BuildPortal(Vector2Int centre, int radius)
         {
-            for (int x = centre.x - radius; x <= centre.x + radius; x++)
-            for (int z = centre.y - radius; z <= centre.y + radius; z++)
-            {
-                if (!_grid.IsWalkable(x, z)) continue;
-                SetRoom(x, z, RoomType.Portal);
-            }
-
+            Inherit(centre, radius, RoomType.Portal);
             if (!HasPortal) return;
 
             PortalCell = _grid.IsWalkable(centre.x, centre.y) ? centre : TilesOf(RoomType.Portal)[0];
@@ -139,13 +164,7 @@ namespace DK
         /// </summary>
         public void BuildHeroGate(Vector2Int centre, int radius)
         {
-            for (int x = centre.x - radius; x <= centre.x + radius; x++)
-            for (int z = centre.y - radius; z <= centre.y + radius; z++)
-            {
-                if (!_grid.IsWalkable(x, z)) continue;
-                SetRoom(x, z, RoomType.HeroGate);
-            }
-
+            Inherit(centre, radius, RoomType.HeroGate);
             if (!HasHeroGate) return;
 
             HeroGateCell = _grid.IsWalkable(centre.x, centre.y) ? centre : TilesOf(RoomType.HeroGate)[0];
@@ -154,7 +173,7 @@ namespace DK
         // ---------------------------------------------------------------- queries
 
         public RoomType GetRoom(int x, int z) =>
-            _rooms != null && _grid.InBounds(x, z) ? _rooms[x, z] : RoomType.None;
+            _grid != null && _grid.InBounds(x, z) ? _data.Rooms[_grid.Index(x, z)] : RoomType.None;
 
         public RoomType GetRoom(Vector2Int cell) => GetRoom(cell.x, cell.y);
 
@@ -163,7 +182,12 @@ namespace DK
         public int CountOf(RoomType type) => _tiles[(int)type].Count;
 
         public int GetStoredGold(int x, int z) =>
-            _stored != null && _grid.InBounds(x, z) ? _stored[x, z] : 0;
+            _grid != null && _grid.InBounds(x, z) ? _data.Stored[_grid.Index(x, z)] : 0;
+
+        int StoredAt(Vector2Int cell) => _data.Stored[_grid.Index(cell)];
+
+        /// <summary>Tiles that can hold gold, in the order they were built.</summary>
+        public IReadOnlyList<Vector2Int> StorageTiles => _storageTiles;
 
         /// <summary>Whether the player could paint this room here, and why not when they cannot.</summary>
         public bool CanBuild(int x, int z, RoomType type, out string reason)
@@ -182,15 +206,16 @@ namespace DK
                 return false;
             }
 
-            if (!_grid.IsWalkable(x, z))
+            if (type == RoomType.Bridge ? !CanBridge(x, z) : !_grid.IsWalkable(x, z))
             {
-                reason = T("needs dug-out floor", "tu trzeba najpierw wykopać podłogę");
+                reason = type == RoomType.Bridge ? T("a bridge goes over water, starting from the bank", "most stawia się na wodzie, zaczynając od brzegu")
+                                                 : T("needs dug-out floor", "tu trzeba najpierw wykopać podłogę");
                 return false;
             }
 
-            if (_rooms[x, z] != RoomType.None)
+            if (GetRoom(x, z) != RoomType.None)
             {
-                reason = T($"already {RoomCatalog.NameOf(_rooms[x, z])}", $"to miejsce jest już zajęte ({RoomCatalog.NameOf(_rooms[x, z]).ToLowerInvariant()})");
+                reason = T($"already {RoomCatalog.NameOf(GetRoom(x, z))}", $"to miejsce jest już zajęte ({RoomCatalog.NameOf(GetRoom(x, z)).ToLowerInvariant()})");
                 return false;
             }
 
@@ -200,7 +225,7 @@ namespace DK
                 if (reason != null) return false;
             }
 
-            if (_gold < entry.CostPerTile)
+            if (_data.Gold < entry.CostPerTile)
             {
                 reason = T($"needs {entry.CostPerTile} gold", $"potrzeba {entry.CostPerTile} sztuk złota");
                 return false;
@@ -212,11 +237,18 @@ namespace DK
 
         public bool CanBuild(int x, int z, RoomType type) => CanBuild(x, z, type, out _);
 
-        /// <summary>Whether this tile holds a room the player is allowed to tear out.</summary>
+        bool CanBridge(int x, int z) => _grid.GetTileState(x, z) == TileState.Water &&
+            (_grid.IsConnectedToBase(x + 1, z) || _grid.IsConnectedToBase(x - 1, z) ||
+             _grid.IsConnectedToBase(x, z + 1) || _grid.IsConnectedToBase(x, z - 1));
+
+        /// <summary>
+        /// Whether this tile holds a room the player is allowed to tear out. A bridge stays: it
+        /// would drop whoever is on it, and the way it opened is meant to be a decision.
+        /// </summary>
         public bool CanSell(int x, int z)
         {
             var type = GetRoom(x, z);
-            return type != RoomType.None && RoomCatalog.Get(type).PlayerBuildable;
+            return type != RoomType.None && type != RoomType.Bridge && RoomCatalog.Get(type).PlayerBuildable;
         }
 
         // ---------------------------------------------------------------- building
@@ -227,6 +259,7 @@ namespace DK
             if (!CanBuild(x, z, type, out _)) return false;
             if (!TryWithdraw(RoomCatalog.CostOf(type))) return false;
 
+            if (type == RoomType.Bridge) _grid.Bridge(x, z);
             SetRoom(x, z, type);
             return true;
         }
@@ -241,15 +274,14 @@ namespace DK
             lost = 0;
             if (!CanSell(x, z)) return false;
 
-            var type = _rooms[x, z];
+            var type = GetRoom(x, z);
 
-            int loose = _stored[x, z];
-            _stored[x, z] = 0;
-            _gold -= loose;
+            int loose = GetStoredGold(x, z);
+            _data.Stored[_grid.Index(x, z)] = 0;
+            _data.Gold -= loose;
 
+            int owed = loose + (_data.Inherited[_grid.Index(x, z)] ? 0 : RoomCatalog.RefundOf(type));
             SetRoom(x, z, RoomType.None);
-
-            int owed = loose + RoomCatalog.RefundOf(type);
             lost = owed - DepositAnywhere(owed);
             return true;
         }
@@ -259,7 +291,7 @@ namespace DK
         void SetRoom(int x, int z, RoomType type)
         {
             var cell = new Vector2Int(x, z);
-            var previous = _rooms[x, z];
+            var previous = GetRoom(x, z);
             if (previous == type) return;
 
             if (RoomCatalog.CapacityOf(previous) > 0)
@@ -270,7 +302,10 @@ namespace DK
 
             if (previous == RoomType.Lair) ReleaseLair(cell);
 
-            _rooms[x, z] = type;
+            _data.Rooms[_grid.Index(x, z)] = type;
+            _data.Inherited[_grid.Index(x, z)] = false;
+            _data.Built.Remove(cell);
+            if (type != RoomType.None) _data.Built.Add(cell);
 
             if (RoomCatalog.CapacityOf(type) > 0)
             {
@@ -293,13 +328,12 @@ namespace DK
         {
             if (amount <= 0 || !_grid.InBounds(cell.x, cell.y)) return 0;
 
-            int capacity = RoomCatalog.CapacityOf(_rooms[cell.x, cell.y]);
-            int free = capacity - _stored[cell.x, cell.y];
+            int free = RoomCatalog.CapacityOf(GetRoom(cell)) - StoredAt(cell);
             if (free <= 0) return 0;
 
             int put = Mathf.Min(free, amount);
-            _stored[cell.x, cell.y] += put;
-            _gold += put;
+            _data.Stored[_grid.Index(cell)] += put;
+            _data.Gold += put;
 
             TileGoldChanged?.Invoke(cell.x, cell.y);
             RaiseStorageChanged();
@@ -325,7 +359,7 @@ namespace DK
         public bool TryWithdraw(int amount)
         {
             if (amount <= 0) return true;
-            if (_gold < amount) return false;
+            if (_data.Gold < amount) return false;
 
             // Treasuries drain before the heart: the heart is the reserve of last resort, so a
             // player who built a vault does not find their starting capital gone first.
@@ -333,7 +367,7 @@ namespace DK
             left = DrainTiles(left, heart: false);
             left = DrainTiles(left, heart: true);
 
-            _gold -= amount - left;
+            _data.Gold -= amount - left;
             RaiseStorageChanged();
             return left == 0;
         }
@@ -343,13 +377,13 @@ namespace DK
             for (int i = 0; i < _storageTiles.Count && amount > 0; i++)
             {
                 var cell = _storageTiles[i];
-                bool isHeart = _rooms[cell.x, cell.y] == RoomType.DungeonHeart;
+                bool isHeart = GetRoom(cell) == RoomType.DungeonHeart;
                 if (isHeart != heart) continue;
 
-                int taken = Mathf.Min(_stored[cell.x, cell.y], amount);
+                int taken = Mathf.Min(StoredAt(cell), amount);
                 if (taken == 0) continue;
 
-                _stored[cell.x, cell.y] -= taken;
+                _data.Stored[_grid.Index(cell)] -= taken;
                 amount -= taken;
                 TileGoldChanged?.Invoke(cell.x, cell.y);
             }
@@ -369,7 +403,7 @@ namespace DK
             for (int i = 0; i < _storageTiles.Count; i++)
             {
                 var candidate = _storageTiles[i];
-                if (_stored[candidate.x, candidate.y] >= RoomCatalog.CapacityOf(_rooms[candidate.x, candidate.y]))
+                if (StoredAt(candidate) >= RoomCatalog.CapacityOf(GetRoom(candidate)))
                     continue;
 
                 int distance = Mathf.Abs(candidate.x - from.x) + Mathf.Abs(candidate.y - from.y);
@@ -390,7 +424,7 @@ namespace DK
             for (int i = 0; i < _storageTiles.Count; i++)
             {
                 var candidate = _storageTiles[i];
-                if (_stored[candidate.x, candidate.y] < RoomCatalog.CapacityOf(_rooms[candidate.x, candidate.y]))
+                if (StoredAt(candidate) < RoomCatalog.CapacityOf(GetRoom(candidate)))
                     result.Add(candidate);
             }
 
@@ -399,33 +433,34 @@ namespace DK
                 .CompareTo(Mathf.Abs(b.x - from.x) + Mathf.Abs(b.y - from.y)));
         }
 
-        void RaiseStorageChanged() => StorageChanged?.Invoke(_gold, _capacity);
+        void RaiseStorageChanged() => StorageChanged?.Invoke(_data.Gold, _capacity);
 
         // ---------------------------------------------------------------- lairs
 
         /// <summary>Tells the dungeon a creature exists, and where it stands when it has no lair.</summary>
-        public void RegisterWorker(object worker, Vector2Int fallbackHome)
+        public void RegisterWorker(int id, object worker, Vector2Int fallbackHome)
         {
-            _workerFallback[worker] = fallbackHome;
+            _workers[id] = worker;
+            _workerFallback[id] = fallbackHome;
         }
 
-        public void UnregisterWorker(object worker)
+        public void UnregisterWorker(int id)
         {
-            if (_workerLair.TryGetValue(worker, out var cell))
-            {
-                _lairOwner.Remove(cell);
-                _workerLair.Remove(worker);
-            }
+            if (_workerLair.TryGetValue(id, out var cell)) ReleaseLair(cell);
 
-            _workerFallback.Remove(worker);
+            _workers.Remove(id);
+            _workerFallback.Remove(id);
         }
+
+        /// <summary>Whoever goes by this number and still lives here, or null.</summary>
+        public object Worker(int id) => _workers.TryGetValue(id, out var worker) ? worker : null;
 
         /// <summary>
         /// Where this creature rests. Claims a free lair tile on the way if it has none, so
         /// building a lair is enough to move somebody in — there is no assignment step. One it
         /// likes if there is one, otherwise whatever there is.
         /// </summary>
-        public Vector2Int HomeFor(object worker, Func<Vector2Int, bool> suits = null)
+        public Vector2Int HomeFor(int worker, Func<Vector2Int, bool> suits = null)
         {
             if (_workerLair.TryGetValue(worker, out var lair))
             {
@@ -438,13 +473,13 @@ namespace DK
             return _workerFallback.TryGetValue(worker, out var fallback) ? fallback : _grid.BaseCell;
         }
 
-        bool TryClaimLair(object worker, Func<Vector2Int, bool> suits)
+        bool TryClaimLair(int worker, Func<Vector2Int, bool> suits)
         {
             foreach (var cell in TilesOf(RoomType.Lair))
             {
-                if (_lairOwner.ContainsKey(cell) || suits != null && !suits(cell)) continue;
+                if (OwnerAt(cell) != 0 || suits != null && !suits(cell)) continue;
 
-                _lairOwner[cell] = worker;
+                _data.LairOwner[_grid.Index(cell)] = worker;
                 _workerLair[worker] = cell;
                 return true;
             }
@@ -453,20 +488,22 @@ namespace DK
         }
 
         /// <summary>Swaps a bad lair for a free one that suits. False when there is none.</summary>
-        public bool TryMoveHome(object worker, Func<Vector2Int, bool> suits)
+        public bool TryMoveHome(int worker, Func<Vector2Int, bool> suits)
         {
             if (!_workerLair.TryGetValue(worker, out var old) || !TryClaimLair(worker, suits)) return false;
 
-            _lairOwner.Remove(old);
+            _data.LairOwner[_grid.Index(old)] = 0;
             return true;
         }
 
         /// <summary>True once this creature owns a lair tile to sleep in.</summary>
-        public bool HasLair(object worker) =>
+        public bool HasLair(int worker) =>
             _workerLair.TryGetValue(worker, out var cell) && GetRoom(cell) == RoomType.Lair;
 
         /// <summary>Whoever sleeps on this tile, or null.</summary>
-        public object LairOwner(Vector2Int cell) => _lairOwner.TryGetValue(cell, out var owner) ? owner : null;
+        public object LairOwner(Vector2Int cell) => Worker(OwnerAt(cell));
+
+        int OwnerAt(Vector2Int cell) => _grid.InBounds(cell.x, cell.y) ? _data.LairOwner[_grid.Index(cell)] : 0;
 
         public int LairCount => CountOf(RoomType.Lair);
 
@@ -480,7 +517,7 @@ namespace DK
             {
                 int free = 0;
                 foreach (var cell in TilesOf(RoomType.Lair))
-                    if (!_lairOwner.ContainsKey(cell)) free++;
+                    if (OwnerAt(cell) == 0) free++;
 
                 return free;
             }
@@ -488,10 +525,10 @@ namespace DK
 
         void ReleaseLair(Vector2Int cell)
         {
-            if (!_lairOwner.TryGetValue(cell, out var owner)) return;
+            if (OwnerAt(cell) == 0) return;
 
-            _lairOwner.Remove(cell);
-            _workerLair.Remove(owner);
+            _workerLair.Remove(OwnerAt(cell));
+            _data.LairOwner[_grid.Index(cell)] = 0;
         }
     }
 }

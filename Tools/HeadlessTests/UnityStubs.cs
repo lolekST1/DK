@@ -21,6 +21,7 @@ namespace UnityEngine
         public int x, y;
         public Vector2Int(int x, int y) { this.x = x; this.y = y; }
         public static Vector2Int operator +(Vector2Int a, Vector2Int b) => new Vector2Int(a.x + b.x, a.y + b.y);
+        public static Vector2Int operator -(Vector2Int a, Vector2Int b) => new Vector2Int(a.x - b.x, a.y - b.y);
         public static bool operator ==(Vector2Int a, Vector2Int b) => a.x == b.x && a.y == b.y;
         public static bool operator !=(Vector2Int a, Vector2Int b) => !(a == b);
         public bool Equals(Vector2Int other) => this == other;
@@ -161,6 +162,56 @@ namespace UnityEngine
         public GameObject gameObject;
         public Transform transform;
         public T GetComponent<T>() where T : Component => gameObject == null ? null : gameObject.GetComponent<T>();
+    }
+
+    /// <summary>
+    /// Keeps to what Unity's own does: public fields only, nothing read-only, nothing of a class
+    /// that is not marked serializable, and no nulls.
+    /// </summary>
+    public static class JsonUtility
+    {
+        static readonly System.Text.Json.JsonSerializerOptions Options = new System.Text.Json.JsonSerializerOptions
+        {
+            IncludeFields = true,
+            TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver { Modifiers = { FieldsOnly } },
+        };
+
+        static void FieldsOnly(System.Text.Json.Serialization.Metadata.JsonTypeInfo type)
+        {
+            if (type.Kind != System.Text.Json.Serialization.Metadata.JsonTypeInfoKind.Object) return;
+            bool lost = type.Type.Namespace == "DK" && !type.Type.IsDefined(typeof(SerializableAttribute), false);
+
+            for (int i = type.Properties.Count - 1; i >= 0; i--)
+            {
+                var property = type.Properties[i];
+                var field = property.AttributeProvider as System.Reflection.FieldInfo;
+                if (lost || field == null || field.IsInitOnly || field.IsNotSerialized)
+                {
+                    type.Properties.RemoveAt(i);
+                    continue;
+                }
+
+                var get = property.Get;
+                var kind = property.PropertyType;
+                if (kind.IsValueType) continue;
+                property.Get = o => get(o) ?? (kind == typeof(string) ? "" : kind.IsArray ? Array.CreateInstance(kind.GetElementType(), 0) : Activator.CreateInstance(kind));
+            }
+        }
+
+        public static string ToJson(object o) => System.Text.Json.JsonSerializer.Serialize(o, o.GetType(), Options);
+        public static T FromJson<T>(string text) => System.Text.Json.JsonSerializer.Deserialize<T>(text, Options);
+    }
+
+    public class PlayerPrefsException : Exception { }
+
+    public static class PlayerPrefs
+    {
+        static readonly System.Collections.Generic.Dictionary<string, string> Kept = new System.Collections.Generic.Dictionary<string, string>();
+        public static bool HasKey(string key) => Kept.ContainsKey(key);
+        public static void SetString(string key, string value) => Kept[key] = value;
+        public static string GetString(string key, string or) => Kept.TryGetValue(key, out var value) ? value : or;
+        public static void DeleteKey(string key) => Kept.Remove(key);
+        public static void Save() { }
     }
 
     public class Behaviour : Component { public bool enabled = true; }

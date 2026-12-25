@@ -173,6 +173,11 @@ buys visual depth rather than the stacked floors the original has. Not worth eit
   kinds, each drawn by a room; seven hero kinds; ten raids and then the High Marshal (`HeroKind.Lord`).
   Older bullets above that mention rotation through the portal's roster, five waves or a 60 s payday
   describe earlier versions.
+- **Stage two of `docs/PLAN.md`: saves, maps, events.** The whole run lives in one `GameState`; rule
+  classes keep a reference to their part of it and hold nothing of their own that matters. A new field
+  that changes play goes there, or it is lost on loading. `Dungeon` wires the rules (game, robots and
+  tests all use it), `MapPlan`/`MapCatalog` describe a map, `MapMaker` lays it out, `SaveGame` checks
+  what it reads. "Save/load" in the original scope list above is therefore done.
 - **Balance is checked by robots.** `RobotPlayer` plays whole maps in the harness. After changing any
   number run `Tools/HeadlessTests/run.ps1`, and `-Robots 3 -Plan <name>` for a closer look.
 
@@ -189,6 +194,10 @@ Watch out for:
 - A `Limb` in `Sculpt` is a capsule: a short fat one is a ball. Use a thin `Box` for bands.
 - A renderer asset made from code has no `postProcessData`, and post processing then does nothing
   without a word. `ProjectAutoSetup.EnsureLook` assigns it.
+- `IsWalkable` is not "not rock": water and lava are open (`IsOpen`), seen and shot over, never walked on.
+  Rock can also come back (`Collapse`), so views listen to `TileChanged`, not only to `TileDug`.
+- `DungeonLight.Ground` sends terrain to the shaders as room numbers 20 to 22; real rooms stay below that.
+- `PlayerTool.BuildBridge` is last in the enum on purpose, after the spells; the tool bar shows it with the rooms.
 - Kinds that lack `HealPerSecond` in `CreatureCatalog` go to bed wounded and never get up.
 
 ## Workflow

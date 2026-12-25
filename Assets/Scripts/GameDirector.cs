@@ -22,7 +22,10 @@ namespace DK
     /// </summary>
     public class GameDirector : MonoBehaviour
     {
-        public Outcome Result { get; private set; } = Outcome.Playing;
+        public Outcome Result => _state.Result;
+
+        /// <summary>Seconds this run has been played for.</summary>
+        public float Elapsed => _state.Elapsed;
 
         public bool Finished => Result != Outcome.Playing;
 
@@ -31,9 +34,14 @@ namespace DK
 
         DungeonHeart _heart;
         HeroManager _heroes;
+        GameState _state = new GameState();
 
-        public void Configure(DungeonHeart heart, HeroManager heroes)
+        ResourceManager _economy;
+
+        public void Configure(DungeonHeart heart, HeroManager heroes, GameState state = null, ResourceManager economy = null)
         {
+            _economy = economy;
+            if (state != null) _state = state;
             _heart = heart;
             _heroes = heroes;
 
@@ -52,9 +60,12 @@ namespace DK
         {
             if (Finished) return;
 
+            _state.Elapsed += Time.deltaTime;
+
             // Losing is event-driven; winning is a state nobody raises an event for, because
             // the Lord is just another hero as far as the roster is concerned.
             if (_heroes != null && _heroes.LordDefeated) Finish(Outcome.Won);
+            else if (_state.Map.Goal == Goal.HoardGold && _economy != null && _economy.Gold >= _state.Map.GoalAmount) Finish(Outcome.Won);
         }
 
         /// <summary>
@@ -66,8 +77,6 @@ namespace DK
         public void Restart()
         {
             GameClock.Stopped = false;
-            CreatureAI.ResetSpawnOrder();
-
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
@@ -78,7 +87,7 @@ namespace DK
         {
             if (Finished || outcome == Outcome.Playing) return;
 
-            Result = outcome;
+            _state.Result = outcome;
             GameClock.Stopped = true;
             Ended?.Invoke(outcome);
         }

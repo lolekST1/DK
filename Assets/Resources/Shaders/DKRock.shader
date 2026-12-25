@@ -77,6 +77,12 @@ Shader "DK/Rock"
                 float2 inside = p.xz - n.xz * 0.2 * wall;
                 half4 tile = LOAD_TEXTURE2D(_DKMap, DKCell(inside));
 
+                // Granite: pale, close-grained and polished, so nobody wastes a pick on it.
+                half granite = step(21.5, LOAD_TEXTURE2D(_DKRooms, DKCell(inside)).r * 255);
+                half speck = SAMPLE_TEXTURE2D(_DKDetail, sampler_DKDetail, p.xz * 1.7 + p.y * 1.1).r;
+                albedo = lerp(albedo, lerp(half3(0.085, 0.095, 0.125), half3(0.33, 0.36, 0.42), smoothstep(0.35, 0.65, speck)) * (0.7 + d.r * 0.5), granite * 0.92);
+                sf.smooth = lerp(sf.smooth, 0.62, granite);
+
                 // Gold runs in the cracks and pools in the hollows.
                 half goldNear = SAMPLE_TEXTURE2D_LOD(_DKMap, sampler_DKMap, DKMapUV(float3(inside.x, 0, inside.y)), 0).b;
                 half vein = smoothstep(0.17, 0.05, d.g) + smoothstep(0.40, 0.24, d.r) * 0.8;

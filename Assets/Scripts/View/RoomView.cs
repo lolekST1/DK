@@ -90,7 +90,7 @@ namespace DK
             rooms.TileGoldChanged += RefreshPile;
             loose.PileChanged += cell => RefreshPile(cell.x, cell.y);
             larder.Changed += cell => ShowGrubs(cell.x, cell.y);
-            grid.TileDug += (x, z, was) => _torchesDirty = true;
+            grid.TileChanged += (x, z) => _torchesDirty = true;
             fog.Revealed += OnRevealed;
         }
 
@@ -316,7 +316,9 @@ namespace DK
         {
             for (int i = _torches.Count - 1; i >= 0; i--)
             {
-                if (_light.LooksSolid(_torches[i].Wall.x, _torches[i].Wall.y)) continue;
+                var floor = _grid.WorldToCell(_torches[i].At);
+                if (_light.LooksSolid(_torches[i].Wall.x, _torches[i].Wall.y) &&
+                    (floor == _torches[i].Wall || !_light.LooksSolid(floor.x, floor.y))) continue;
                 Destroy(_torches[i].Go);
                 _light.RemoveLamp(_torches[i].At);
                 _torches.RemoveAt(i);

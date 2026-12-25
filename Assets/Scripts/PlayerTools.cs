@@ -25,6 +25,9 @@ namespace DK
         Heal,
         Rally,
         SummonImp,
+
+        /// <summary>After the spells only by number; the tool bar has it with the rooms.</summary>
+        BuildBridge,
     }
 
     /// <summary>
@@ -74,7 +77,10 @@ namespace DK
         {
             KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Alpha6, KeyCode.Alpha7,
             KeyCode.Alpha8, KeyCode.Alpha9, KeyCode.T, KeyCode.Y, KeyCode.G, KeyCode.H, KeyCode.Z, KeyCode.X, KeyCode.C, KeyCode.V,
+            KeyCode.B,
         };
+
+        public MapPlan Plan { private get; set; }
 
         public event Action<PlayerTool> ToolChanged;
 
@@ -123,7 +129,7 @@ namespace DK
             // Ahead of the pointer check: the keys work with the cursor resting on the tool bar.
             if (!GameHud.MenuOpen)
                 for (int i = 0; i < Keys.Length; i++)
-                    if (Input.GetKeyDown(Keys[i]) && !IsLocked((PlayerTool)i, out _)) SelectTool((PlayerTool)i);
+                    if (Input.GetKeyDown(Keys[i]) && !IsBanned((PlayerTool)i, Plan) && !IsLocked((PlayerTool)i, out _)) SelectTool((PlayerTool)i);
 
             if (PointerOverUi != null && PointerOverUi())
             {
@@ -164,16 +170,21 @@ namespace DK
                 case PlayerTool.BuildLibrary: return RoomType.Library;
                 case PlayerTool.BuildWorkshop: return RoomType.Workshop;
                 case PlayerTool.BuildGuardPost: return RoomType.GuardPost;
+                case PlayerTool.BuildBridge: return RoomType.Bridge;
                 default: return RoomType.None;
             }
         }
+
+        /// <summary>What <see cref="MapPlan.Banned"/> leaves out, doors and traps going with the workshop.</summary>
+        public static bool IsBanned(PlayerTool tool, MapPlan plan) => plan.Banned.Contains(RoomOf(tool)) ||
+            IsDefence(tool, out _) && plan.Banned.Contains(RoomType.Workshop);
 
         public static bool IsSpell(PlayerTool tool, out Spell spell)
         {
             spell = tool == PlayerTool.Lightning ? Spell.Lightning
                   : tool == PlayerTool.Heal ? Spell.Heal
                   : tool == PlayerTool.Rally ? Spell.Rally : Spell.SummonImp;
-            return tool >= PlayerTool.Lightning;
+            return tool >= PlayerTool.Lightning && tool <= PlayerTool.SummonImp;
         }
 
         public static bool IsDefence(PlayerTool tool, out DefenceKind kind)

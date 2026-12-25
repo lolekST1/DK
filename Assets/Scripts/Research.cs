@@ -25,14 +25,46 @@ namespace DK
     {
         public static readonly Topic[] All = (Topic[])Enum.GetValues(typeof(Topic));
 
-        readonly HashSet<Topic> _known = new HashSet<Topic>();
-        readonly float[] _done = new float[All.Length];
+        readonly ResearchData _data;
 
-        public Topic Current { get; private set; } = All[0];
+        public Research(ResearchData data = null, List<RoomType> banned = null)
+        {
+            _data = data ?? new ResearchData();
+            _banned = banned ?? new List<RoomType>();
+            if (IsUseless(Current)) MoveOn();
+        }
 
-        public bool Complete => _known.Count == All.Length;
+        readonly List<RoomType> _banned;
 
-        public int KnownCount => _known.Count;
+        /// <summary>Whether it leads to nothing this map allows, and is not worth a scholar's time.</summary>
+        bool IsUseless(Topic topic) =>
+            topic == Topic.TrainingRoom ? _banned.Contains(RoomType.TrainingRoom)
+            : topic == Topic.GuardPost ? _banned.Contains(RoomType.GuardPost)
+            : (topic == Topic.Workshop || topic == Topic.IronDoor || topic == Topic.FireTrap) && _banned.Contains(RoomType.Workshop);
+
+        void MoveOn()
+        {
+            foreach (var topic in All)
+            {
+                if (Knows(topic) || IsUseless(topic)) continue;
+                Current = topic;
+                break;
+            }
+        }
+
+        public Topic Current { get => _data.Current; private set => _data.Current = value; }
+
+        public bool Complete => Array.TrueForAll(All, t => Knows(t) || IsUseless(t));
+
+        public int KnownCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (bool known in _data.Known) if (known) count++;
+                return count;
+            }
+        }
 
         public event Action<Topic> Learned;
 
@@ -52,14 +84,14 @@ namespace DK
             }
         }
 
-        public bool Knows(Topic topic) => _known.Contains(topic);
+        public bool Knows(Topic topic) => _data.Known[(int)topic];
 
         /// <summary>What was already read stays read, so changing your mind costs nothing.</summary>
-        public float Progress(Topic topic) => Knows(topic) ? 1f : _done[(int)topic] / CostOf(topic);
+        public float Progress(Topic topic) => Knows(topic) ? 1f : _data.Done[(int)topic] / CostOf(topic);
 
         public bool Choose(Topic topic)
         {
-            if (Knows(topic)) return false;
+            if (Knows(topic) || IsUseless(topic)) return false;
 
             Current = topic;
             return true;
@@ -69,18 +101,12 @@ namespace DK
         {
             if (Complete) return;
 
-            _done[(int)Current] += work;
-            if (_done[(int)Current] < CostOf(Current)) return;
+            _data.Done[(int)Current] += work;
+            if (_data.Done[(int)Current] < CostOf(Current)) return;
 
             var learned = Current;
-            _known.Add(learned);
-            foreach (var topic in All)
-            {
-                if (Knows(topic)) continue;
-                Current = topic;
-                break;
-            }
-
+            _data.Known[(int)learned] = true;
+            MoveOn();
             Learned?.Invoke(learned);
         }
 

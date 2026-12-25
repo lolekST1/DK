@@ -16,6 +16,9 @@ namespace DK
     /// </summary>
     public interface ICombatant
     {
+        /// <summary>What it goes by in a save. Never 0, which is nobody.</summary>
+        int Id { get; }
+
         Side Side { get; }
         Vector2Int Cell { get; }
         Vector3 Position { get; }
@@ -55,6 +58,20 @@ namespace DK
         /// alive and not on the battlefield, and whoever was swinging at it has to let go.
         /// </summary>
         public bool IsPresent(ICombatant combatant) => _combatants.Contains(combatant);
+
+        /// <summary>Whoever goes by this number, or null when they are not here.</summary>
+        public ICombatant Find(int id) => _combatants.Find(c => c.Id == id);
+
+        /// <summary>Who is here and in what order, which is what settles a tie over who is nearest.</summary>
+        public void Store(List<int> order)
+        {
+            order.Clear();
+            foreach (var combatant in _combatants) order.Add(combatant.Id);
+        }
+
+        /// <summary>Puts everybody back in the order they were stored in.</summary>
+        public void Resume(List<int> order) =>
+            _combatants.Sort((a, b) => order.IndexOf(a.Id).CompareTo(order.IndexOf(b.Id)));
 
         /// <summary>Raised on every blow landed. Carries who took it and how much.</summary>
         public event System.Action<ICombatant, int> HitLanded;

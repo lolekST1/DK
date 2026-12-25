@@ -26,8 +26,8 @@ the button on the title screen switches it; the choice is remembered.
 
 ### Controls
 
-The game opens on a title screen with three difficulties; each run digs into a new map. Every
-tool has a button at the bottom of the screen — click it, or use the key. A price turns red when
+The game opens on a title screen with four maps and three difficulties; clicking a difficulty
+starts the run, and no two maps come out the same. Every tool has a button at the bottom of the screen — click it, or use the key. A price turns red when
 the vault cannot cover it.
 
 | Input | Action |
@@ -41,6 +41,7 @@ the vault cannot cover it.
 | `6` | Build library — 90 gold a tile, one creature studies per tile |
 | `7` | Build workshop — 100 gold a tile, keeps three crates |
 | `8` | Build guard post — 40 gold a tile |
+| `B` | Build bridge — 40 gold a tile, over water, starting from the bank. It cannot be sold |
 | `9` | Sell tool — tears out a room, a door or a trap for half its cost |
 | `T` `Y` | Wooden door, iron door — in a corridor, for gold and crates |
 | `G` `H` | Spike trap, fire trap — for gold and crates |
@@ -56,7 +57,7 @@ the vault cannot cover it.
 | WASD, arrow keys, or screen edge | Pan the camera |
 | Q / E (hold) | Swing the camera round, any angle |
 | Scroll wheel | Zoom |
-| `Esc` / `P` | Back to the dig tool, then the pause menu (volume, restart, title) |
+| `Esc` / `P` | Back to the dig tool, then the pause menu (save, load, volume, restart, title) |
 | `R` | A new map, once the run has ended |
 | `F1` | Render and camera stats, for diagnosing a build |
 
@@ -116,7 +117,14 @@ the browser console can always answer which build is on screen.
 
 ```
 Assets/Scripts/
-  GameBootstrap.cs    Creates and wires the whole scene at runtime
+  GameBootstrap.cs    Starts a run and puts everything seen and heard on top of it
+  GameState.cs        The whole run in one plain object: whatever is not in here is not saved
+  Dungeon.cs          Wires every rule over one GameState, a new one or one off a save
+  SaveGame.cs         GameState to text and back, checked before anybody trusts it
+  MapPlan.cs          What makes a map: size, terrain, goal, raids, forbidden rooms, events
+  MapMaker.cs         Lays a plan out from a seed: lakes, lava, granite, things to find
+  Discoveries.cs      Hoards, old rooms, prisoners and tombs, sprung when dug into
+  Incidents.cs        Things that come up and want an answer within forty seconds
   GridManager.cs      Terrain: tile states, dig queue, per-tile claims
   RoomManager.cs      Rooms on top of terrain: heart, vault gold, lair ownership
   RoomCatalog.cs      Cost / capacity / colour per room type — the whole economy balance
@@ -145,12 +153,12 @@ Assets/Scripts/
   Exploration.cs      Which tiles have been seen
   Spellbook.cs        Lightning, heal, rally, summon imp: price, cooldown, effect
   GameClock.cs        The one place that sets the timescale: speed, pause, end
-  RunSettings.cs      Seed and difficulty, kept across the scene reload that starts a run
+  RunSettings.cs      Map, seed, difficulty or loaded save, kept across the reload that starts a run
   PlayerTools.cs      Mouse picking and the tools
   CameraRig.cs        45° rig: pan, zoom, free rotation, clamped to the grid
   ResourceManager.cs  Economy facade over the vaults: spend, bank, lifetime tallies
   GameHud.cs          Runtime-built Canvas: purse, tool bar, map, status line, messages
-  TileState.cs        Rock / Dug / GoldSeam / GemSeam
+  TileState.cs        Rock / Dug / GoldSeam / GemSeam / Water / Lava / Granite
 Assets/Scripts/View/  Everything seen and heard. Reads the rules above, never the reverse
   RockView.cs         The rock as a few dozen chunk meshes, rebuilt where somebody dug
   DungeonLight.cs     Map, room and torch-light textures every shader reads; moving lights
@@ -165,7 +173,9 @@ Assets/Scripts/View/  Everything seen and heard. Reads the rules above, never th
   Stagehand.cs        Turns game events into sparks, sounds, shakes and health bars
   Fx.cs               Pooled particles
   Soundscape.cs       Every sound, synthesised at startup
-  GameMenu.cs         Title, pause and end of run
+  GameMenu.cs         Title, pause, save and load, end of run
+  Autosave.cs         Writes the run down every two minutes and when the player looks away
+  IncidentPanel.cs    The question an event asks, its answers and the clock
   Tutorial.cs         Advice on the first map, one step at a time
   MiniMap.cs, Icons.cs, UiKit.cs
 Assets/Resources/     Shaders and the two fonts (SIL Open Font License)
@@ -214,6 +224,36 @@ home is talked about, and every 200 brings another thief along.
 After ten raids comes the **High Marshal** with a bodyguard. He walks past the vault and swings at
 the heart. Kill him and you have won; let the heart fall and the run ends there. The HUD counts
 his health down while he is on the map.
+
+### Maps
+
+`MapCatalog` describes four, and nothing about a map is written anywhere else:
+
+| Map | Size | What is different |
+| --- | --- | --- |
+| The Hollow | 32×32 | Plain rock, the place to learn |
+| The Drowned Halls | 48×48 | Lakes: a moat until somebody bridges it |
+| The Miser's Dig | 40×40 | No workshop or guard post; 3000 gold in the vault also wins, and after six minutes the heroes dig their own way in |
+| Cinder Deep | 64×64 | Lava, granite ridges, the longest walks |
+
+Water and lava stop everybody but not arrows or fire, so a tower across a lake is a good idea.
+Granite cannot be dug. A fire trap beside lava needs no crates. Digging into a hidden chamber
+finds a hoard, an old room that is yours from then on, a prisoner who joins you, or a tomb with
+gold and guards in it. Before the first raid a tomb has only the gold.
+
+### Events
+
+Now and then something wants an answer, and forty seconds later it settles itself with the last,
+free option: a merchant with crates or a scroll, a hero who offers to stay at home and may be
+lying, a corridor about to come down, a creature looking for work. A cave-in can close a road
+behind raiders; those with no way out go for the heart, and the ones outside dig through.
+
+### Saving
+
+A run is saved every two minutes of play, when the window loses focus and on the way to the title
+screen, and by hand from the pause menu. One automatic and one manual save, in the browser's own
+storage. The automatic one goes when the run ends. A save made in the middle of a raid loads
+into exactly the same state, and `StageTwoChecks` plays both on for ninety seconds to prove it.
 
 ### Robots
 
@@ -498,5 +538,4 @@ This covers logic only. Rendering, input, and the WebGL build still need the Edi
 
 ## Out of scope for this prototype
 
-Food and other needs, save/load, and verticality. The grid is stored as a 3D array with a single Y
-layer, so adding layers later does not mean rewriting the data model.
+Stacked floors, network play and a map editor. `docs/PLAN.md` says why.

@@ -120,6 +120,15 @@ namespace DK
                         FloorColor = new Color(0.42f, 0.14f, 0.12f),
                     };
 
+                case RoomType.Bridge:
+                    return new Entry
+                    {
+                        Name = T("Bridge", "Most"),
+                        CostPerTile = 40,
+                        PlayerBuildable = true,
+                        FloorColor = new Color(0.42f, 0.29f, 0.17f),
+                    };
+
                 case RoomType.Portal:
                     return new Entry
                     {

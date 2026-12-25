@@ -15,7 +15,7 @@ namespace DK
         public const float SecondsPerGrub = 16f;
 
         RoomManager _rooms;
-        readonly Dictionary<Vector2Int, float> _stock = new Dictionary<Vector2Int, float>();
+        LarderData _data = new LarderData();
 
         /// <summary>Raised when the number of grubs on a tile changed.</summary>
         public event Action<Vector2Int> Changed;
@@ -25,14 +25,16 @@ namespace DK
             get
             {
                 int total = 0;
-                foreach (var stock in _stock.Values) total += Mathf.FloorToInt(stock);
+                foreach (float stock in _data.Stock) total += Mathf.FloorToInt(stock);
                 return total;
             }
         }
 
-        public void Configure(RoomManager rooms)
+        public void Configure(RoomManager rooms, LarderData data = null)
         {
             _rooms = rooms;
+            _data = data ?? new LarderData();
+            if (_data.Stock.Length == 0) _data.Stock = new float[rooms.Grid.Width * rooms.Grid.Depth];
             rooms.RoomChanged += OnRoomChanged;
         }
 
@@ -46,12 +48,12 @@ namespace DK
             var cell = new Vector2Int(x, z);
             if (_rooms.GetRoom(cell) != RoomType.Hatchery)
             {
-                _stock.Remove(cell);
+                _data.Stock[_rooms.Grid.Index(cell)] = 0f;
                 return;
             }
 
             // A new one comes with its first grub, or the first creature starves waiting for it.
-            _stock[cell] = 1f;
+            _data.Stock[_rooms.Grid.Index(cell)] = 1f;
             Changed?.Invoke(cell);
         }
 
@@ -61,16 +63,18 @@ namespace DK
 
             foreach (var cell in _rooms.TilesOf(RoomType.Hatchery))
             {
-                float before = _stock[cell];
+                int index = _rooms.Grid.Index(cell);
+                float before = _data.Stock[index];
                 if (before >= GrubsPerTile) continue;
 
                 float after = Mathf.Min(GrubsPerTile, before + Time.deltaTime / SecondsPerGrub);
-                _stock[cell] = after;
+                _data.Stock[index] = after;
                 if (Mathf.FloorToInt(after) != Mathf.FloorToInt(before)) Changed?.Invoke(cell);
             }
         }
 
-        public int StockAt(Vector2Int cell) => _stock.TryGetValue(cell, out float stock) ? Mathf.FloorToInt(stock) : 0;
+        public int StockAt(Vector2Int cell) =>
+            _rooms != null && _rooms.Grid.InBounds(cell.x, cell.y) ? Mathf.FloorToInt(_data.Stock[_rooms.Grid.Index(cell)]) : 0;
 
         /// <summary>The nearest tile with something on it.</summary>
         public bool TryFindMeal(Vector2Int from, out Vector2Int cell)
@@ -78,15 +82,15 @@ namespace DK
             cell = default;
             int best = int.MaxValue;
 
-            foreach (var entry in _stock)
+            foreach (var tile in _rooms.TilesOf(RoomType.Hatchery))
             {
-                if (entry.Value < 1f) continue;
+                if (StockAt(tile) < 1) continue;
 
-                int distance = Mathf.Abs(entry.Key.x - from.x) + Mathf.Abs(entry.Key.y - from.y);
+                int distance = Mathf.Abs(tile.x - from.x) + Mathf.Abs(tile.y - from.y);
                 if (distance >= best) continue;
 
                 best = distance;
-                cell = entry.Key;
+                cell = tile;
             }
 
             return best != int.MaxValue;
@@ -97,7 +101,7 @@ namespace DK
         {
             if (StockAt(cell) < 1) return false;
 
-            _stock[cell] -= 1f;
+            _data.Stock[_rooms.Grid.Index(cell)] -= 1f;
             Changed?.Invoke(cell);
             return true;
         }

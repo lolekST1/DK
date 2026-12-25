@@ -93,6 +93,7 @@ namespace DK
                 if (fog.IsExplored(x, z)) _seen[Index(x, z)] = 1f;
                 WriteMap(x, z, 0f);
                 WriteRoom(x, z);
+                LightLava(x, z);
             }
 
             _mapDirty = _roomsDirty = true;
@@ -132,7 +133,7 @@ namespace DK
         int Index(int x, int z) => (z + Border) * _w + x + Border;
 
         /// <summary>Rock as far as anybody can tell: solid, or not seen yet.</summary>
-        public bool LooksSolid(int x, int z) => !_grid.IsWalkable(x, z) || !_fog.IsExplored(x, z);
+        public bool LooksSolid(int x, int z) => !_grid.IsOpen(x, z) || !_fog.IsExplored(x, z);
 
         public bool IsKnown(int x, int z) => _fog.IsExplored(x, z);
 
@@ -153,9 +154,27 @@ namespace DK
 
         void WriteRoom(int x, int z)
         {
-            var room = _fog.IsExplored(x, z) ? _rooms.GetRoom(x, z) : RoomType.None;
-            _roomPixels[Index(x, z)] = new Color32((byte)room, 0, 0, 255);
+            _roomPixels[Index(x, z)] = new Color32(_fog.IsExplored(x, z) ? Ground(x, z) : (byte)0, 0, 0, 255);
             _roomsDirty = true;
+        }
+
+        /// <summary>The room, or for ground no room goes on a number of its own that the shaders know.</summary>
+        byte Ground(int x, int z)
+        {
+            switch (_grid.GetTileState(x, z))
+            {
+                case TileState.Water: return 20;
+                case TileState.Lava: return 21;
+                case TileState.Granite: return 22;
+                default: return (byte)_rooms.GetRoom(x, z);
+            }
+        }
+
+        /// <summary>Lava is its own torch, once somebody has seen it.</summary>
+        void LightLava(int x, int z)
+        {
+            if (_grid.GetTileState(x, z) == TileState.Lava && _fog.IsExplored(x, z) && (x + z) % 2 == 0)
+                AddLamp(new Vector3(x + 0.5f, 0f, z + 0.5f), new Color(1.9f, 0.52f, 0.09f), 3.4f);
         }
 
         /// <summary>Opens the cracks in a tile as an imp works through it, 0 to 1.</summary>
@@ -174,7 +193,8 @@ namespace DK
         void OnTileChanged(int x, int z)
         {
             WriteMap(x, z, 0f);
-            if (_grid.IsWalkable(x, z)) MarkLight(Around(x, z));
+            WriteRoom(x, z);
+            MarkLight(Around(x, z));
         }
 
         void OnRoomChanged(int x, int z) => WriteRoom(x, z);
@@ -184,7 +204,8 @@ namespace DK
             WriteMap(x, z, 0f);
             WriteRoom(x, z);
             _fading = true;
-            if (_grid.IsWalkable(x, z)) MarkLight(Around(x, z));
+            LightLava(x, z);
+            if (_grid.IsOpen(x, z)) MarkLight(Around(x, z));
         }
 
         // ---------------------------------------------------------------- lights

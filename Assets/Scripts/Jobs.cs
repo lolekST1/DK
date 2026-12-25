@@ -162,7 +162,11 @@ namespace DK
             return null;
         }
 
-        public void Take(CreatureAI who, Vector2Int cell) => _seats[cell] = who;
+        public Job Take(CreatureAI who, JobKind kind, Vector2Int cell)
+        {
+            _seats[cell] = who;
+            return _jobs.Find(job => job.Kind == kind);
+        }
 
         public void Release(CreatureAI who, Vector2Int cell)
         {
@@ -198,16 +202,17 @@ namespace DK
         public const int PartsPerTile = 3;
 
         readonly RoomManager _rooms;
-        float _work;
+        readonly WorkshopData _data;
 
-        public Workshop(RoomManager rooms)
+        public Workshop(RoomManager rooms, WorkshopData data = null)
         {
             _rooms = rooms;
+            _data = data ?? new WorkshopData();
             // Crates go with the floor they stood on.
             rooms.RoomChanged += (_, _) => Parts = Mathf.Min(Parts, Capacity);
         }
 
-        public int Parts { get; private set; }
+        public int Parts { get => _data.Parts; private set => _data.Parts = value; }
 
         /// <summary>Crates stack on the floor of the room, so a bigger one keeps more.</summary>
         public int Capacity => _rooms.CountOf(RoomType.Workshop) * PartsPerTile;
@@ -215,7 +220,7 @@ namespace DK
         public bool IsFull => Parts >= Capacity;
 
         /// <summary>Towards the next crate, 0 to 1.</summary>
-        public float Progress => _work / SecondsPerPart;
+        public float Progress => _data.Work / SecondsPerPart;
 
         public event Action PartMade;
 
@@ -223,13 +228,16 @@ namespace DK
         {
             if (IsFull) return;
 
-            _work += work;
-            if (_work < SecondsPerPart) return;
+            _data.Work += work;
+            if (_data.Work < SecondsPerPart) return;
 
-            _work -= SecondsPerPart;
+            _data.Work -= SecondsPerPart;
             Parts++;
             PartMade?.Invoke();
         }
+
+        /// <summary>Crates from somewhere else, for as many as there is floor.</summary>
+        public void Deliver(int parts) => Parts = Mathf.Min(Capacity, Parts + parts);
 
         public bool TryUse(int parts)
         {
