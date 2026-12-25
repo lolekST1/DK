@@ -21,16 +21,33 @@ namespace DK
         /// <summary>A run to go on with, taken once by whoever builds the next scene.</summary>
         public static GameState Loaded;
 
+        /// <summary>The land being played, when it is one of the campaign's.</summary>
+        public static LandId Land;
+
+        /// <summary>Set to have the map of the world up as soon as the scene is.</summary>
+        public static bool OpenWorld;
+
+        static Campaign _campaign;
+
+        /// <summary>The one campaign there is, or null. Kept here too, for a browser that keeps nothing.</summary>
+        public static Campaign Campaign
+        {
+            get => _campaign ??= Campaign.Load();
+            set => _campaign = value;
+        }
+
         public static GameState TakeState()
         {
             var state = Loaded;
             Loaded = null;
+            if (state != null || !Started) Land = LandId.None;
             if (state == null)
                 // Behind the title it is always the same quiet corner of the smallest map.
                 return new GameState(Started ? MapCatalog.Make(Map, Difficulty, Seed) : MapCatalog.Make(MapKind.Hollow, Difficulty.Keeper, ClassicSeed));
 
             // So that playing it again means this one.
             (Map, Difficulty, Seed) = (state.Map.Kind, state.Map.Difficulty, state.Map.Seed);
+            Land = state.Map.Land;
             Started = true;
             return state;
         }

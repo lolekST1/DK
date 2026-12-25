@@ -83,6 +83,9 @@ namespace DK
             if (_data.Steps > 0) _data.Place(transform);
         }
 
+        /// <summary>Where it can be carried to, on a map where it can.</summary>
+        public Vector2Int? Destination => _walker != null ? _data.Destination : (Vector2Int?)null;
+
         public bool CanMove => _walker != null && IsAlive && !_data.Moving && _data.Cell != _data.Destination &&
                                _grid.IsConnectedToBase(_data.Destination);
 

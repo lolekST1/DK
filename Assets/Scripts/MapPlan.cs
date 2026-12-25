@@ -169,6 +169,9 @@ namespace DK
         public LandId Land;
         public int Campaign;
 
+        /// <summary>What the keeper brought from the lands before. The figures below already reckon with it.</summary>
+        public List<Upgrade> Upgrades = new List<Upgrade>();
+
         /// <summary>Who leads the last raid.</summary>
         public HeroKind Boss = HeroKind.Lord;
 
@@ -207,6 +210,8 @@ namespace DK
         public int ExtraGold;
         public int HeartHealth = DungeonHeart.DefaultHealth;
         public float WageFactor = 1f, MendFactor = 1f, TrapFactor = 1f, BookFactor = 1f;
+
+        public string Name => Land == LandId.None ? MapCatalog.NameOf(Kind) : Lands.Get(Land).Name;
 
         public string GoalText
         {

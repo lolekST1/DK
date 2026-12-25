@@ -108,6 +108,13 @@ namespace DK
             if (!AllInside(grid.Queue) || !AllInside(state.Loose.Piles) || !AllInside(state.Rooms.Built) || !AllInside(state.Incident.Cells)) return false;
             if (!state.Finds.TrueForAll(f => Inside(f.Cell)) || !state.Defences.Pieces.TrueForAll(p => Inside(p.Cell) && Known(p.Kind))) return false;
             if (!Inside(state.Rooms.PortalCell) || !Inside(state.Rooms.HeroGateCell) || !Inside(state.Heart.Cell)) return false;
+            var map = state.Map;
+            if (!Known(map.Kind) || !Known(map.Land) || !Known(map.Goal) || !Known(map.Boss) || !Known(map.Difficulty) || !map.Known.TrueForAll(Known) ||
+                !map.Upgrades.TrueForAll(Known) || !map.Company.TrueForAll(c => Known(c.Kind))) return false;
+            // A heart that has never been anywhere keeps no path and no position.
+            var heart = state.Heart;
+            if (heart.Steps > 0 && (!AllInside(heart.Path) || heart.PathIndex < 0 || !Inside(heart.Destination) ||
+                !Inside(new Vector2Int(Mathf.FloorToInt(heart.Position.x), Mathf.FloorToInt(heart.Position.z))))) return false;
             if (!Known(state.Incident.Current) || !Known(state.Incident.Who)) return false;
             if (!state.Imps.TrueForAll(i => Walks(i) && Known(i.State) && Inside(i.Home) && Inside(i.DigTarget) &&
                                             Inside(i.HaulTarget) && Inside(i.FetchTarget))) return false;

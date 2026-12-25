@@ -32,7 +32,7 @@ namespace DK
 
         Vector3 _last;
         float _speed, _phase, _swing = 1f, _flash, _dying, _landing = 1f, _chipTimer, _moteTimer;
-        int _seenSwings, _seenPrayers;
+        int _seenSwings, _seenPrayers, _seenTricks;
         bool _dead, _gone;
 
         /// <summary>Raised when a pick lands on rock. Sound and rubble hang off it.</summary>
@@ -111,7 +111,7 @@ namespace DK
             _legL = AddPart("LegL", model.LegL, _rig);
             _legR = AddPart("LegR", model.LegR, _rig);
 
-            if (_imp != null || _hero != null && _kind != ModelKind.Lord)
+            if (_imp != null || _hero != null && !HeroCatalog.Commands(_hero.Kind))
             {
                 _sack = AddPart("Sack", new Models.Part { Mesh = Models.Sack, Joint = new Vector3(0f, _height * 0.59f, _kind == ModelKind.Sapper ? -0.26f : -0.14f) },
                                 _body, model.Body.Joint);
@@ -216,7 +216,7 @@ namespace DK
         void Animate(float dt)
         {
             float walk = Mathf.Clamp01(_speed / 1.2f);
-            _phase += _speed * dt * (_kind == ModelKind.Beetle ? 16f : _kind == ModelKind.Troll || _kind == ModelKind.Lord ? 7.5f : 11f);
+            _phase += _speed * dt * (_kind == ModelKind.Beetle ? 16f : _kind == ModelKind.Troll || _kind == ModelKind.Lord || _kind == ModelKind.Breaker ? 7.5f : 11f);
             float step = Mathf.Sin(_phase);
             float breathe = Mathf.Sin(DungeonLight.Clock * 2.1f + GetInstanceSeed());
 
@@ -289,14 +289,8 @@ namespace DK
             {
                 if (_imp.State == ImpState.Digging)
                 {
-                    // One full swing every 0.42 s, landing at the bottom of it.
                     float before = _chipTimer;
-                    _chipTimer += dt / 0.42f;
-                    float t = _chipTimer % 1f;
-                    float lift = t < 0.62f ? Mathf.SmoothStep(0f, 1f, t / 0.62f) : 1f - (t - 0.62f) / 0.38f;
-                    right = Quaternion.Euler(-150f * lift + 20f, 0f, 0f);
-                    left = Quaternion.Euler(-120f * lift + 5f, 0f, 20f);
-                    lean = 16f - lift * 26f;
+                    Hack(dt, ref left, ref right, ref lean);
                     if ((int)before != (int)_chipTimer) PickLanded?.Invoke(_imp);
                 }
 
@@ -365,6 +359,31 @@ namespace DK
                 if (saved != null && _fx != null) _fx.Burst(FxKind.Motes, saved.Chest, 14, new Color(2.4f, 2f, 0.9f, 1f), 0.6f, 0.09f, 1.1f, 1f, 0.2f);
             }
 
+            if (_hero != null && _hero.Tricks != _seenTricks)
+            {
+                _seenTricks = _hero.Tricks;
+                if (_kind == ModelKind.Huntress)
+                {
+                    // Comes down where she jumped to, instead of simply being there.
+                    _landing = 0f;
+                    if (_fx != null) _fx.Burst(FxKind.Motes, Chest, 18, new Color(0.9f, 1.8f, 2.6f, 1f), 1.3f, 0.08f, 0.8f, 0.5f, 0.2f);
+                }
+                else
+                {
+                    _swing = 0f;
+                    var bought = Of(_hero.Bribed);
+                    if (bought != null && _fx != null) _fx.Burst(FxKind.Motes, bought.Chest, 18, new Color(3f, 2.1f, 0.5f, 1f), 0.8f, 0.08f, 1.1f, 0.8f, 0.2f);
+                }
+            }
+
+            if (_hero != null && _hero.IsTunnelling)
+            {
+                float before = _chipTimer;
+                Hack(dt, ref left, ref right, ref lean);
+                if ((int)before != (int)_chipTimer && _fx != null)
+                    _fx.Burst(FxKind.Dust, transform.position + transform.forward * 0.5f + Vector3.up * 0.4f, 4, new Color(0.35f, 0.30f, 0.26f, 0.6f), 0.9f, 0.22f, 0.8f, 0.4f, 0.2f);
+            }
+
             if (_hero != null && _sack != null)
             {
                 bool loaded = _hero.CarriedGold > 0;
@@ -414,6 +433,17 @@ namespace DK
                 _legL.localRotation = Quaternion.Euler(-step * legs, 0f, 0f);
                 _legR.localRotation = Quaternion.Euler(step * legs, 0f, 0f);
             }
+        }
+
+        /// <summary>One full swing of a pick every 0.42 s, landing at the bottom of it.</summary>
+        void Hack(float dt, ref Quaternion left, ref Quaternion right, ref float lean)
+        {
+            _chipTimer += dt / 0.42f;
+            float t = _chipTimer % 1f;
+            float lift = t < 0.62f ? Mathf.SmoothStep(0f, 1f, t / 0.62f) : 1f - (t - 0.62f) / 0.38f;
+            right = Quaternion.Euler(-150f * lift + 20f, 0f, 0f);
+            left = Quaternion.Euler(-120f * lift + 5f, 0f, 20f);
+            lean = 16f - lift * 26f;
         }
 
         Vector3 _bodyHome => Models.Get(_kind).Body.Joint;

@@ -68,6 +68,7 @@ public static partial class TestHarness
                 Check(dungeon.State.Finds.TrueForAll(f => near.Contains(f.Cell)), $"{land} {seed}: and everything buried");
                 if (plan.Goal == Goal.Unearth)
                     Check(dungeon.State.Finds.FindAll(f => f.Radius > 0).Count >= plan.GoalAmount, $"{land} {seed}: enough chambers to win with");
+                if (seed == 1) Check(SaveGame.Read(SaveGame.Write(dungeon.Store())) != null, $"{land}: can be saved");
                 if (plan.Goal == Goal.MoveHeart)
                     Check(dungeon.State.Finds.Exists(f => f.Kind == FindKind.Refuge), $"{land} {seed}: somewhere to carry the heart");
             }
@@ -264,6 +265,10 @@ public static partial class TestHarness
         Check(dungeon.Heart.Cell != dungeon.Rooms.HeartCell && dungeon.Heart.WayDone > 0, "it is on its way");
         var again = Reloaded(robot);
         Check(again.Heart.Cell == robot.Heart.Cell && again.Heart.IsMoving && again.Heart.WayDone == robot.Heart.WayDone, "saving does not put it back");
+
+        var broken = SaveGame.Read(SaveGame.Write(robot.Dungeon.Store()));
+        broken.Heart.Destination = new Vector2Int(900, 0);
+        Check(SaveGame.Read(SaveGame.Write(broken)) == null, "a heart on its way to nowhere is refused");
 
         // Somebody in the way.
         again.Dungeon.Heroes.Wake(again.Heart.Cell, HeroKind.Thief);

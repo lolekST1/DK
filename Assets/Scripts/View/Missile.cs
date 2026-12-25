@@ -24,7 +24,7 @@ namespace DK
             missile._to = to;
             missile._fx = fx;
             missile._life = Mathf.Max(0.05f, (to - from).magnitude / Speed);
-            missile._solid = who == ModelKind.Archer;
+            missile._solid = who == ModelKind.Archer || who == ModelKind.Huntress;
             missile._colour = who == ModelKind.Drake ? new Color(3f, 0.9f, 0.15f)
                             : who == ModelKind.Wizard ? new Color(0.6f, 1.3f, 3.2f)
                             : who == ModelKind.Scribe ? new Color(1.7f, 0.5f, 2.8f) : new Color(1.8f, 1.6f, 1.1f);

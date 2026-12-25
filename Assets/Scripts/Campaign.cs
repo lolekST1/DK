@@ -88,6 +88,7 @@ namespace DK
         {
             var plan = Lands.Plan(land, Data.Difficulty, Data.Seed);
             foreach (var upgrade in Data.Upgrades) Apply(upgrade, plan);
+            plan.Upgrades.AddRange(Data.Upgrades);
             if (Data.HasCompanion) plan.Company.Insert(0, Copy(Data.Companion));
 
             var state = new GameState(plan);

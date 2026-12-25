@@ -40,7 +40,7 @@ namespace DK
             game.Director.Ended += outcome => sound.Play(outcome == Outcome.Won ? Sfx.Victory : Sfx.Defeat);
             game.Economy.GoldChanged += OnGold;
             _lastGold = game.Economy.Gold;
-            rooms.HeartBeat += () => sound.Play(Sfx.HeartBeat, game.Grid.CellToWorld(game.Rooms.HeartCell),
+            rooms.HeartBeat += () => sound.Play(Sfx.HeartBeat, game.Heart.transform.position,
                                                 0.38f + game.Heart.Damage * 0.5f);
             ActorView.PickLanded += OnPick;
             ActorView.Loosed += OnLoosed;
@@ -49,6 +49,11 @@ namespace DK
             game.Workshop.PartMade += () => sound.Play(Sfx.Build, 0.25f);
             game.Heroes.DugThrough += OnDugThrough;
             game.Dungeon.Discoveries.Opened += OnFind;
+            game.Heart.SetOut += () =>
+            {
+                sound.Play(Sfx.Alarm);
+                game.Rig.Shake(0.3f);
+            };
             game.Incidents.Begun += () => sound.Play(game.Incidents.Current == IncidentKind.CaveIn ? Sfx.Rubble : Sfx.Portal, 0.8f);
 
             // A loaded run comes with everybody in it, and nobody makes an entrance.
@@ -163,7 +168,7 @@ namespace DK
         void OnRaid(HeroAI hero)
         {
             var at = hero.transform.position;
-            bool lord = hero.Kind == HeroKind.Lord;
+            bool lord = HeroCatalog.Commands(hero.Kind);
             Embody(hero);
 
             _light.Flash(at + Vector3.up, new Color(2.5f, 4f, 7f), 6f, 1.1f);

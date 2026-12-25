@@ -56,6 +56,7 @@ namespace DK
             try
             {
                 Dungeon = new Dungeon(state, rules);
+                Director.Ended += Conclude;
             }
             catch (Exception e)
             {
@@ -68,10 +69,17 @@ namespace DK
             }
 
             CreateView();
-            Debug.Log($"[DK] {Plan.Kind}, seed {Seed}, {Plan.Difficulty}, {SystemInfo.graphicsDeviceType}, {Screen.width}x{Screen.height}");
+            Debug.Log($"[DK] {(Plan.Land == LandId.None ? Plan.Kind.ToString() : Plan.Land.ToString())}, seed {Seed}, {Plan.Difficulty}, {SystemInfo.graphicsDeviceType}, {Screen.width}x{Screen.height}");
         }
 
         void OnDestroy() => Destroy(_look);
+
+        /// <summary>Before anything is shown, so the end screen already knows what there is to choose from.</summary>
+        void Conclude(Outcome outcome)
+        {
+            var campaign = Plan.Land != LandId.None ? RunSettings.Campaign : null;
+            if (campaign != null && campaign.Conclude(Dungeon.Store())) campaign.Save();
+        }
 
         /// <summary>Writes the run down as it stands. False when there is nowhere to keep it.</summary>
         public bool Save(SaveSlot slot)
@@ -112,6 +120,7 @@ namespace DK
 
             _fx = Make<Fx>("Fx");
             var rooms = Make<RoomView>("Furniture");
+            rooms.Plan = Plan;
             rooms.Configure(Grid, Rooms, Spillage, Larder, Workshop, Fog, light, Heart, _fx);
             foreach (var imp in Imps) Embody(imp);
             Dungeon.ImpSummoned += Embody;
