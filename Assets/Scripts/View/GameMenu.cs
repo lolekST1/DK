@@ -1,6 +1,7 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using static DK.Lang;
 
 namespace DK
 {
@@ -59,7 +60,7 @@ namespace DK
 
             var middle = new Vector2(0.5f, 0.5f);
             Heading(GameTitle, 128f, new Vector2(0f, 300f), UiKit.Gold);
-            Line("Dig deep. Pay well. Leave nobody to tell the tale", 34f, new Vector2(0f, 205f), UiKit.Bone);
+            Line(T("Dig deep. Pay well. Leave nobody to tell the tale", "Kop głęboko, płać uczciwie i nie zostawiaj świadków"), 34f, new Vector2(0f, 205f), UiKit.Bone);
 
             var all = new[] { Difficulty.Lazy, Difficulty.Keeper, Difficulty.Overlord };
             for (int i = 0; i < all.Length; i++)
@@ -78,7 +79,13 @@ namespace DK
                             entry.Blurb, 26f, UiKit.Bone, TextAlignmentOptions.Center);
             }
 
-            Line("Choose how the land above will treat you. Every run digs into a new map.", 27f, new Vector2(0f, -140f), UiKit.Ash);
+            Line(T("Choose how the land above will treat you. Every run digs into a new map.", "Wybierz, jak potraktuje Cię świat na powierzchni. Każda gra toczy się na nowej mapie."), 27f, new Vector2(0f, -140f), UiKit.Ash);
+            // Named in the language it leads to, for whoever cannot read this one.
+            Choice(T("Polski", "English"), -215f, () =>
+            {
+                RunSettings.ChooseLanguage(!Polish);
+                ToTitle();
+            });
             Controls(-300f);
         }
 
@@ -88,13 +95,13 @@ namespace DK
 
             Open(0.62f);
             GameClock.Stopped = true;
-            Heading("Paused", 92f, new Vector2(0f, 330f), UiKit.Gold);
-            Line($"{RunSettings.Current.Name}, map {_game.Seed}", 28f, new Vector2(0f, 262f), UiKit.Ash);
-            Choice("Back to the dungeon", 180f, Close);
-            Choice("Dig a new map", 100f, () => Begin(true));
-            Choice("Start this map again", 20f, () => Begin(false));
-            Choice("Title screen", -60f, ToTitle);
-            Choice(Tutorial.Wanted ? "Guidance: on" : "Guidance: off", -140f, () =>
+            Heading(T("Paused", "Pauza"), 92f, new Vector2(0f, 330f), UiKit.Gold);
+            Line(RunSettings.Current.Name + T(", map ", ", mapa ") + _game.Seed, 28f, new Vector2(0f, 262f), UiKit.Ash);
+            Choice(T("Back to the dungeon", "Wróć do lochu"), 180f, Close);
+            Choice(T("Dig a new map", "Nowa mapa"), 100f, () => Begin(true));
+            Choice(T("Start this map again", "Ta sama mapa od nowa"), 20f, () => Begin(false));
+            Choice(T("Title screen", "Ekran tytułowy"), -60f, ToTitle);
+            Choice(Tutorial.Wanted ? T("Guidance: on", "Podpowiedzi: tak") : T("Guidance: off", "Podpowiedzi: nie"), -140f, () =>
             {
                 Tutorial.Wanted = !Tutorial.Wanted;
                 Pause();
@@ -107,13 +114,13 @@ namespace DK
         {
             Open(0.62f);
             bool won = outcome == Outcome.Won;
-            Heading(won ? "The dungeon is yours" : "The heart is broken", 104f, new Vector2(0f, 300f), won ? UiKit.Gold : UiKit.Blood);
-            Line(won ? "The High Marshal lies dead in your halls, and nobody is left to send another." : "The High Marshal will sleep well tonight.",
+            Heading(won ? T("The dungeon is yours", "Loch należy do Ciebie") : T("The heart is broken", "Serce pękło"), 104f, new Vector2(0f, 300f), won ? UiKit.Gold : UiKit.Blood);
+            Line(won ? T("The High Marshal lies dead in your halls, and nobody is left to send another.", "Wielki Marszałek poległ w Twoich komnatach i nie ma już kto przysłać następnego.") : T("The High Marshal will sleep well tonight.", "Wielki Marszałek będzie dziś spał spokojnie."),
                  34f, new Vector2(0f, 212f), UiKit.Bone);
 
             var heroes = _game.Heroes;
             int seconds = (int)Time.timeSinceLevelLoad;
-            string[] names = { "Time", "Gold banked", "Heroes slain", "Gold stolen", "Creatures lost" };
+            string[] names = { T("Time", "Czas"), T("Gold banked", "Zebrane złoto"), T("Heroes slain", "Zabici wrogowie"), T("Gold stolen", "Skradzione złoto"), T("Creatures lost", "Stracone stwory") };
             string[] values =
             {
                 $"{seconds / 60}:{seconds % 60:00}", _game.Economy.TotalBanked.ToString(), heroes.Repelled.ToString(),
@@ -127,9 +134,9 @@ namespace DK
                 Line(names[i], 26f, new Vector2(x, 42f), UiKit.Ash);
             }
 
-            Choice("Dig a new map", -70f, () => Begin(true));
-            Choice("Start this map again", -150f, () => Begin(false));
-            Choice("Title screen", -230f, ToTitle);
+            Choice(T("Dig a new map", "Nowa mapa"), -70f, () => Begin(true));
+            Choice(T("Start this map again", "Ta sama mapa od nowa"), -150f, () => Begin(false));
+            Choice(T("Title screen", "Ekran tytułowy"), -230f, ToTitle);
         }
 
         // ---------------------------------------------------------------- pieces
@@ -185,13 +192,13 @@ namespace DK
 
         void Controls(float y)
         {
-            Line("Left mouse digs, builds, casts and lifts creatures. Right mouse undoes, drops and slaps.", 25f, new Vector2(0f, y), UiKit.Bone);
-            Line("WASD or screen edge to move, Q and E to turn, wheel to zoom, Tab for speed, Esc for the menu.", 25f, new Vector2(0f, y - 38f), UiKit.Ash);
+            Line(T("Left mouse digs, builds, casts and lifts creatures. Right mouse undoes, drops and slaps.", "Lewy przycisk myszy kopie, buduje, rzuca czary i podnosi stwory. Prawy cofa, upuszcza i daje klapsa."), 25f, new Vector2(0f, y), UiKit.Bone);
+            Line(T("WASD or screen edge to move, Q and E to turn, wheel to zoom, Tab for speed, Esc for the menu.", "Kamerę przesuwasz klawiszami WASD, obracasz Q i E, przybliżasz kółkiem. Tab zmienia tempo, Esc otwiera menu."), 25f, new Vector2(0f, y - 38f), UiKit.Ash);
         }
 
         void Volume(float y)
         {
-            Line("Volume", 27f, new Vector2(-190f, y), UiKit.Bone);
+            Line(T("Volume", "Głośność"), 27f, new Vector2(-190f, y), UiKit.Bone);
             for (int i = 0; i <= 5; i++)
             {
                 float level = i / 5f;

@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using static DK.Lang;
 
 namespace DK
 {
@@ -85,12 +86,12 @@ namespace DK
         /// <summary>Whether it could be cast here, and why not when it could not.</summary>
         public bool CanCast(Spell spell, Vector2Int cell, out string reason)
         {
-            if (_research != null && Research.Needs(spell, out var topic) && !_research.Knows(topic)) reason = "the library has not worked it out yet";
-            else if (_exploration != null && !_exploration.IsExplored(cell)) reason = "cannot see into the dark";
-            else if (!_grid.IsConnectedToBase(cell)) reason = "needs dug-out floor";
-            else if (_cooldowns[(int)spell] > 0f) reason = "still recovering";
-            else if (spell == Spell.SummonImp && _impCount() >= MaxImps) reason = "the crew is as large as it gets";
-            else if (_economy.Gold < CostOf(spell)) reason = $"needs {CostOf(spell)} gold";
+            if (_research != null && Research.Needs(spell, out var topic) && !_research.Knows(topic)) reason = T("the library has not worked it out yet", "biblioteka jeszcze tego nie opracowała");
+            else if (_exploration != null && !_exploration.IsExplored(cell)) reason = T("cannot see into the dark", "ciemność niczego nie zdradza");
+            else if (!_grid.IsConnectedToBase(cell)) reason = T("needs dug-out floor", "tu trzeba najpierw wykopać podłogę");
+            else if (_cooldowns[(int)spell] > 0f) reason = T("still recovering", "czar jeszcze nie odzyskał mocy");
+            else if (spell == Spell.SummonImp && _impCount() >= MaxImps) reason = T("the crew is as large as it gets", "więcej chochlików już się nie zmieści");
+            else if (_economy.Gold < CostOf(spell)) reason = T($"needs {CostOf(spell)} gold", $"potrzeba {CostOf(spell)} sztuk złota");
             else reason = null;
 
             return reason == null;

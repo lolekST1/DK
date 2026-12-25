@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static DK.Lang;
 
 namespace DK
 {
@@ -238,14 +239,14 @@ namespace DK
 
         string DescribeArrivalBlocker()
         {
-            if (_rooms == null || !_rooms.HasPortal) return "no portal on this map";
+            if (_rooms == null || !_rooms.HasPortal) return T("no portal on this map", "na tej mapie go nie ma");
 
             PortalConnected = IsPortalConnected();
-            if (!PortalConnected) return "portal is still sealed in rock — dig your way to it";
+            if (!PortalConnected) return T("portal is still sealed in rock — dig your way to it", "nadal tkwi w skale, trzeba się do niego dokopać");
 
-            if (_creatures.Count >= MaxCreatures) return "the dungeon is full";
+            if (_creatures.Count >= MaxCreatures) return T("the dungeon is full", "w lochu nie ma już miejsca");
 
-            if (_rooms.FreeLairCount <= 0) return "no free lair for anyone to move into";
+            if (_rooms.FreeLairCount <= 0) return T("no free lair for anyone to move into", "brakuje wolnego legowiska dla kolejnego stwora");
 
             return null;
         }
@@ -288,7 +289,7 @@ namespace DK
 
                 if (!creature.HasLeft && creature.IsAlive) continue;
 
-                string reason = creature.IsAlive ? creature.LeaveReason : "killed";
+                string reason = creature.IsAlive ? creature.LeaveReason : T("killed", "śmierć");
 
                 if (!creature.IsAlive) Fallen++;
                 else Departed++;

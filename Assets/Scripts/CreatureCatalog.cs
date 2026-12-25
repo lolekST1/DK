@@ -1,4 +1,5 @@
 using UnityEngine;
+using static DK.Lang;
 
 namespace DK
 {
@@ -153,7 +154,7 @@ namespace DK
                         // Cheap and quick to the fight, which is most of what it is for: it
                         // reaches a raid while the heavier things are still crossing the map,
                         // and it is the only thing here that can run a thief down.
-                        Name = "Gnat",
+                        Name = T("Gnat", "Komar"),
                         Wage = 10,
                         MoveSpeed = 3.7f,
                         FatiguePerSecond = 1f / 80f,
@@ -175,7 +176,7 @@ namespace DK
                     {
                         // Sleeps hard and often. The cost of the thing that actually holds a
                         // corridor is that it is not always awake in it.
-                        Name = "Brute",
+                        Name = T("Brute", "Osiłek"),
                         Wage = 30,
                         MoveSpeed = 1.9f,
                         FatiguePerSecond = 1f / 80f,
@@ -197,7 +198,7 @@ namespace DK
                     return new Entry
                     {
                         // Worth nothing at the front and everything behind it.
-                        Name = "Scribe",
+                        Name = T("Scribe", "Skryba"),
                         Wage = 15,
                         MoveSpeed = 2.2f,
                         FatiguePerSecond = 1f / 100f,
@@ -218,7 +219,7 @@ namespace DK
                 case CreatureKind.Tinker:
                     return new Entry
                     {
-                        Name = "Tinker",
+                        Name = T("Tinker", "Majster"),
                         Wage = 15,
                         MoveSpeed = 2.4f,
                         FatiguePerSecond = 1f / 100f,
@@ -241,7 +242,7 @@ namespace DK
                     return new Entry
                     {
                         // Never eats, which is what it costs so little for.
-                        Name = "Boneguard",
+                        Name = T("Boneguard", "Kostnik"),
                         Wage = 15,
                         MoveSpeed = 2.3f,
                         FatiguePerSecond = 1f / 140f,
@@ -261,7 +262,7 @@ namespace DK
                     return new Entry
                     {
                         // Comes for the smell of gold, and takes a good deal of it away again.
-                        Name = "Drakeling",
+                        Name = T("Drakeling", "Smoczątko"),
                         Wage = 35,
                         MoveSpeed = 2.4f,
                         FatiguePerSecond = 1f / 80f,
@@ -282,7 +283,7 @@ namespace DK
                     return new Entry
                     {
                         // No room brings it. It comes to a heart that has been fed.
-                        Name = "Wraith",
+                        Name = T("Wraith", "Upiór"),
                         Wage = 25,
                         MoveSpeed = 2.9f,
                         FatiguePerSecond = 1f / 100f,
@@ -307,7 +308,7 @@ namespace DK
                         // rather than a brawl. One of these loses to a knight and leaves it on
                         // about a third health, so the second one finishes it. Fighting
                         // together is strictly better than that, never worse.
-                        Name = "Shellback",
+                        Name = T("Shellback", "Skorupiak"),
                         Wage = 20,
                         MoveSpeed = 2.2f,
 

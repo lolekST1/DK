@@ -176,6 +176,10 @@ buys visual depth rather than the stacked floors the original has. Not worth eit
 - **Balance is checked by robots.** `RobotPlayer` plays whole maps in the harness. After changing any
   number run `Tools/HeadlessTests/run.ps1`, and `-Robots 3 -Plan <name>` for a closer look.
 
+- **Two languages.** Every text a player sees is written `T("English", "polski")` (`Lang.cs`) where it is
+  used. Add both at once, and never keep such a text in a `static readonly` field: the language is loaded
+  after those are made. Harness checks read the English one.
+
 Watch out for:
 - `ModelKind` lists creatures and heroes in the order of `CreatureKind` and `HeroKind`; `Models.Of` relies
   on it. `RoomType` numbers are used by `DKFloor.shader`. `PlayerTools.Keys` follows `PlayerTool`.

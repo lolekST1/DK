@@ -20,6 +20,40 @@ public static partial class TestHarness
         CompanyChecks();
         MemoryChecks();
         ClockChecks();
+        LanguageChecks();
+    }
+
+    static void LanguageChecks()
+    {
+        string Raids(int n) => Lang.Plural(n, "najazd", "najazdy", "najazdów");
+        Check(Raids(1) == "najazd" && Raids(3) == "najazdy" && Raids(5) == "najazdów" && Raids(12) == "najazdów" &&
+              Raids(21) == "najazdów" && Raids(22) == "najazdy", "Polish nouns follow their number");
+
+        var english = new HeroChronicle(7);
+        var names = new List<string>();
+        for (int i = 0; i < 60; i++) names.Add(english.Recruit(HeroKind.Knight).Name);
+
+        Lang.Polish = true;
+        try
+        {
+            var polish = new HeroChronicle(7);
+            bool women = false, men = false, same = true;
+            for (int i = 0; i < 60; i++)
+            {
+                var hero = polish.Recruit(HeroKind.Knight);
+                women |= hero.Female;
+                men |= !hero.Female;
+                // Berta is Berta in both, so she shows whether the two lists run side by side.
+                same &= names[i].StartsWith("Berta") == hero.Name.StartsWith("Berta");
+            }
+            Check(same, "a seed sends the same company in both languages");
+            Check(women && men, "Polish heroes are men and women");
+            Check(CreatureCatalog.NameOf(CreatureKind.Scribe) == "Skryba" && HeroCatalog.NameOf(HeroKind.Knight) == "Rycerz" &&
+                  RoomCatalog.NameOf(RoomType.Lair) == "Legowisko", "names are read in the language chosen, not kept");
+            var foe = new HeroRecord { Name = "Berta z Młyna", Grudge = CreatureKind.Scribe };
+            Check(foe.Epithet == "Berta z Młyna, postrach skrybów", $"a grudge reads as Polish (got: {foe.Epithet})");
+        }
+        finally { Lang.Polish = false; }
     }
 
     /// <summary>Tiles of a room wherever there is floor for them, whatever they cost.</summary>

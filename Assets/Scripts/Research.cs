@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using static DK.Lang;
 
 namespace DK
 {
@@ -87,7 +88,7 @@ namespace DK
 
         /// <summary>For <see cref="RoomManager.Vetoes"/>.</summary>
         public string Veto(UnityEngine.Vector2Int cell, RoomType room) =>
-            Needs(room, out var topic) && !Knows(topic) ? "the library has not worked it out yet" : null;
+            Needs(room, out var topic) && !Knows(topic) ? T("the library has not worked it out yet", "biblioteka jeszcze tego nie opracowała") : null;
 
         public static bool Needs(RoomType room, out Topic topic)
         {

@@ -1,4 +1,5 @@
 using UnityEngine;
+using static DK.Lang;
 
 namespace DK
 {
@@ -45,8 +46,8 @@ namespace DK
                 case Difficulty.Lazy:
                     return new Entry
                     {
-                        Name = "Slothful",
-                        Blurb = "Rich seams, late raids, frail heroes",
+                        Name = T("Slothful", "Leniwy"),
+                        Blurb = T("Rich seams, late raids, frail heroes", "Bogate żyły, późne najazdy i wątli bohaterowie"),
                         FirstRaidDelay = 90f,
                         RaidInterval = 150f,
                         HeroStrength = 0.75f,
@@ -56,8 +57,8 @@ namespace DK
                 case Difficulty.Overlord:
                     return new Entry
                     {
-                        Name = "Merciless",
-                        Blurb = "Thin seams, and heroes who do not wait",
+                        Name = T("Merciless", "Bezlitosny"),
+                        Blurb = T("Thin seams, and heroes who do not wait", "Ubogie żyły i bohaterowie, którzy nie każą na siebie czekać"),
                         FirstRaidDelay = 45f,
                         RaidInterval = 100f,
                         HeroStrength = 1.25f,
@@ -68,14 +69,27 @@ namespace DK
                     // The figures the game was balanced on.
                     return new Entry
                     {
-                        Name = "Wicked",
-                        Blurb = "The dungeon as it was meant to be run",
+                        Name = T("Wicked", "Nikczemny"),
+                        Blurb = T("The dungeon as it was meant to be run", "Loch taki, jaki powinien być"),
                         FirstRaidDelay = 60f,
                         RaidInterval = 120f,
                         HeroStrength = 1f,
                         GoldChance = 0.10f,
                     };
             }
+        }
+
+        const string LanguageKey = "dk.polish";
+
+        /// <summary>What was chosen last, or what the player's browser speaks.</summary>
+        public static void LoadLanguage() =>
+            Lang.Polish = PlayerPrefs.GetInt(LanguageKey, Application.systemLanguage == SystemLanguage.Polish ? 1 : 0) == 1;
+
+        /// <summary>Takes hold when the scene is next loaded, like everything else here.</summary>
+        public static void ChooseLanguage(bool polish)
+        {
+            PlayerPrefs.SetInt(LanguageKey, polish ? 1 : 0);
+            PlayerPrefs.Save();
         }
 
         public static void NewMap() => Seed = Random.Range(1, 1000000);

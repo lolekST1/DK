@@ -1,4 +1,5 @@
 using UnityEngine;
+using static DK.Lang;
 
 namespace DK
 {
@@ -32,7 +33,7 @@ namespace DK
                 case RoomType.DungeonHeart:
                     return new Entry
                     {
-                        Name = "Black Heart",
+                        Name = T("Black Heart", "Czarne Serce"),
                         Hotkey = "-",
                         CostPerTile = 0,
                         // Deliberately shallow: nine heart tiles hold four and a half gold seams,
@@ -46,7 +47,7 @@ namespace DK
                 case RoomType.Treasury:
                     return new Entry
                     {
-                        Name = "Treasury",
+                        Name = T("Treasury", "Skarbiec"),
                         Hotkey = "2",
                         CostPerTile = 50,
                         GoldCapacityPerTile = 250,
@@ -57,7 +58,7 @@ namespace DK
                 case RoomType.Lair:
                     return new Entry
                     {
-                        Name = "Lair",
+                        Name = T("Lair", "Legowisko"),
                         Hotkey = "3",
                         CostPerTile = 100,
                         GoldCapacityPerTile = 0,
@@ -68,7 +69,7 @@ namespace DK
                 case RoomType.TrainingRoom:
                     return new Entry
                     {
-                        Name = "Training Room",
+                        Name = T("Training Room", "Sala treningowa"),
                         Hotkey = "5",
                         // Dearer per tile than a lair, and it has to be paid for twice: once to
                         // build and again for every level a creature takes in it.
@@ -81,7 +82,7 @@ namespace DK
                 case RoomType.Hatchery:
                     return new Entry
                     {
-                        Name = "Hatchery",
+                        Name = T("Hatchery", "Wylęgarnia"),
                         Hotkey = "4",
                         CostPerTile = 60,
                         PlayerBuildable = true,
@@ -91,7 +92,7 @@ namespace DK
                 case RoomType.Library:
                     return new Entry
                     {
-                        Name = "Library",
+                        Name = T("Library", "Biblioteka"),
                         Hotkey = "6",
                         CostPerTile = 90,
                         PlayerBuildable = true,
@@ -101,7 +102,7 @@ namespace DK
                 case RoomType.Workshop:
                     return new Entry
                     {
-                        Name = "Workshop",
+                        Name = T("Workshop", "Warsztat"),
                         Hotkey = "7",
                         CostPerTile = 100,
                         PlayerBuildable = true,
@@ -111,7 +112,7 @@ namespace DK
                 case RoomType.GuardPost:
                     return new Entry
                     {
-                        Name = "Guard Post",
+                        Name = T("Guard Post", "Posterunek"),
                         Hotkey = "8",
                         // Cheap, because all it does is decide where somebody stands.
                         CostPerTile = 40,
@@ -122,7 +123,7 @@ namespace DK
                 case RoomType.Portal:
                     return new Entry
                     {
-                        Name = "Portal",
+                        Name = T("Portal", "Portal"),
                         Hotkey = "-",
                         CostPerTile = 0,
                         GoldCapacityPerTile = 0,
@@ -136,7 +137,7 @@ namespace DK
                 case RoomType.HeroGate:
                     return new Entry
                     {
-                        Name = "Hero Gate",
+                        Name = T("Hero Gate", "Brama bohaterów"),
                         Hotkey = "-",
                         CostPerTile = 0,
                         GoldCapacityPerTile = 0,
@@ -147,7 +148,7 @@ namespace DK
                 default:
                     return new Entry
                     {
-                        Name = "Floor",
+                        Name = T("Floor", "Podłoga"),
                         Hotkey = "-",
                         CostPerTile = 0,
                         GoldCapacityPerTile = 0,

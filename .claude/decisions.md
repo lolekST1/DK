@@ -20,3 +20,7 @@ data | decyzja | uzasadnienie | jak cofnąć
 2026-12-25 | Sprawdzian „sam tłum przegrywa” liczy trzy mapy zamiast jednej | wynik jednej mapy bywał przypadkiem | `BalanceChecks` w `RobotPlayer.cs`
 2026-12-25 | Klejnoty zostają przy `GemHardness` 3 mimo uwagi z recenzji | przy 6 rozsądne strategie wygrywały 1–3 mapy z 3, przy 3 wygrywają wszystkie | `GemHardness` w `GridManager.cs`
 2026-12-25 | Złodziej z łupem dalej bije się z tym, kto zagradza mu wyjście | bez tego sam tłum stworów wygrywał 2 mapy z 3; poprawiony jest opis na karcie | warunek w `TickEscaping` w `HeroAI.cs`
+2026-12-25 | Gra ma wersję polską i angielską, wybieraną na ekranie tytułowym (zastępuje „Interfejs zostaje po angielsku”) | Karol poprosił o polską wersję, a angielska przyda się przy publikacji | `LoadLanguage` w `RunSettings.cs`
+2026-12-25 | Domyślny język bierze się z przeglądarki lub systemu | gracz od razu widzi swój język | `LoadLanguage` w `RunSettings.cs`
+2026-12-25 | Zmiana języka tylko na ekranie tytułowym | scena wczytuje się wtedy od nowa, więc nic nie zostaje w połowie przetłumaczone | przycisk w `ShowTitle` w `GameMenu.cs`
+2026-12-25 | Linia diagnostyczna pod F1 i log zostają po angielsku | to dane dla autora, nie dla gracza | `Refresh` w `GameHud.cs`

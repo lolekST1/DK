@@ -1,4 +1,5 @@
 using UnityEngine;
+using static DK.Lang;
 
 namespace DK
 {
@@ -68,7 +69,7 @@ namespace DK
                 case HeroKind.Thief:
                     return new Entry
                     {
-                        Name = "Thief",
+                        Name = T("Thief", "Złodziej"),
 
                         // Not a fight, a race. It is quicker than anything the dungeon houses
                         // except a gnat, carries far more, and will not stop to trade blows even
@@ -86,7 +87,7 @@ namespace DK
                 case HeroKind.Lord:
                     return new Entry
                     {
-                        Name = "The High Marshal",
+                        Name = T("The High Marshal", "Wielki Marszałek"),
 
                         // Defenders do not queue: every creature on the map answers a raid, so
                         // he fights a crowd that grows its damage with every member. What a
@@ -110,7 +111,7 @@ namespace DK
                 case HeroKind.Archer:
                     return new Entry
                     {
-                        Name = "Archer",
+                        Name = T("Archer", "Łucznik"),
 
                         // Harmless once somebody reaches it, and a corridor is a long way to go.
                         Health = 65,
@@ -128,7 +129,7 @@ namespace DK
                 case HeroKind.Priest:
                     return new Entry
                     {
-                        Name = "Priest",
+                        Name = T("Priest", "Kapłan"),
 
                         // The one to kill first. Two of them would never let anybody die.
                         Health = 75,
@@ -147,7 +148,7 @@ namespace DK
                 case HeroKind.Wizard:
                     return new Entry
                     {
-                        Name = "Wizard",
+                        Name = T("Wizard", "Czarodziej"),
 
                         // The answer to a crowd in one place, so worth meeting from two sides.
                         Health = 60,
@@ -166,7 +167,7 @@ namespace DK
                 case HeroKind.Sapper:
                     return new Entry
                     {
-                        Name = "Sapper",
+                        Name = T("Sapper", "Saper"),
 
                         // Walks through anything that was built. Only something alive stops it.
                         Health = 95,
@@ -184,7 +185,7 @@ namespace DK
                 default:
                     return new Entry
                     {
-                        Name = "Knight",
+                        Name = T("Knight", "Rycerz"),
 
                         // Beats one shellback and loses to two, counting them arriving one after
                         // the other. The dungeon's answer to a raid is "house and pay more

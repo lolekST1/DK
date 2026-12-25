@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static DK.Lang;
 
 namespace DK
 {
@@ -171,25 +172,25 @@ namespace DK
 
             if (!entry.PlayerBuildable)
             {
-                reason = $"{entry.Name} cannot be built by hand";
+                reason = T($"{entry.Name} cannot be built by hand", "tego nie da się zbudować");
                 return false;
             }
 
             if (!_grid.InBounds(x, z))
             {
-                reason = "off the map";
+                reason = T("off the map", "to już poza mapą");
                 return false;
             }
 
             if (!_grid.IsWalkable(x, z))
             {
-                reason = "needs dug-out floor";
+                reason = T("needs dug-out floor", "tu trzeba najpierw wykopać podłogę");
                 return false;
             }
 
             if (_rooms[x, z] != RoomType.None)
             {
-                reason = $"already {RoomCatalog.NameOf(_rooms[x, z])}";
+                reason = T($"already {RoomCatalog.NameOf(_rooms[x, z])}", $"to miejsce jest już zajęte ({RoomCatalog.NameOf(_rooms[x, z]).ToLowerInvariant()})");
                 return false;
             }
 
@@ -201,7 +202,7 @@ namespace DK
 
             if (_gold < entry.CostPerTile)
             {
-                reason = $"needs {entry.CostPerTile} gold";
+                reason = T($"needs {entry.CostPerTile} gold", $"potrzeba {entry.CostPerTile} sztuk złota");
                 return false;
             }
 
