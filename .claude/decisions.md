@@ -11,3 +11,12 @@ data | decyzja | uzasadnienie | jak cofnąć
 2026-12-25 | Build WebGL z Brotli i rozpakowywaniem po stronie strony | działa na każdym hostingu bez ustawiania nagłówków | `decompressionFallback` i `compressionFormat` w `ProjectAutoSetup.cs`
 2026-12-25 | Ikony mają wariant shadera `DK_STUDIO` bez cieni | w WebGL rysowały się puste | usunąć wariant z `DKCommon.hlsl` i `Icons.cs`
 2026-12-25 | `run.sh` uruchamia `run.ps1`, zaślepki edytora Unity usunięte | jeden zestaw testów zamiast dwóch, zaślepek nic nie używało | przywrócić z historii gita
+2026-12-25 | Gra nazywa się „Grimburrow”, a bohater finału „High Marshal” | stare nazwy należą do EA; w wyszukiwarce nie było gry o tej nazwie, znak towarowy niesprawdzony, nazwę potwierdził Karol | `GameTitle` w `GameMenu.cs`, `productName` w `BuildWebGL.cs`, nazwy w `HeroCatalog.cs`
+2026-12-25 | Wypłata co 90 s zamiast 60 s, a trening nie rusza pieniędzy odłożonych na wypłatę | przy nowych kosztach bankrutowała każda strategia robota | `PaydayInterval` w `GameBootstrap.cs`, `TrainingJob` w `Jobs.cs`
+2026-12-25 | Dziesięć najazdów przed finałem, partia ok. 30 minut | plan zakłada 30–45 minut na mapę | `WavesBeforeLord` w `GameBootstrap.cs`
+2026-12-25 | Stwory przychodzą do konkretnych pokoi, a nie po kolei | skład załogi ma być wyborem gracza | `NextKind` w `CreatureManager.cs`
+2026-12-25 | Biblioteka bez wskazania bada tematy po kolei | nikt nie traci czasu, zanim znajdzie wybór | `Study` w `Research.cs`
+2026-12-25 | Samouczek jest w grze przy pierwszej mapie, a nie osobną mapą | kroki czekają na skutek, więc nic nie blokują; pominięcie jednym przyciskiem | usunąć `Tutorial.cs` i jego linię w `GameBootstrap.cs`
+2026-12-25 | Sprawdzian „sam tłum przegrywa” liczy trzy mapy zamiast jednej | wynik jednej mapy bywał przypadkiem | `BalanceChecks` w `RobotPlayer.cs`
+2026-12-25 | Klejnoty zostają przy `GemHardness` 3 mimo uwagi z recenzji | przy 6 rozsądne strategie wygrywały 1–3 mapy z 3, przy 3 wygrywają wszystkie | `GemHardness` w `GridManager.cs`
+2026-12-25 | Złodziej z łupem dalej bije się z tym, kto zagradza mu wyjście | bez tego sam tłum stworów wygrywał 2 mapy z 3; poprawiony jest opis na karcie | warunek w `TickEscaping` w `HeroAI.cs`

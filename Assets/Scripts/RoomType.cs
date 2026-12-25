@@ -3,6 +3,7 @@ namespace DK
     /// <summary>
     /// What a dug-out tile has been turned into. Rooms are a layer on top of terrain, not a
     /// terrain state — a tile is always <see cref="TileState.Dug"/> before it can hold one.
+    /// The numbers reach the floor shader through a texture, so new rooms go at the end.
     /// </summary>
     public enum RoomType
     {
@@ -13,5 +14,9 @@ namespace DK
         TrainingRoom,
         Portal,
         HeroGate,
+        Hatchery,
+        Library,
+        Workshop,
+        GuardPost,
     }
 }

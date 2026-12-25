@@ -10,6 +10,9 @@ namespace DK
     /// </summary>
     public class GameMenu : MonoBehaviour
     {
+        /// <summary>The game's own name, in the one place that shows it.</summary>
+        const string GameTitle = "Grimburrow";
+
         GameBootstrap _game;
         RectTransform _canvas, _page;
         CanvasGroup _group;
@@ -52,11 +55,11 @@ namespace DK
             Open(0.42f);
             _title = true;
             _game.Rig.Orbiting = true;
-            Time.timeScale = 1f;
+            GameClock.Stopped = false;
 
             var middle = new Vector2(0.5f, 0.5f);
-            Heading("Dungeon Keeper", 128f, new Vector2(0f, 300f), UiKit.Gold);
-            Line("A small prototype of a wicked old idea", 34f, new Vector2(0f, 205f), UiKit.Bone);
+            Heading(GameTitle, 128f, new Vector2(0f, 300f), UiKit.Gold);
+            Line("Dig deep. Pay well. Leave nobody to tell the tale", 34f, new Vector2(0f, 205f), UiKit.Bone);
 
             var all = new[] { Difficulty.Lazy, Difficulty.Keeper, Difficulty.Overlord };
             for (int i = 0; i < all.Length; i++)
@@ -84,14 +87,19 @@ namespace DK
             if (_game.Director.Finished) return;
 
             Open(0.62f);
-            Time.timeScale = 0f;
+            GameClock.Stopped = true;
             Heading("Paused", 92f, new Vector2(0f, 330f), UiKit.Gold);
             Line($"{RunSettings.Current.Name}, map {_game.Seed}", 28f, new Vector2(0f, 262f), UiKit.Ash);
             Choice("Back to the dungeon", 180f, Close);
             Choice("Dig a new map", 100f, () => Begin(true));
             Choice("Start this map again", 20f, () => Begin(false));
             Choice("Title screen", -60f, ToTitle);
-            Volume(-150f);
+            Choice(Tutorial.Wanted ? "Guidance: on" : "Guidance: off", -140f, () =>
+            {
+                Tutorial.Wanted = !Tutorial.Wanted;
+                Pause();
+            });
+            Volume(-225f);
             Controls(-330f);
         }
 
@@ -100,7 +108,7 @@ namespace DK
             Open(0.62f);
             bool won = outcome == Outcome.Won;
             Heading(won ? "The dungeon is yours" : "The heart is broken", 104f, new Vector2(0f, 300f), won ? UiKit.Gold : UiKit.Blood);
-            Line(won ? "The Lord of the Land lies dead in your halls." : "The Lord of the Land will sleep well tonight.",
+            Line(won ? "The High Marshal lies dead in your halls, and nobody is left to send another." : "The High Marshal will sleep well tonight.",
                  34f, new Vector2(0f, 212f), UiKit.Bone);
 
             var heroes = _game.Heroes;
@@ -147,7 +155,7 @@ namespace DK
             _title = false;
             GameHud.MenuOpen = false;
             _game.Rig.Locked = _game.Rig.Orbiting = false;
-            Time.timeScale = 1f;
+            GameClock.Stopped = false;
         }
 
         void Begin(bool newMap)
@@ -178,7 +186,7 @@ namespace DK
         void Controls(float y)
         {
             Line("Left mouse digs, builds, casts and lifts creatures. Right mouse undoes, drops and slaps.", 25f, new Vector2(0f, y), UiKit.Bone);
-            Line("WASD or screen edge to move, Q and E to turn, wheel to zoom, 1 to 8 for tools, Esc for the menu.", 25f, new Vector2(0f, y - 38f), UiKit.Ash);
+            Line("WASD or screen edge to move, Q and E to turn, wheel to zoom, Tab for speed, Esc for the menu.", 25f, new Vector2(0f, y - 38f), UiKit.Ash);
         }
 
         void Volume(float y)

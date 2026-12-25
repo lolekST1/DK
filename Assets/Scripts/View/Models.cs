@@ -10,9 +10,18 @@ namespace DK
         Beetle,
         Fly,
         Troll,
+        Scribe,
+        Tinker,
+        Bones,
+        Drake,
+        Wraith,
         Knight,
         Thief,
         Lord,
+        Archer,
+        Priest,
+        Wizard,
+        Sapper,
     }
 
     /// <summary>
@@ -20,7 +29,7 @@ namespace DK
     /// face +z, and each limb is its own mesh hanging from its joint so <see cref="ActorView"/>
     /// can swing it. Meshes are made once and kept across restarts.
     /// </summary>
-    public static class Models
+    public static partial class Models
     {
         public struct Part
         {
@@ -64,6 +73,15 @@ namespace DK
                 case ModelKind.Knight: return Knight();
                 case ModelKind.Thief: return Thief();
                 case ModelKind.Lord: return Lord();
+                case ModelKind.Scribe: return Scribe();
+                case ModelKind.Tinker: return Tinker();
+                case ModelKind.Bones: return Bones();
+                case ModelKind.Drake: return Drake();
+                case ModelKind.Wraith: return Wraith();
+                case ModelKind.Archer: return Archer();
+                case ModelKind.Priest: return Priest();
+                case ModelKind.Wizard: return Wizard();
+                case ModelKind.Sapper: return Sapper();
                 default: return Imp();
             }
         }

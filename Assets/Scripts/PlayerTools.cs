@@ -10,10 +10,19 @@ namespace DK
         Dig,
         BuildTreasury,
         BuildLair,
+        BuildHatchery,
         BuildTrainingRoom,
+        BuildLibrary,
+        BuildWorkshop,
+        BuildGuardPost,
         Sell,
+        WoodDoor,
+        IronDoor,
+        SpikeTrap,
+        FireTrap,
         Lightning,
         Heal,
+        Rally,
         SummonImp,
     }
 
@@ -32,6 +41,8 @@ namespace DK
         RoomManager _rooms;
         ResourceManager _resources;
         Spellbook _spells;
+        Defences _defences;
+        Research _research;
         Exploration _fog;
         DungeonLight _light;
         Camera _camera;
@@ -51,8 +62,18 @@ namespace DK
         /// <summary>The creature or imp under the cursor, when the hand could take it.</summary>
         public IGrabbable HoverTarget { get; private set; }
 
+        /// <summary>Whoever is under the cursor, theirs or ours, whether or not they can be lifted.</summary>
+        public ActorView HoverActor { get; private set; }
+
         /// <summary>Why the hovered tile refuses the current tool, or null when it accepts it.</summary>
         public string HoverRefusal { get; private set; }
+
+        /// <summary>One key per tool, in the order of <see cref="PlayerTool"/>.</summary>
+        public static readonly KeyCode[] Keys =
+        {
+            KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Alpha6, KeyCode.Alpha7,
+            KeyCode.Alpha8, KeyCode.Alpha9, KeyCode.T, KeyCode.Y, KeyCode.G, KeyCode.H, KeyCode.Z, KeyCode.X, KeyCode.C, KeyCode.V,
+        };
 
         public event Action<PlayerTool> ToolChanged;
 
@@ -77,12 +98,14 @@ namespace DK
         static readonly Plane BlockTopPlane = new Plane(Vector3.up, new Vector3(0f, GridManager.BlockHeight, 0f));
 
         public void Configure(GridManager grid, RoomManager rooms, ResourceManager resources, EvilHand hand,
-                              Spellbook spells, Exploration fog, DungeonLight light, Camera camera)
+                              Spellbook spells, Defences defences, Research research, Exploration fog, DungeonLight light, Camera camera)
         {
             _grid = grid;
             _rooms = rooms;
             _resources = resources;
             _spells = spells;
+            _defences = defences;
+            _research = research;
             _fog = fog;
             _light = light;
             _camera = camera;
@@ -94,6 +117,12 @@ namespace DK
             HasHover = false;
             HoverRefusal = null;
             HoverTarget = null;
+            HoverActor = null;
+
+            // Ahead of the pointer check: the keys work with the cursor resting on the tool bar.
+            if (!GameHud.MenuOpen)
+                for (int i = 0; i < Keys.Length; i++)
+                    if (Input.GetKeyDown(Keys[i]) && !IsLocked((PlayerTool)i, out _)) SelectTool((PlayerTool)i);
 
             if (PointerOverUi != null && PointerOverUi())
             {
@@ -106,9 +135,6 @@ namespace DK
             // and the tool would go on painting by itself.
             if (!Input.GetMouseButton(0)) _dragPrimary = false;
             if (!Input.GetMouseButton(1)) _dragSecondary = false;
-
-            for (int i = 0; i < 8; i++)
-                if (Input.GetKeyDown(KeyCode.Alpha1 + i)) SelectTool((PlayerTool)i);
 
             FindHover();
             ShowHover();
@@ -133,6 +159,10 @@ namespace DK
                 case PlayerTool.BuildTreasury: return RoomType.Treasury;
                 case PlayerTool.BuildLair: return RoomType.Lair;
                 case PlayerTool.BuildTrainingRoom: return RoomType.TrainingRoom;
+                case PlayerTool.BuildHatchery: return RoomType.Hatchery;
+                case PlayerTool.BuildLibrary: return RoomType.Library;
+                case PlayerTool.BuildWorkshop: return RoomType.Workshop;
+                case PlayerTool.BuildGuardPost: return RoomType.GuardPost;
                 default: return RoomType.None;
             }
         }
@@ -140,8 +170,27 @@ namespace DK
         public static bool IsSpell(PlayerTool tool, out Spell spell)
         {
             spell = tool == PlayerTool.Lightning ? Spell.Lightning
-                  : tool == PlayerTool.Heal ? Spell.Heal : Spell.SummonImp;
+                  : tool == PlayerTool.Heal ? Spell.Heal
+                  : tool == PlayerTool.Rally ? Spell.Rally : Spell.SummonImp;
             return tool >= PlayerTool.Lightning;
+        }
+
+        public static bool IsDefence(PlayerTool tool, out DefenceKind kind)
+        {
+            kind = tool == PlayerTool.WoodDoor ? DefenceKind.WoodDoor
+                 : tool == PlayerTool.IronDoor ? DefenceKind.IronDoor
+                 : tool == PlayerTool.SpikeTrap ? DefenceKind.SpikeTrap
+                 : tool == PlayerTool.FireTrap ? DefenceKind.FireTrap : DefenceKind.None;
+            return kind != DefenceKind.None;
+        }
+
+        /// <summary>True while the library still has to work this tool out, with what to read for it.</summary>
+        public bool IsLocked(PlayerTool tool, out Topic topic)
+        {
+            bool needs = IsSpell(tool, out var spell) ? Research.Needs(spell, out topic)
+                       : IsDefence(tool, out var kind) ? Research.Needs(kind, out topic)
+                       : Research.Needs(RoomOf(tool), out topic);
+            return needs && !_research.Knows(topic);
         }
 
         // ---------------------------------------------------------------- hover
@@ -163,7 +212,10 @@ namespace DK
                 HasHover = true;
             }
 
-            if (HasHover && (CurrentTool == PlayerTool.Dig || !Hand.IsEmpty)) HoverTarget = TargetUnder(ray);
+            if (!HasHover) return;
+
+            HoverActor = ActorUnder(ray, false);
+            if (CurrentTool == PlayerTool.Dig || !Hand.IsEmpty) HoverTarget = ActorUnder(ray, true)?.Source as IGrabbable;
         }
 
         bool TryPick(Ray ray, Plane plane, out Vector2Int cell, out Vector3 point)
@@ -177,20 +229,21 @@ namespace DK
             return _grid.InBounds(cell.x, cell.y);
         }
 
-        static IGrabbable TargetUnder(Ray ray)
+        ActorView ActorUnder(Ray ray, bool toGrab)
         {
-            IGrabbable best = null;
+            ActorView best = null;
             float nearest = Reach;
 
             foreach (var view in ActorView.All)
             {
-                if (!(view.Source is IGrabbable target) || view.Source == null || !target.CanBeGrabbed) continue;
+                if (view.Source == null || toGrab && !(view.Source is IGrabbable target && target.CanBeGrabbed)) continue;
+                if (!_fog.IsExplored(_grid.WorldToCell(view.transform.position))) continue;
 
                 float distance = Vector3.Cross(ray.direction, view.Chest - ray.origin).magnitude;
                 if (distance >= nearest) continue;
 
                 nearest = distance;
-                best = target;
+                best = view;
             }
 
             return best;
@@ -224,7 +277,7 @@ namespace DK
             {
                 bool ready = _spells.CanCast(spell, _cell, out var why);
                 HoverRefusal = why;
-                float radius = spell == Spell.Heal ? 2.5f : spell == Spell.Lightning ? 1.5f : 0.45f;
+                float radius = spell == Spell.Heal ? 2.5f : spell == Spell.Lightning ? 1.5f : spell == Spell.Rally ? 0.8f : 0.45f;
                 _light.SetHover(centre, radius, true, !ready ? BlockedColour
                     : spell == Spell.Heal ? BuildColour : spell == Spell.Lightning ? LightningColour : SummonColour);
                 return;
@@ -242,13 +295,19 @@ namespace DK
                     return _light.LooksSolid(_cell.x, _cell.y) ? DigColour : FloorColour;
 
                 case PlayerTool.Sell:
-                    if (_rooms.CanSell(_cell.x, _cell.y)) return SellColour;
+                    if (_defences.At(_cell) != null || _rooms.CanSell(_cell.x, _cell.y)) return SellColour;
                     HoverRefusal = "nothing to sell here";
                     return BlockedColour;
 
                 default:
+                    string why;
                     if (!_fog.IsExplored(_cell)) HoverRefusal = "cannot see into the dark";
-                    else if (_rooms.CanBuild(_cell.x, _cell.y, RoomOf(CurrentTool), out var why)) return BuildColour;
+                    else if (IsDefence(CurrentTool, out var kind))
+                    {
+                        if (_defences.CanPlace(kind, _cell, out why)) return BuildColour;
+                        HoverRefusal = why;
+                    }
+                    else if (_rooms.CanBuild(_cell.x, _cell.y, RoomOf(CurrentTool), out why)) return BuildColour;
                     else HoverRefusal = why;
                     return BlockedColour;
             }
@@ -312,7 +371,9 @@ namespace DK
                     break;
 
                 default:
-                    if (_fog.IsExplored(_cell)) _rooms.Build(_cell.x, _cell.y, RoomOf(CurrentTool));
+                    if (!_fog.IsExplored(_cell)) break;
+                    if (IsDefence(CurrentTool, out var kind)) _defences.Place(kind, _cell);
+                    else _rooms.Build(_cell.x, _cell.y, RoomOf(CurrentTool));
                     break;
             }
         }
@@ -320,13 +381,17 @@ namespace DK
         /// <summary>Right-drag undoes the left: unmark while digging, tear out while building.</summary>
         void PaintSecondary()
         {
+            if (IsDefence(CurrentTool, out _) && _defences.At(_cell) == null) return;
             if (CurrentTool != PlayerTool.Dig) Sell();
             else if (!_grid.UnmarkForDigging(_cell.x, _cell.y)) _fog.SetFalseMark(_cell, false);
         }
 
         void Sell()
         {
-            if (_rooms.Sell(_cell.x, _cell.y, out int lost)) _resources.ReportSpill(lost);
+            // What stands on the floor goes before the floor does.
+            int lost;
+            bool sold = _defences.At(_cell) != null ? _defences.Sell(_cell, out lost) : _rooms.Sell(_cell.x, _cell.y, out lost);
+            if (sold) _resources.ReportSpill(lost);
         }
     }
 }

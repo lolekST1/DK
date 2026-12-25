@@ -18,11 +18,11 @@ namespace DK
         public float SpawnInterval = 20f;
 
         /// <summary>
-        /// Seconds between wage bills. A full roster at 20 gold each is a third of a gold a
-        /// second per creature, which a crew of imps can out-earn with room to spare — at 30
-        /// every 45s, eight creatures cost more than the dungeon could dig.
+        /// Seconds between wage bills. A crew mines a little over 200 gold a minute, and wages
+        /// are one of five things it has to pay for: at 60 seconds a full roster took all of it,
+        /// and every way of playing ended in the same bankruptcy.
         /// </summary>
-        public float PaydayInterval = 60f;
+        public float PaydayInterval = 90f;
 
         /// <summary>
         /// Hard ceiling, so a huge lair block cannot spawn an unbounded crowd. Kept above what
@@ -30,17 +30,62 @@ namespace DK
         /// </summary>
         public int MaxCreatures = 10;
 
+        /// <summary>Heroes killed so far, or null where nobody is counting.</summary>
+        public Func<int> HeroesSlain;
+
         /// <summary>
-        /// What the portal sends next. It rotates through the catalog rather than picking at
-        /// random, so a dungeon always gets the same mix in the same order — a garrison you
-        /// can plan around, and a raid you can reproduce when something goes wrong in it.
+        /// What the portal sends next: whichever kind there is a room for and fewest of already.
+        /// How big a room is decides how many it can bring, so a garrison is something the
+        /// player lays out on the floor and not something that happens to them. Gnats need
+        /// nothing but a bed, and fill whatever nobody better wants.
         /// </summary>
-        public CreatureKind NextKind => CreatureCatalog.All[_spawnCounter % CreatureCatalog.All.Length];
+        public CreatureKind NextKind
+        {
+            get
+            {
+                var next = CreatureKind.Fly;
+                int fewest = int.MaxValue;
+
+                foreach (var kind in CreatureCatalog.All)
+                {
+                    int here = CountOf(kind);
+                    if (kind == CreatureKind.Fly || here >= RoomFor(kind) || here >= fewest) continue;
+
+                    fewest = here;
+                    next = kind;
+                }
+
+                return next;
+            }
+        }
+
+        /// <summary>How many of a kind this dungeon can bring in as it stands.</summary>
+        public int RoomFor(CreatureKind kind)
+        {
+            if (kind == CreatureKind.Fly) return MaxCreatures;
+            if (kind == CreatureKind.Wraith) return HeroesSlain != null ? HeroesSlain() / CreatureCatalog.FallenForWraith : 0;
+
+            var entry = CreatureCatalog.Get(kind);
+            return _rooms.CountOf(entry.Attraction) / entry.AttractionTiles;
+        }
+
+        public int CountOf(CreatureKind kind)
+        {
+            int count = 0;
+            foreach (var creature in _creatures)
+                if (creature != null && creature.Kind == kind) count++;
+
+            return count;
+        }
 
         GridManager _grid;
         RoomManager _rooms;
         ResourceManager _economy;
         Battlefield _battlefield;
+        JobBoard _jobs;
+        Larder _larder;
+        Defences _defences;
+        System.Random _souls;
         Transform _root;
 
         readonly List<CreatureAI> _creatures = new List<CreatureAI>();
@@ -83,8 +128,13 @@ namespace DK
         public event Action<bool> Payday;
 
         public void Configure(GridManager grid, RoomManager rooms, ResourceManager economy,
-                              Battlefield battlefield)
+                              Battlefield battlefield, JobBoard jobs = null, Larder larder = null,
+                              Defences defences = null, System.Random souls = null)
         {
+            _jobs = jobs;
+            _larder = larder;
+            _defences = defences;
+            _souls = souls;
             _grid = grid;
             _rooms = rooms;
             _economy = economy;
@@ -104,11 +154,23 @@ namespace DK
             float dt = Time.deltaTime;
 
             PruneDeparted();
+            if (_jobs != null) _jobs.WageBill = WageBill;
             TickPayday(dt);
             TickSpawning(dt);
         }
 
         // ---------------------------------------------------------------- payroll
+
+        /// <summary>What everybody on the books is owed next payday.</summary>
+        public int WageBill
+        {
+            get
+            {
+                int bill = 0;
+                foreach (var creature in _creatures) if (creature != null) bill += creature.Wage;
+                return bill;
+            }
+        }
 
         void TickPayday(float dt)
         {
@@ -193,8 +255,7 @@ namespace DK
         /// <summary>Puts one creature on the portal tile. Public so tests do not have to wait.</summary>
         public CreatureAI Spawn()
         {
-            var creature = BuildCreature(_spawnCounter, NextKind, _rooms.PortalCell);
-            _spawnCounter++;
+            var creature = BuildCreature(_spawnCounter++, NextKind, _rooms.PortalCell);
             _creatures.Add(creature);
 
             CreatureArrived?.Invoke(creature);
@@ -207,7 +268,8 @@ namespace DK
             root.transform.SetParent(_root, false);
 
             var creature = root.AddComponent<CreatureAI>();
-            creature.Configure(_grid, _rooms, _battlefield, _economy, kind, cell);
+            creature.Configure(_grid, _rooms, _battlefield, kind, cell, _jobs, _larder, _defences,
+                               _souls != null ? new Soul(_souls) : null);
             return creature;
         }
 
@@ -226,9 +288,7 @@ namespace DK
 
                 if (!creature.HasLeft && creature.IsAlive) continue;
 
-                string reason = !creature.IsAlive ? "killed"
-                              : creature.MissedPaydays > 0 ? "unpaid"
-                              : "nowhere to sleep";
+                string reason = creature.IsAlive ? creature.LeaveReason : "killed";
 
                 if (!creature.IsAlive) Fallen++;
                 else Departed++;

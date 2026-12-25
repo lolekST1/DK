@@ -68,3 +68,5 @@ crashlytics-build.properties
 # OS files
 .DS_Store
 Thumbs.db
+# Claude Code: lokalne zgody na polecenia, moga zawierac sekrety
+.claude/settings.local.json

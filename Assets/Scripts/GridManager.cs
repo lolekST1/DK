@@ -14,6 +14,16 @@ namespace DK
         public const float BlockHeight = 1f;
         public const int GoldPerSeam = 50;
 
+        /// <summary>
+        /// What one bout of digging gems pays. The gold in the rock runs out half way through a
+        /// long run and this does not, but it is a long walk from the vault, and one imp to a
+        /// tile is all that fits.
+        /// </summary>
+        public const int GoldPerGem = 10;
+
+        /// <summary>How much longer a bout of digging gems takes than a tile of rock.</summary>
+        public const float GemHardness = 3f;
+
         /// <summary>How much of its tile a block fills. The remainder is the seam between them.</summary>
         public const float BlockInset = 0.96f;
 
@@ -41,6 +51,9 @@ namespace DK
         /// <see cref="TileChanged"/> because rubble, sound and light only care about this one.
         /// </summary>
         public event Action<int, int, TileState> TileDug;
+
+        /// <summary>Raised each time gems are chipped out of a seam that is still standing.</summary>
+        public event Action<int, int> GemsChipped;
 
         /// <summary>Goes up every time the floor plan changes, so routes can be cached on it.</summary>
         public int DugVersion { get; private set; }
@@ -96,6 +109,15 @@ namespace DK
                 DugVersion++;
                 TileChanged?.Invoke(x, z);
             }
+        }
+
+        /// <summary>Puts a gem seam into solid rock. The map's doing, never the player's.</summary>
+        public void PlaceGems(Vector2Int cell)
+        {
+            if (!IsDiggable(cell.x, cell.y)) return;
+
+            _states[cell.x, 0, cell.y] = TileState.GemSeam;
+            TileChanged?.Invoke(cell.x, cell.y);
         }
 
         void CarveStartingChamber(int radius)
@@ -196,6 +218,14 @@ namespace DK
             if (!IsDiggable(x, z)) return 0;
 
             var was = _states[x, 0, z];
+
+            // Still there, still marked, still somebody's: only the gold comes away.
+            if (was == TileState.GemSeam)
+            {
+                GemsChipped?.Invoke(x, z);
+                return GoldPerGem;
+            }
+
             int gold = was == TileState.GoldSeam ? GoldPerSeam : 0;
 
             _states[x, 0, z] = TileState.Dug;

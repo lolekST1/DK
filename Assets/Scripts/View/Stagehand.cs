@@ -43,6 +43,10 @@ namespace DK
             rooms.HeartBeat += () => sound.Play(Sfx.HeartBeat, game.Grid.CellToWorld(game.Rooms.HeartCell),
                                                 0.38f + game.Heart.Damage * 0.5f);
             ActorView.PickLanded += OnPick;
+            ActorView.Loosed += OnLoosed;
+            game.Grid.GemsChipped += OnGems;
+            game.Research.Learned += _ => sound.Play(Sfx.Learned, 0.8f);
+            game.Workshop.PartMade += () => sound.Play(Sfx.Build, 0.25f);
 
             BuildBars();
         }
@@ -50,13 +54,28 @@ namespace DK
         void OnDestroy()
         {
             ActorView.PickLanded -= OnPick;
+            ActorView.Loosed -= OnLoosed;
             Destroy(_bars);
             Destroy(_barMaterial);
         }
 
         Vector3 At(int x, int z) => _game.Grid.CellToWorld(x, z);
 
+        void OnLoosed(ActorView who, Vector3 to)
+        {
+            Missile.Throw(who.Kind, who.Chest + who.transform.forward * 0.25f + Vector3.up * 0.1f, to, transform, _fx);
+        }
+
         // ---------------------------------------------------------------- digging and building
+
+        void OnGems(int x, int z)
+        {
+            var at = At(x, z) + Vector3.up;
+            _fx.Burst(FxKind.Sparks, at, 14, new Color(0.7f, 2f, 3f), 2.4f, 0.045f, 0.6f);
+            _fx.Burst(FxKind.Chips, at, 5, new Color(0.15f, 0.60f, 0.95f, 1f), 2f, 0.05f, 0.9f);
+            _light.Flash(at, new Color(0.5f, 1.8f, 2.8f), 2.6f, 0.5f);
+            _sound.Play(Sfx.Coins, at, 0.7f);
+        }
 
         void OnPick(ImpAI imp)
         {
@@ -64,9 +83,10 @@ namespace DK
             var target = _game.Grid.CellToWorld(imp.DigTarget);
             var face = Vector3.Lerp(imp.transform.position, target, 0.5f) + Vector3.up * 0.35f;
             bool gold = _game.Grid.GetTileState(imp.DigTarget.x, imp.DigTarget.y) == TileState.GoldSeam;
+            var chips = imp.IsAtGems ? new Color(0.15f, 0.60f, 0.95f, 1f) : gold ? new Color(0.9f, 0.55f, 0.13f, 1f) : Stone * 0.7f;
 
             _fx.Burst(FxKind.Sparks, face, 5, new Color(2.6f, 1.5f, 0.5f), 2.2f, 0.035f, 0.35f);
-            _fx.Burst(FxKind.Chips, face, 2, gold ? new Color(0.9f, 0.55f, 0.13f, 1f) : Stone * 0.7f, 1.7f, 0.05f, 0.6f);
+            _fx.Burst(FxKind.Chips, face, 2, chips, 1.7f, 0.05f, 0.6f);
             _sound.Play(Sfx.Pick, face, 0.55f);
         }
 
@@ -107,6 +127,13 @@ namespace DK
             if (view != null) view.Hit();
             var at = view != null ? view.Chest : victim.Position + Vector3.up * 0.9f;
 
+            if (victim is Defence door)
+            {
+                _fx.Burst(FxKind.Chips, at - Vector3.up * 0.4f, 6, door.Kind == DefenceKind.WoodDoor ? new Color(0.40f, 0.22f, 0.10f, 1f) : Stone, 1.8f, 0.06f, 0.7f);
+                _sound.Play(door.Kind == DefenceKind.WoodDoor ? Sfx.Thud : Sfx.Clash, at, 0.7f);
+                return;
+            }
+
             bool steel = victim is HeroAI;
             _fx.Burst(FxKind.Sparks, at, steel ? 10 : 4, new Color(2.8f, 1.9f, 0.9f), 2.4f, 0.04f, 0.3f);
             if (!steel) _fx.Burst(FxKind.Chips, at, 7, new Color(0.45f, 0.02f, 0.02f, 1f), 1.7f, 0.05f, 0.7f);
@@ -123,8 +150,7 @@ namespace DK
         {
             var at = At(_game.Rooms.HeroGateCell.x, _game.Rooms.HeroGateCell.y);
             bool lord = hero.Kind == HeroKind.Lord;
-            var kind = lord ? ModelKind.Lord : hero.Kind == HeroKind.Thief ? ModelKind.Thief : ModelKind.Knight;
-            ActorView.Create(hero, kind, transform, _fx, Color.clear);
+            ActorView.Create(hero, Models.Of(hero.Kind), transform, _fx, Color.clear);
 
             _light.Flash(at + Vector3.up, new Color(2.5f, 4f, 7f), 6f, 1.1f);
             _fx.Ring(at, 3.5f, new Color(0.8f, 1.5f, 3f, 1f), 0.9f);
@@ -143,9 +169,7 @@ namespace DK
 
         void OnCreatureArrived(CreatureAI creature)
         {
-            var kind = creature.Kind == CreatureKind.Fly ? ModelKind.Fly
-                     : creature.Kind == CreatureKind.Troll ? ModelKind.Troll : ModelKind.Beetle;
-            ActorView.Create(creature, kind, transform, _fx, Color.clear);
+            ActorView.Create(creature, Models.Of(creature.Kind), transform, _fx, Color.clear);
 
             var at = At(_game.Rooms.PortalCell.x, _game.Rooms.PortalCell.y);
             _light.Flash(at + Vector3.up, new Color(3f, 0.9f, 6f), 5f, 1f);
@@ -176,6 +200,13 @@ namespace DK
                     _fx.Ring(at, 5f, new Color(0.4f, 2.2f, 0.7f, 1f), 0.9f);
                     _fx.Burst(FxKind.Motes, at + Vector3.up * 0.1f, 46, new Color(0.4f, 2.2f, 0.7f, 1f), 0.9f, 0.10f, 1.7f, 1.1f, 1.8f);
                     _sound.Play(Sfx.Heal, at);
+                    break;
+
+                case Spell.Rally:
+                    Flag.Plant(at, transform, CreatureAI.RallySeconds);
+                    _light.Flash(at + Vector3.up * 0.7f, new Color(6f, 1.2f, 0.7f), 5f, 1f);
+                    _fx.Ring(at, 7f, new Color(3f, 0.6f, 0.3f, 1f), 0.9f);
+                    _sound.Play(Sfx.Horn);
                     break;
 
                 default:
@@ -252,6 +283,17 @@ namespace DK
                     Bar(cam, at + cam.up * (0.10f * size), (i - (level - 1) * 0.5f) * 0.10f * size, 0.06f * size, 0.06f * size, new Color(1.2f, 0.8f, 0.2f, 1f));
             }
 
+            // A door says how much of it is left once somebody has started on it.
+            foreach (var piece in _game.Defences.Pieces)
+            {
+                if (!piece.IsDoor || piece.Health >= piece.MaxHealth) continue;
+
+                float left = piece.Health / (float)piece.MaxHealth;
+                var over = piece.Position + Vector3.up * 1.2f;
+                Bar(cam, over, 0f, 0.55f * size, 0.10f * size, new Color(0.01f, 0.008f, 0.008f, 0.85f));
+                Bar(cam, over, -(1f - left) * 0.26f * size, 0.52f * size * left, 0.065f * size, new Color(0.95f, 0.72f, 0.25f));
+            }
+
             _bars.Clear();
             _bars.SetVertices(_v);
             _bars.SetColors(_c);
@@ -271,6 +313,37 @@ namespace DK
             for (int i = 0; i < 4; i++) _c.Add(colour);
             _t.Add(n); _t.Add(n + 1); _t.Add(n + 2);
             _t.Add(n); _t.Add(n + 2); _t.Add(n + 3);
+        }
+    }
+
+    /// <summary>The standard creatures are called to. Stands as long as they will.</summary>
+    public class Flag : MonoBehaviour
+    {
+        float _left;
+        Material _material;
+
+        public static void Plant(Vector3 at, Transform parent, float seconds)
+        {
+            var go = new GameObject("Flag", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(parent, false);
+            go.transform.position = at;
+            go.transform.rotation = Quaternion.Euler(0f, 195f, 0f);
+            go.transform.localScale = Vector3.one * 1.15f;
+            var flag = go.AddComponent<Flag>();
+            flag._left = seconds;
+            flag._material = new Material(Resources.Load<Shader>("Shaders/DKEntity"));
+            go.GetComponent<MeshFilter>().sharedMesh = Models.Banner;
+            go.GetComponent<MeshRenderer>().sharedMaterial = flag._material;
+            go.AddComponent<Pop>();
+        }
+
+        void OnDestroy() => Destroy(_material);
+
+        void Update()
+        {
+            _left -= Time.deltaTime;
+            _material.SetFloat("_Fade", Mathf.Clamp01(1f - _left));
+            if (_left <= 0f) Destroy(gameObject);
         }
     }
 

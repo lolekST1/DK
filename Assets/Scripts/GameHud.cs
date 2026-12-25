@@ -23,12 +23,21 @@ namespace DK
         static readonly ToolSpec[] Toolbar =
         {
             new ToolSpec { Tool = PlayerTool.Dig, Name = "Dig", Blurb = "Mark rock for the imps. Also your hand: left click lifts a creature, right click drops it or slaps it." },
-            new ToolSpec { Tool = PlayerTool.BuildTreasury, Name = "Treasury", Blurb = "Gold needs somewhere to lie." },
+            new ToolSpec { Tool = PlayerTool.BuildTreasury, Name = "Treasury", Blurb = "Gold needs somewhere to lie. Every four tiles draw a Drakeling." },
             new ToolSpec { Tool = PlayerTool.BuildLair, Name = "Lair", Blurb = "One creature moves in per tile, and mends its wounds there." },
-            new ToolSpec { Tool = PlayerTool.BuildTrainingRoom, Name = "Training room", Blurb = "Creatures spend your gold here and come out stronger." },
-            new ToolSpec { Tool = PlayerTool.Sell, Name = "Sell", Blurb = "Tears out a room tile for half of what it cost." },
+            new ToolSpec { Tool = PlayerTool.BuildHatchery, Name = "Hatchery", Blurb = "Grubs to eat. Hungry creatures turn sour. Draws Shellbacks." },
+            new ToolSpec { Tool = PlayerTool.BuildTrainingRoom, Name = "Training room", Blurb = "Creatures spend your gold here and come out stronger. Draws Brutes." },
+            new ToolSpec { Tool = PlayerTool.BuildLibrary, Name = "Library", Blurb = "Where the locked tools are worked out. Draws Scribes." },
+            new ToolSpec { Tool = PlayerTool.BuildWorkshop, Name = "Workshop", Blurb = "Makes the crates that doors and traps are built from. Draws Tinkers." },
+            new ToolSpec { Tool = PlayerTool.BuildGuardPost, Name = "Guard post", Blurb = "Creatures stand watch here, so put it where heroes have to pass. Draws Boneguards." },
+            new ToolSpec { Tool = PlayerTool.Sell, Name = "Sell", Blurb = "Tears out a room tile, a door or a trap for half of what it cost." },
+            new ToolSpec { Tool = PlayerTool.WoodDoor, Name = "Wooden door", Blurb = "Holds heroes up in a corridor. Thieves pick the lock." },
+            new ToolSpec { Tool = PlayerTool.IronDoor, Name = "Iron door", Blurb = "Three times as stubborn, with no lock to pick. Only a sapper gets through quickly." },
+            new ToolSpec { Tool = PlayerTool.SpikeTrap, Name = "Spike trap", Blurb = "Hurts whoever steps on it, five times over, and then wants a fresh crate." },
+            new ToolSpec { Tool = PlayerTool.FireTrap, Name = "Fire trap", Blurb = "Burns everybody close by at once. Best where they bunch up behind a door." },
             new ToolSpec { Tool = PlayerTool.Lightning, Name = "Lightning", Blurb = "Burns every hero near the spot." },
             new ToolSpec { Tool = PlayerTool.Heal, Name = "Heal", Blurb = "Closes the wounds of every creature near the spot." },
+            new ToolSpec { Tool = PlayerTool.Rally, Name = "Rally", Blurb = "Plants a banner, and your creatures leave what they are doing and gather there." },
             new ToolSpec { Tool = PlayerTool.SummonImp, Name = "Summon imp", Blurb = "One more pair of hands. Each costs more than the last." },
         };
 
@@ -55,8 +64,11 @@ namespace DK
             public float Age;
         }
 
-        const float ToolSize = 92f;
-        const float ToolGap = 8f;
+        const float ToolSize = 74f;
+        const float ToolGap = 5f;
+
+        /// <summary>Between rooms, things that are put on the floor, and spells.</summary>
+        const float GroupGap = 14f;
         const float ToastLife = 4.5f;
 
         GameBootstrap _game;
@@ -64,8 +76,12 @@ namespace DK
         CanvasGroup _group;
         readonly List<ToolButton> _tools = new List<ToolButton>();
         readonly List<Toast> _toasts = new List<Toast>();
-        RectTransform _toastRoot, _tip;
+        readonly List<RawImage> _faces = new List<RawImage>();
+        RectTransform _toastRoot, _tip, _wave, _card;
         TextMeshProUGUI _gold, _capacity, _crew, _roster, _payday, _status, _tipName, _tipText, _raid, _diagnostics;
+        TextMeshProUGUI _grubs, _crates, _study, _waveText, _cardText;
+        UiButton _speed;
+        WavePlan _shownWave;
         Meter _heart, _lord;
         float _refreshTimer, _shownGold, _frameTime;
 
@@ -75,6 +91,9 @@ namespace DK
         public static bool MenuOpen;
 
         public RectTransform Canvas { get; private set; }
+
+        /// <summary>What fades away behind a menu. The place for anything else shown during play.</summary>
+        public RectTransform Root => _root;
 
         public void Configure(GameBootstrap game)
         {
@@ -86,8 +105,10 @@ namespace DK
             BuildPurse();
             BuildToolbar();
             BuildMap();
+            BuildWave();
             BuildMeters();
             BuildLines();
+            BuildCard();
 
             // The tools ask the HUD whether the pointer is busy, so a click on a button does
             // not also paint the tile underneath it.
@@ -103,6 +124,8 @@ namespace DK
         void Update()
         {
             if (Input.GetKeyDown(KeyCode.F1)) _diagnostics.gameObject.SetActive(!_diagnostics.gameObject.activeSelf);
+
+            if (Input.GetKeyDown(KeyCode.Tab) && !MenuOpen) GameClock.NextSpeed();
 
             // Unscaled throughout, so the HUD keeps moving after the run ends and the world stops.
             float dt = Time.unscaledDeltaTime;
@@ -135,11 +158,23 @@ namespace DK
 
             _crew.text = _game.Imps.Count.ToString();
             _roster.text = _game.Creatures.CreatureCount.ToString();
-            int wages = WageBill();
+            int wages = _game.Creatures.WageBill;
             _payday.text = wages > 0 ? $"{wages}g in {Mathf.CeilToInt(_game.Creatures.SecondsToPayday)}s" : "no wages due";
             _payday.color = wages > economy.Gold ? UiKit.Blood : UiKit.Ash;
 
+            int grubs = 0;
+            foreach (var cell in _game.Rooms.TilesOf(RoomType.Hatchery)) grubs += _game.Larder.StockAt(cell);
+            _grubs.text = grubs.ToString();
+            _grubs.color = grubs == 0 && _game.Creatures.CreatureCount > 0 ? UiKit.Blood : UiKit.Bone;
+            _crates.text = _game.Workshop.Parts + "/" + _game.Workshop.Capacity;
+            _study.text = _game.Research.Complete ? "all read"
+                : _game.Rooms.CountOf(RoomType.Library) == 0 ? "no library"
+                : Percent(_game.Research.Progress(_game.Research.Current)) + " read";
+            _speed.Caption.text = "Speed " + GameClock.Speed;
+
             foreach (var tool in _tools) RefreshTool(tool);
+            RefreshWave();
+            RefreshCard();
 
             Show(_heart, _game.Heart.Health, _game.Heart.MaxHealth, _game.Heart.Damage > 0f || _game.Heroes.LordSent);
             var lord = TheLord();
@@ -162,9 +197,25 @@ namespace DK
 
         void RefreshTool(ToolButton tool)
         {
+            if (_game.Tools.IsLocked(tool.Spec.Tool, out var topic))
+            {
+                // Dark until it has been read up on. What fills it is how far that has got.
+                bool next = topic == _game.Research.Current;
+                float read = _game.Research.Progress(topic);
+                tool.Button.Tint = next ? new Color(0.75f, 1.05f, 1.9f) : new Color(0.6f, 0.6f, 0.6f);
+                tool.Cost.text = next || read > 0f ? Percent(read) : string.Empty;
+                tool.Cost.color = new Color(0.60f, 0.82f, 1f);
+                tool.Icon.color = new Color(0.40f, 0.43f, 0.58f, 0.85f);
+                tool.Cooldown.color = new Color(0.25f, 0.5f, 1f, 0.35f);
+                tool.Cooldown.rectTransform.anchorMax = new Vector2(1f, read);
+                return;
+            }
+
             int cost = CostOf(tool.Spec.Tool);
-            bool affordable = cost <= _game.Economy.Gold;
+            bool affordable = cost <= _game.Economy.Gold &&
+                (!PlayerTools.IsDefence(tool.Spec.Tool, out var kind) || Defences.Get(kind).Parts <= _game.Workshop.Parts);
             bool active = _game.Tools.CurrentTool == tool.Spec.Tool;
+            tool.Cooldown.color = new Color(0f, 0f, 0f, 0.65f);
 
             tool.Button.Tint = active ? new Color(2.1f, 1.45f, 0.75f) : Color.white;
             tool.Cost.text = cost > 0 ? cost.ToString() : string.Empty;
@@ -176,7 +227,31 @@ namespace DK
 
         int CostOf(PlayerTool tool) => PlayerTools.IsSpell(tool, out var spell)
             ? _game.Spells.CostOf(spell)
+            : PlayerTools.IsDefence(tool, out var kind) ? Defences.Get(kind).Gold
             : RoomCatalog.CostOf(PlayerTools.RoomOf(tool));
+
+        static string Percent(float t) => Mathf.FloorToInt(t * 100f) + "%";
+
+        /// <summary>A click on a dark tool sets the library to work on it.</summary>
+        void Press(PlayerTool tool)
+        {
+            if (!_game.Tools.IsLocked(tool, out var topic)) _game.Tools.SelectTool(tool);
+            else if (_game.Research.Choose(topic)) Say("The library turns to " + NameOf(topic), new Color(0.60f, 0.82f, 1f));
+            Refresh();
+        }
+
+        static string NameOf(Topic topic)
+        {
+            switch (topic)
+            {
+                case Topic.TrainingRoom: return "the training room";
+                case Topic.Workshop: return "the workshop, its doors and spikes";
+                case Topic.GuardPost: return "the guard post";
+                case Topic.IronDoor: return "iron doors";
+                case Topic.FireTrap: return "fire traps";
+                default: return topic.ToString().ToLowerInvariant();
+            }
+        }
 
         static void Show(Meter meter, int value, int max, bool visible)
         {
@@ -191,10 +266,10 @@ namespace DK
         string RaidLine()
         {
             var heroes = _game.Heroes;
-            if (heroes.LordSent) return "The Lord of the Land";
+            if (heroes.LordSent) return HeroCatalog.NameOf(HeroKind.Lord);
             if (heroes.HeroCount > 0) return heroes.HeroCount == 1 ? "A hero inside" : heroes.HeroCount + " heroes inside";
             if (heroes.SecondsToRaid < 0f) return "The gate is still sealed";
-            return (heroes.WavesUntilLord == 0 ? "The Lord in " : "Raid in ") + Mathf.CeilToInt(heroes.SecondsToRaid) + "s";
+            return (heroes.WavesUntilLord == 0 ? "The Marshal in " : "Raid in ") + Mathf.CeilToInt(heroes.SecondsToRaid) + "s";
         }
 
         string BuildStatus()
@@ -212,7 +287,7 @@ namespace DK
             if (heroes.HeroCount > 0)
             {
                 if (heroes.LordSent)
-                    return "The Lord of the Land is here, and he is not after the gold. Throw everybody at him.";
+                    return "The High Marshal is here, and he is not after the gold. Throw everybody at him.";
 
                 int loot = 0;
                 for (int i = 0; i < heroes.Heroes.Count; i++)
@@ -224,8 +299,8 @@ namespace DK
             }
 
             // Creatures walking out is the most expensive thing that can be going wrong.
-            if (creatures.CreatureCount > 0 && economy.Gold < WageBill())
-                return "Payday needs " + WageBill() + " gold and you have " + economy.Gold +
+            if (creatures.CreatureCount > 0 && economy.Gold < creatures.WageBill)
+                return "Payday needs " + creatures.WageBill + " gold and you have " + economy.Gold +
                        ". Creatures leave after three missed paydays.";
 
             // A full vault does not stall anything, it just quietly wastes every seam the imps
@@ -236,10 +311,21 @@ namespace DK
             if (rooms.LairCount == 0)
                 return "Build a lair [3]. Creatures need a tile each before they will move in.";
 
+            // By name, because it is that one you can still do something about.
+            foreach (var creature in creatures.Creatures)
+                if (creature != null && creature.Anger > 0.5f && creature.Complaint != null)
+                    return creature.Soul.Name + " is about to walk out: " + creature.Complaint + ".";
+
+            if (rooms.CountOf(RoomType.Hatchery) == 0)
+                return "Nobody has anything to eat. Build a hatchery [4].";
+
             if (creatures.ArrivalBlocker != null && rooms.HasPortal)
                 return creatures.PortalConnected || _game.Fog.IsExplored(rooms.PortalCell)
                     ? "Portal: " + creatures.ArrivalBlocker
                     : "Somewhere out there is a portal. The map shows roughly where: dig towards it.";
+
+            if (rooms.CountOf(RoomType.Library) == 0)
+                return "The dark tools have to be worked out first. Build a library [6].";
 
             // Only worth saying before the first raid, while it is still news.
             if (heroes.GateReachable && heroes.WavesSent == 0)
@@ -247,13 +333,13 @@ namespace DK
 
             if (heroes.WavesSent > 0 && !heroes.LordSent)
                 return heroes.WavesUntilLord > 0
-                    ? heroes.WavesUntilLord + (heroes.WavesUntilLord == 1 ? " more raid" : " more raids") + " before the Lord of the Land comes for the heart."
-                    : "The Lord of the Land comes next.";
+                    ? heroes.WavesUntilLord + (heroes.WavesUntilLord == 1 ? " more raid" : " more raids") + " before the High Marshal comes for the heart."
+                    : "The High Marshal comes next.";
 
             return string.Empty;
         }
 
-        /// <summary>The Lord of the Land while he is in the dungeon, or null.</summary>
+        /// <summary>The High Marshal while he is in the dungeon, or null.</summary>
         HeroAI TheLord()
         {
             foreach (var hero in _game.Heroes.Heroes)
@@ -262,34 +348,35 @@ namespace DK
             return null;
         }
 
-        /// <summary>What the next payday will cost, so the warning can name a number.</summary>
-        int WageBill()
-        {
-            int total = 0;
-            foreach (var creature in _game.Creatures.Creatures)
-                if (creature != null) total += creature.Wage;
-
-            return total;
-        }
-
         // ---------------------------------------------------------------- toasts
 
         void HookToasts()
         {
             var creatures = _game.Creatures;
             var heroes = _game.Heroes;
-            creatures.CreatureArrived += c => Say($"A {CreatureCatalog.NameOf(c.Kind).ToLowerInvariant()} has come through the portal", UiKit.Bone);
-            creatures.CreatureLeft += (c, why) => Say($"A {CreatureCatalog.NameOf(c.Kind).ToLowerInvariant()} is gone: {why}", UiKit.Blood);
+            creatures.CreatureArrived += c => Say($"{c.Soul.Name} the {CreatureCatalog.NameOf(c.Kind)} has come through the portal", UiKit.Bone);
+            creatures.CreatureLeft += (c, why) => Say($"{c.Soul.Name} the {CreatureCatalog.NameOf(c.Kind)} is gone: {why}", UiKit.Blood);
             creatures.Payday += paid =>
             {
                 if (creatures.CreatureCount == 0) return;
                 Say(paid ? "Payday. Everybody is content" : "Payday, and not enough gold to go round", paid ? UiKit.Gold : UiKit.Blood);
             };
-            heroes.RaidArrived += h => Say(h.Kind == HeroKind.Lord ? "The Lord of the Land has come"
-                                         : h.Kind == HeroKind.Thief ? "A thief slips in through the gate"
-                                         : "A knight marches in through the gate", UiKit.Blood);
-            heroes.HeroGone += (h, killed, loot) => Say(killed ? "A hero has fallen"
-                : loot > 0 ? $"A hero got away with {loot} gold" : "A hero has fled", killed ? UiKit.Gold : UiKit.Blood);
+            heroes.WaveArrived += plan =>
+            {
+                Say(plan.Lord ? "The High Marshal has come for the heart"
+                    : plan.Members.Count == 1 ? $"{plan.Members[0].Epithet} comes in through the gate"
+                    : plan.Members.Count + " heroes come in through the gate", UiKit.Blood);
+                if (plan.Members.Count == 1) return;
+                foreach (var hero in plan.Members)
+                    if (hero.Level > 0) Say(hero.Epithet + " is with them", UiKit.Blood);
+            };
+            heroes.HeroGone += (h, killed, loot) => Say(h.Record.Name + (killed ? " has fallen"
+                : loot > 0 ? $" got away with {loot} gold and will be back" : " has fled and will be back"), killed ? UiKit.Gold : UiKit.Blood);
+            _game.Research.Learned += topic => Say("Your scribes have mastered " + NameOf(topic), new Color(0.60f, 0.82f, 1f));
+            _game.Defences.Removed += (piece, byHero) =>
+            {
+                if (byHero) Say($"They have wrecked your {Defences.Get(piece.Kind).Name.ToLowerInvariant()}", UiKit.Blood);
+            };
             _game.Fog.Revealed += (x, z) =>
             {
                 var cell = new Vector2Int(x, z);
@@ -366,7 +453,7 @@ namespace DK
         void BuildPurse()
         {
             var topLeft = new Vector2(0f, 1f);
-            var panel = UiKit.Rect(_root, "Purse", topLeft, new Vector2(18f, -18f), new Vector2(400f, 158f));
+            var panel = UiKit.Rect(_root, "Purse", topLeft, new Vector2(18f, -18f), new Vector2(400f, 214f));
             UiKit.Paint(panel, UiKit.Panel, Color.white, true);
 
             Picture(panel, Icons.Gold, topLeft, new Vector2(14f, -8f), 88f);
@@ -381,44 +468,59 @@ namespace DK
             _roster = UiKit.Label(UiKit.Rect(panel, "Roster", topLeft, new Vector2(172f, -102f), new Vector2(50f, 40f)), "", 30f, UiKit.Bone);
             _payday = UiKit.Label(UiKit.Rect(panel, "Payday", topLeft, new Vector2(210f, -102f), new Vector2(178f, 40f)),
                                   "", 24f, UiKit.Ash, TextAlignmentOptions.Right);
+
+            Picture(panel, Icons.Of(PlayerTool.BuildHatchery), topLeft, new Vector2(20f, -152f), 48f);
+            _grubs = UiKit.Label(UiKit.Rect(panel, "Grubs", topLeft, new Vector2(74f, -156f), new Vector2(50f, 40f)), "", 30f, UiKit.Bone);
+            Picture(panel, Icons.Crate, topLeft, new Vector2(120f, -152f), 48f);
+            _crates = UiKit.Label(UiKit.Rect(panel, "Crates", topLeft, new Vector2(172f, -156f), new Vector2(70f, 40f)), "", 28f, UiKit.Bone);
+            Picture(panel, Icons.Book, topLeft, new Vector2(236f, -152f), 48f);
+            _study = UiKit.Label(UiKit.Rect(panel, "Study", topLeft, new Vector2(284f, -156f), new Vector2(104f, 40f)),
+                                 "", 23f, new Color(0.60f, 0.82f, 1f), TextAlignmentOptions.Right);
         }
+
+        static bool StartsGroup(PlayerTool tool) => tool == PlayerTool.WoodDoor || tool == PlayerTool.Lightning;
+
+        static string KeyName(KeyCode key) => key >= KeyCode.Alpha0 && key <= KeyCode.Alpha9 ? (key - KeyCode.Alpha0).ToString() : key.ToString();
 
         void BuildToolbar()
         {
-            float width = Toolbar.Length * (ToolSize + ToolGap) - ToolGap + 36f;
+            float width = Toolbar.Length * (ToolSize + ToolGap) - ToolGap + 2f * GroupGap + 36f;
+            float along = 18f;
             var bottom = new Vector2(0.5f, 0f);
-            var panel = UiKit.Rect(_root, "Toolbar", bottom, new Vector2(0f, 14f), new Vector2(width, ToolSize + 32f));
+            // Off centre by what the map takes from the left.
+            var panel = UiKit.Rect(_root, "Toolbar", bottom, new Vector2(76f, 14f), new Vector2(width, ToolSize + 30f));
             UiKit.Paint(panel, UiKit.Panel, Color.white, true);
 
             for (int i = 0; i < Toolbar.Length; i++)
             {
                 var spec = Toolbar[i];
-                var rect = UiKit.Rect(panel, spec.Name, new Vector2(0f, 0.5f),
-                                      new Vector2(18f + i * (ToolSize + ToolGap), 0f), Vector2.one * ToolSize);
+                if (StartsGroup(spec.Tool)) along += GroupGap;
+                var rect = UiKit.Rect(panel, spec.Name, new Vector2(0f, 0.5f), new Vector2(along, 0f), Vector2.one * ToolSize);
+                along += ToolSize + ToolGap;
                 // Grows from its middle, not from its left edge.
                 rect.pivot = new Vector2(0.5f, 0.5f);
                 rect.anchoredPosition += new Vector2(ToolSize * 0.5f, 0f);
 
-                var button = UiKit.Button(rect, null, 0f, () => _game.Tools.SelectTool(spec.Tool));
+                var button = UiKit.Button(rect, null, 0f, () => Press(spec.Tool));
                 button.Face.sprite = UiKit.Slot;
-                var icon = Picture(rect, Icons.Of(spec.Tool), new Vector2(0.5f, 0.5f), new Vector2(0f, 3f), ToolSize - 18f);
+                var icon = Picture(rect, Icons.Of(spec.Tool), new Vector2(0.5f, 0.5f), new Vector2(0f, 3f), ToolSize - 14f);
 
                 var shade = UiKit.Fill(rect, "Cooldown", 6f);
                 shade.anchorMax = new Vector2(1f, 0f);
                 var cooldown = UiKit.Paint(shade, null, new Color(0f, 0f, 0f, 0.65f));
 
-                UiKit.Shadowed(UiKit.Label(UiKit.Rect(rect, "Key", new Vector2(0f, 1f), new Vector2(10f, -4f), new Vector2(30f, 28f)),
-                                           (i + 1).ToString(), 22f, UiKit.Ash));
-                var cost = UiKit.Shadowed(UiKit.Label(UiKit.Rect(rect, "Cost", new Vector2(1f, 0f), new Vector2(-9f, 3f), new Vector2(80f, 28f)),
-                                                      "", 25f, UiKit.Gold, TextAlignmentOptions.Right));
+                UiKit.Shadowed(UiKit.Label(UiKit.Rect(rect, "Key", new Vector2(0f, 1f), new Vector2(8f, -2f), new Vector2(30f, 26f)),
+                                           KeyName(PlayerTools.Keys[(int)spec.Tool]), 20f, UiKit.Ash));
+                var cost = UiKit.Shadowed(UiKit.Label(UiKit.Rect(rect, "Cost", new Vector2(1f, 0f), new Vector2(-8f, 1f), new Vector2(72f, 26f)),
+                                                      "", 22f, UiKit.Gold, TextAlignmentOptions.Right));
                 _tools.Add(new ToolButton { Spec = spec, Button = button, Cost = cost, Icon = icon, Cooldown = cooldown });
             }
 
-            _tip = UiKit.Rect(_root, "Tip", bottom, new Vector2(0f, ToolSize + 58f), new Vector2(620f, 96f));
+            _tip = UiKit.Rect(_root, "Tip", bottom, new Vector2(76f, ToolSize + 54f), new Vector2(700f, 100f));
             UiKit.Paint(_tip, UiKit.Panel, Color.white);
-            _tipName = UiKit.Label(UiKit.Rect(_tip, "Name", new Vector2(0f, 1f), new Vector2(20f, -10f), new Vector2(580f, 34f)),
+            _tipName = UiKit.Label(UiKit.Rect(_tip, "Name", new Vector2(0f, 1f), new Vector2(20f, -10f), new Vector2(660f, 34f)),
                                    "", 28f, UiKit.Gold, TextAlignmentOptions.Left, true);
-            _tipText = UiKit.Label(UiKit.Rect(_tip, "Text", new Vector2(0f, 1f), new Vector2(20f, -42f), new Vector2(580f, 50f)),
+            _tipText = UiKit.Label(UiKit.Rect(_tip, "Text", new Vector2(0f, 1f), new Vector2(20f, -43f), new Vector2(662f, 52f)),
                                    "", 21f, UiKit.Bone, TextAlignmentOptions.TopLeft);
             _tip.gameObject.SetActive(false);
         }
@@ -435,6 +537,137 @@ namespace DK
 
             _tipName.text = hovered.Spec.Name;
             _tipText.text = hovered.Spec.Blurb;
+            if (_game.Tools.IsLocked(hovered.Spec.Tool, out var topic))
+                _tipName.text += _game.Rooms.CountOf(RoomType.Library) == 0 ? "  <color=#9bd1ff>needs a library</color>"
+                    : topic == _game.Research.Current ? "  <color=#9bd1ff>being studied</color>" : "  <color=#9bd1ff>click to study this next</color>";
+            else if (PlayerTools.IsDefence(hovered.Spec.Tool, out var kind))
+                _tipName.text += Defences.Get(kind).Parts == 1 ? "  <color=#bdab99>takes a crate</color>"
+                    : $"  <color=#bdab99>takes {Defences.Get(kind).Parts} crates</color>";
+        }
+
+        // ---------------------------------------------------------------- who is coming
+
+        void BuildWave()
+        {
+            _wave = UiKit.Rect(_root, "Next raid", Vector2.zero, new Vector2(18f, 350f), new Vector2(286f, 94f));
+            UiKit.Paint(_wave, UiKit.Panel, Color.white, true);
+            _waveText = UiKit.Label(UiKit.Rect(_wave, "Who", new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(262f, 28f)),
+                                    "", 20f, UiKit.Ash, TextAlignmentOptions.Center);
+        }
+
+        void RefreshWave()
+        {
+            var heroes = _game.Heroes;
+            var plan = heroes.NextWave;
+            bool show = plan != null && heroes.SecondsToRaid >= 0f && !heroes.LordSent;
+            if (_wave.gameObject.activeSelf != show) _wave.gameObject.SetActive(show);
+            if (!show || plan == _shownWave) return;
+
+            _shownWave = plan;
+            foreach (var face in _faces) Destroy(face.gameObject);
+            _faces.Clear();
+
+            int count = plan.Members.Count;
+            float size = Mathf.Min(52f, 254f / count);
+            string who = null;
+            for (int i = 0; i < count; i++)
+            {
+                _faces.Add(Picture(_wave, Icons.Of(Models.Of(plan.Members[i].Kind)), new Vector2(0.5f, 1f), new Vector2((i - (count - 1) * 0.5f) * size, -8f), size));
+                if (plan.Members[i].Level > 0) who = plan.Members[i].Epithet;
+            }
+
+            _waveText.text = who ?? (count == 1 ? plan.Members[0].Name : "next through the gate");
+            _waveText.color = who != null ? UiKit.Blood : UiKit.Ash;
+        }
+
+        // ---------------------------------------------------------------- whoever is under the cursor
+
+        void BuildCard()
+        {
+            _card = UiKit.Rect(_root, "Card", new Vector2(1f, 0f), new Vector2(-18f, 136f), new Vector2(370f, 250f));
+            UiKit.Paint(_card, UiKit.Panel, Color.white);
+            _cardText = UiKit.Label(UiKit.Fill(_card, "Text", 20f), "", 22f, UiKit.Bone, TextAlignmentOptions.TopLeft);
+            _card.gameObject.SetActive(false);
+        }
+
+        void RefreshCard()
+        {
+            var view = _game.Tools.HoverActor;
+            string text = view == null || view.Source == null ? null
+                        : view.Source is CreatureAI creature ? Describe(creature)
+                        : view.Source is HeroAI hero ? Describe(hero) : null;
+
+            if (_card.gameObject.activeSelf != (text != null)) _card.gameObject.SetActive(text != null);
+            if (text == null) return;
+
+            _cardText.text = text;
+            _card.sizeDelta = new Vector2(370f, _cardText.GetPreferredValues(text, 330f, 0f).y + 44f);
+        }
+
+        static string Title(string name) => "<size=30><color=#ffcc61>" + name + "</color></size>\n";
+
+        static string Describe(CreatureAI who)
+        {
+            Builder.Length = 0;
+            Builder.Append(Title(who.Soul.Name)).Append(CreatureCatalog.NameOf(who.Kind));
+            if (who.Level > 0) Builder.Append(", level ").Append(who.Level);
+            Builder.Append(", ").Append(who.Health).Append('/').Append(who.MaxHealth).Append(" health, wage ").Append(who.Wage)
+                   .Append("\n<color=#bdab99>").Append(Soul.Describe(who.Soul.Trait)).Append("</color>\n").Append(Doing(who));
+            if (who.Complaint != null)
+                Builder.Append("\n<color=#db291a>").Append(who.Anger > 0.5f ? "About to leave: " : "Unhappy: ").Append(who.Complaint).Append("</color>");
+            for (int i = who.Soul.Memories.Count - 1; i >= 0; i--)
+                Builder.Append("\n<color=#bdab99>").Append(who.Soul.Memories[i]).Append("</color>");
+            return Builder.ToString();
+        }
+
+        static string Doing(CreatureAI who)
+        {
+            switch (who.State)
+            {
+                case CreatureState.Sleeping: return "Asleep";
+                case CreatureState.GoingToLair: return "Off to bed";
+                case CreatureState.Eating: return "After a grub";
+                case CreatureState.Fighting: return "Fighting";
+                case CreatureState.Rallying: return "Gathering at the banner";
+                case CreatureState.Leaving: return "Leaving for good";
+                case CreatureState.Held: return "In your hand";
+            }
+
+            switch (who.CurrentJob)
+            {
+                case JobKind.Train: return "Training";
+                case JobKind.Research: return "Studying";
+                case JobKind.Manufacture: return "Making crates";
+                case JobKind.Guard: return "Standing watch";
+                default: return who.State == CreatureState.Working ? "On the way to work" : "Wandering about";
+            }
+        }
+
+        static string Describe(HeroAI who)
+        {
+            Builder.Length = 0;
+            Builder.Append(Title(who.Record.Epithet)).Append(who.Kind == HeroKind.Lord ? "Commander" : HeroCatalog.NameOf(who.Kind));
+            if (who.Record.Level > 0) Builder.Append(", been here ").Append(who.Record.Level == 1 ? "before" : who.Record.Level + " times");
+            Builder.Append(", ").Append(who.Health).Append('/').Append(who.MaxHealth).Append(" health\n<color=#bdab99>").Append(Advice(who.Kind)).Append("</color>");
+            if (who.Record.Grudge.HasValue)
+                Builder.Append("\n<color=#db291a>Armed against every ").Append(CreatureCatalog.NameOf(who.Record.Grudge.Value)).Append("</color>");
+            Builder.Append(who.Record.Stubborn ? "\nWill never run" : who.IsFleeing ? "\nRunning for the gate" : "\nWill run when badly hurt");
+            if (who.CarriedGold > 0) Builder.Append("\n<color=#ffcc61>Carrying ").Append(who.CarriedGold).Append(" gold</color>");
+            return Builder.ToString();
+        }
+
+        static string Advice(HeroKind kind)
+        {
+            switch (kind)
+            {
+                case HeroKind.Thief: return "After the vault. Picks wooden locks, and only fights whoever blocks the way out.";
+                case HeroKind.Lord: return "After the heart, and nothing else.";
+                case HeroKind.Archer: return "Shoots from afar. Get somebody close.";
+                case HeroKind.Priest: return "Heals the others. Kill first.";
+                case HeroKind.Wizard: return "Burns whole crowds. Spread out.";
+                case HeroKind.Sapper: return "Takes traps apart and doors down.";
+                default: return "Stands in front and takes the blows.";
+            }
         }
 
         void BuildMap()
@@ -452,8 +685,8 @@ namespace DK
 
         void BuildMeters()
         {
-            _heart = BuildMeter(new Vector2(0f, -18f), "Dungeon heart", Icons.Heart, new Color(0.92f, 0.13f, 0.09f));
-            _lord = BuildMeter(new Vector2(0f, -76f), "Lord of the Land", Icons.Of(ModelKind.Lord), new Color(0.32f, 0.62f, 1f));
+            _heart = BuildMeter(new Vector2(0f, -18f), RoomCatalog.Get(RoomType.DungeonHeart).Name, Icons.Heart, new Color(0.92f, 0.13f, 0.09f));
+            _lord = BuildMeter(new Vector2(0f, -76f), HeroCatalog.NameOf(HeroKind.Lord), Icons.Of(ModelKind.Lord), new Color(0.32f, 0.62f, 1f));
         }
 
         Meter BuildMeter(Vector2 offset, string name, Texture icon, Color colour)
@@ -475,7 +708,7 @@ namespace DK
 
         void BuildLines()
         {
-            _status = UiKit.Shadowed(UiKit.Label(UiKit.Rect(_root, "Status", new Vector2(0.5f, 0f), new Vector2(0f, ToolSize + 56f), new Vector2(1150f, 40f)),
+            _status = UiKit.Shadowed(UiKit.Label(UiKit.Rect(_root, "Status", new Vector2(0.5f, 0f), new Vector2(76f, ToolSize + 50f), new Vector2(1150f, 40f)),
                                                  "", 27f, UiKit.Bone, TextAlignmentOptions.Center));
             _toastRoot = UiKit.Rect(_root, "Toasts", new Vector2(0.5f, 1f), new Vector2(0f, -150f), new Vector2(900f, 160f));
             _diagnostics = UiKit.Shadowed(UiKit.Label(UiKit.Rect(_root, "Diagnostics", Vector2.one, new Vector2(-20f, -90f), new Vector2(900f, 30f)),
@@ -484,6 +717,11 @@ namespace DK
 
             var menu = UiKit.Rect(_root, "Menu", Vector2.one, new Vector2(-18f, -18f), new Vector2(120f, 56f));
             UiKit.Button(menu, "Menu", 28f, () => MenuRequested?.Invoke());
+            _speed = UiKit.Button(UiKit.Rect(_root, "Speed", Vector2.one, new Vector2(-148f, -18f), new Vector2(140f, 56f)), "Speed 1", 26f, () =>
+            {
+                GameClock.NextSpeed();
+                Refresh();
+            });
         }
 
         public event System.Action MenuRequested;

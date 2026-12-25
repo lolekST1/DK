@@ -210,10 +210,24 @@ namespace DK
 
             FaceTowards(_grid.CellToWorld(_digTarget), dt);
 
+            bool gems = _grid.GetTileState(_digTarget.x, _digTarget.y) == TileState.GemSeam;
             _digTimer += dt * Pace;
-            if (_digTimer < DigDuration) return;
+            if (_digTimer < (gems ? DigDuration * GridManager.GemHardness : DigDuration)) return;
 
             int gold = _grid.DigOut(_digTarget.x, _digTarget.y);
+
+            if (gems)
+            {
+                // The seam still stands, so what comes off it lands at the imp's feet. It keeps
+                // at it until the heap is in the way.
+                _digTimer = 0f;
+                if (_loose != null) _loose.Drop(CurrentCell, gold);
+                if (!HeapedUp(CurrentCell)) return;
+
+                ReleaseTarget();
+                State = ImpState.Idle;
+                return;
+            }
 
             // Gold falls where the seam was and stays there. Carrying it in immediately would
             // cost the imp the rest of its dig, and clearing rock is what the player asked for
@@ -367,12 +381,14 @@ namespace DK
             {
                 if (!_grid.IsDiggable(target.x, target.y)) continue;
                 if (_grid.IsClaimedByOther(target, this)) continue;
+                bool gems = _grid.GetTileState(target.x, target.y) == TileState.GemSeam;
 
                 for (int i = 0; i < Neighbours.Length; i++)
                 {
                     var stand = target + Neighbours[i];
                     int distance = Pathfinder.FloodDistance(stand);
                     if (distance < 0 || distance >= best) continue;
+                    if (gems && HeapedUp(stand)) continue;
 
                     best = distance;
                     bestTarget = target;
@@ -387,6 +403,11 @@ namespace DK
             HasDigTarget = true;
             return true;
         }
+
+        /// <summary>Without a limit a full vault turns the floor by the gems into a bigger one.</summary>
+        bool HeapedUp(Vector2Int cell) => _loose != null && _loose.AmountAt(cell) >= GemHeap;
+
+        const int GemHeap = 160;
 
         /// <summary>
         /// Nearest reachable pile of spilled gold, claimed so the crew spreads out over
@@ -524,6 +545,9 @@ namespace DK
 
         /// <summary>How far through the current tile it is, 0 to 1.</summary>
         public float DigProgress => State == ImpState.Digging ? Mathf.Clamp01(_digTimer / DigDuration) : 0f;
+
+        /// <summary>At the one kind of rock that never gives way.</summary>
+        public bool IsAtGems => HasDigTarget && _grid.GetTileState(_digTarget.x, _digTarget.y) == TileState.GemSeam;
 
         public bool IsHeld => State == ImpState.Held;
 

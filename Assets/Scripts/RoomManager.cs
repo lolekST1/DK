@@ -32,10 +32,16 @@ namespace DK
         int[,] _stored;
 
         readonly List<Vector2Int> _storageTiles = new List<Vector2Int>();
-        readonly List<Vector2Int> _lairTiles = new List<Vector2Int>();
-        readonly List<Vector2Int> _portalTiles = new List<Vector2Int>();
-        readonly List<Vector2Int> _trainingTiles = new List<Vector2Int>();
-        readonly List<Vector2Int> _heroGateTiles = new List<Vector2Int>();
+
+        // By room, in the order they were built.
+        readonly List<Vector2Int>[] _tiles = NewTileLists();
+
+        static List<Vector2Int>[] NewTileLists()
+        {
+            var lists = new List<Vector2Int>[Enum.GetValues(typeof(RoomType)).Length];
+            for (int i = 0; i < lists.Length; i++) lists[i] = new List<Vector2Int>();
+            return lists;
+        }
 
         // Lair ownership is two-way so selling a tile can evict exactly one imp.
         readonly Dictionary<Vector2Int, object> _lairOwner = new Dictionary<Vector2Int, object>();
@@ -58,12 +64,19 @@ namespace DK
         /// <summary>Where creatures walk in. Only meaningful once <see cref="HasPortal"/>.</summary>
         public Vector2Int PortalCell { get; private set; }
 
-        public bool HasPortal => _portalTiles.Count > 0;
+        public bool HasPortal => CountOf(RoomType.Portal) > 0;
 
         /// <summary>Where heroes come in. Only meaningful once <see cref="HasHeroGate"/>.</summary>
         public Vector2Int HeroGateCell { get; private set; }
 
-        public bool HasHeroGate => _heroGateTiles.Count > 0;
+        public bool HasHeroGate => CountOf(RoomType.HeroGate) > 0;
+
+        /// <summary>
+        /// Asked before anything is built: a reason why not, or null. What the library knows and
+        /// what already stands on the floor are other classes' business, and this is how they
+        /// get a say without the rooms knowing about either.
+        /// </summary>
+        public readonly List<Func<Vector2Int, RoomType, string>> Vetoes = new List<Func<Vector2Int, RoomType, string>>();
 
         /// <summary>Raised when gold or capacity moved. Carries (stored, capacity).</summary>
         public event Action<int, int> StorageChanged;
@@ -116,7 +129,7 @@ namespace DK
 
             if (!HasPortal) return;
 
-            PortalCell = _grid.IsWalkable(centre.x, centre.y) ? centre : _portalTiles[0];
+            PortalCell = _grid.IsWalkable(centre.x, centre.y) ? centre : TilesOf(RoomType.Portal)[0];
         }
 
         /// <summary>
@@ -134,7 +147,7 @@ namespace DK
 
             if (!HasHeroGate) return;
 
-            HeroGateCell = _grid.IsWalkable(centre.x, centre.y) ? centre : _heroGateTiles[0];
+            HeroGateCell = _grid.IsWalkable(centre.x, centre.y) ? centre : TilesOf(RoomType.HeroGate)[0];
         }
 
         // ---------------------------------------------------------------- queries
@@ -143,6 +156,10 @@ namespace DK
             _rooms != null && _grid.InBounds(x, z) ? _rooms[x, z] : RoomType.None;
 
         public RoomType GetRoom(Vector2Int cell) => GetRoom(cell.x, cell.y);
+
+        public IReadOnlyList<Vector2Int> TilesOf(RoomType type) => _tiles[(int)type];
+
+        public int CountOf(RoomType type) => _tiles[(int)type].Count;
 
         public int GetStoredGold(int x, int z) =>
             _stored != null && _grid.InBounds(x, z) ? _stored[x, z] : 0;
@@ -174,6 +191,12 @@ namespace DK
             {
                 reason = $"already {RoomCatalog.NameOf(_rooms[x, z])}";
                 return false;
+            }
+
+            foreach (var veto in Vetoes)
+            {
+                reason = veto(new Vector2Int(x, z), type);
+                if (reason != null) return false;
             }
 
             if (_gold < entry.CostPerTile)
@@ -254,15 +277,8 @@ namespace DK
                 _capacity += RoomCatalog.CapacityOf(type);
             }
 
-            if (type == RoomType.Lair) _lairTiles.Add(cell);
-
-            if (type == RoomType.TrainingRoom) _trainingTiles.Add(cell);
-            if (previous == RoomType.TrainingRoom) _trainingTiles.Remove(cell);
-            if (type == RoomType.Portal) _portalTiles.Add(cell);
-            if (previous == RoomType.Portal) _portalTiles.Remove(cell);
-
-            if (type == RoomType.HeroGate) _heroGateTiles.Add(cell);
-            if (previous == RoomType.HeroGate) _heroGateTiles.Remove(cell);
+            _tiles[(int)previous].Remove(cell);
+            if (type != RoomType.None) _tiles[(int)type].Add(cell);
 
             TileGoldChanged?.Invoke(x, z);
             RoomChanged?.Invoke(x, z);
@@ -405,9 +421,10 @@ namespace DK
 
         /// <summary>
         /// Where this creature rests. Claims a free lair tile on the way if it has none, so
-        /// building a lair is enough to move an imp in — there is no assignment step.
+        /// building a lair is enough to move somebody in — there is no assignment step. One it
+        /// likes if there is one, otherwise whatever there is.
         /// </summary>
-        public Vector2Int HomeFor(object worker)
+        public Vector2Int HomeFor(object worker, Func<Vector2Int, bool> suits = null)
         {
             if (_workerLair.TryGetValue(worker, out var lair))
             {
@@ -415,49 +432,42 @@ namespace DK
                 ReleaseLair(lair);
             }
 
-            for (int i = 0; i < _lairTiles.Count; i++)
+            if (suits != null && TryClaimLair(worker, suits) || TryClaimLair(worker, null)) return _workerLair[worker];
+
+            return _workerFallback.TryGetValue(worker, out var fallback) ? fallback : _grid.BaseCell;
+        }
+
+        bool TryClaimLair(object worker, Func<Vector2Int, bool> suits)
+        {
+            foreach (var cell in TilesOf(RoomType.Lair))
             {
-                var cell = _lairTiles[i];
-                if (_lairOwner.ContainsKey(cell)) continue;
+                if (_lairOwner.ContainsKey(cell) || suits != null && !suits(cell)) continue;
 
                 _lairOwner[cell] = worker;
                 _workerLair[worker] = cell;
-                return cell;
+                return true;
             }
 
-            return _workerFallback.TryGetValue(worker, out var fallback) ? fallback : _grid.BaseCell;
+            return false;
+        }
+
+        /// <summary>Swaps a bad lair for a free one that suits. False when there is none.</summary>
+        public bool TryMoveHome(object worker, Func<Vector2Int, bool> suits)
+        {
+            if (!_workerLair.TryGetValue(worker, out var old) || !TryClaimLair(worker, suits)) return false;
+
+            _lairOwner.Remove(old);
+            return true;
         }
 
         /// <summary>True once this creature owns a lair tile to sleep in.</summary>
         public bool HasLair(object worker) =>
             _workerLair.TryGetValue(worker, out var cell) && GetRoom(cell) == RoomType.Lair;
 
-        public int LairCount => _lairTiles.Count;
+        /// <summary>Whoever sleeps on this tile, or null.</summary>
+        public object LairOwner(Vector2Int cell) => _lairOwner.TryGetValue(cell, out var owner) ? owner : null;
 
-        public int TrainingCount => _trainingTiles.Count;
-
-        /// <summary>
-        /// Nearest training tile, or false when none is built. Unlike lairs these are not
-        /// claimed — a creature standing on one does not stop another joining it. One fewer
-        /// ownership layer, and a training room full of creatures is the right picture anyway.
-        /// </summary>
-        public bool TryFindTrainingTile(Vector2Int from, out Vector2Int cell)
-        {
-            cell = default;
-            int best = int.MaxValue;
-
-            for (int i = 0; i < _trainingTiles.Count; i++)
-            {
-                var candidate = _trainingTiles[i];
-                int distance = Mathf.Abs(candidate.x - from.x) + Mathf.Abs(candidate.y - from.y);
-                if (distance >= best) continue;
-
-                best = distance;
-                cell = candidate;
-            }
-
-            return best != int.MaxValue;
-        }
+        public int LairCount => CountOf(RoomType.Lair);
 
         /// <summary>
         /// Lair tiles nobody sleeps on. Only portal creatures take these — imps do not sleep,
@@ -468,8 +478,8 @@ namespace DK
             get
             {
                 int free = 0;
-                for (int i = 0; i < _lairTiles.Count; i++)
-                    if (!_lairOwner.ContainsKey(_lairTiles[i])) free++;
+                foreach (var cell in TilesOf(RoomType.Lair))
+                    if (!_lairOwner.ContainsKey(cell)) free++;
 
                 return free;
             }
@@ -477,8 +487,6 @@ namespace DK
 
         void ReleaseLair(Vector2Int cell)
         {
-            _lairTiles.Remove(cell);
-
             if (!_lairOwner.TryGetValue(cell, out var owner)) return;
 
             _lairOwner.Remove(cell);

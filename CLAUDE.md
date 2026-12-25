@@ -166,7 +166,20 @@ buys visual depth rather than the stacked floors the original has. Not worth eit
   `Spellbook` (lightning, heal, summon imp), `RunSettings` (seed and difficulty; static, because
   a new run reloads the scene). Portal and gate positions now come from the seed.
 
+- **Stage one of `docs/PLAN.md`** (the game is now called **Grimburrow**; never use the old trademark
+  in anything a player sees). New rules: `Jobs` (what a creature does in a room, out of `CreatureAI`),
+  `HeroChronicle` + `WavePlanner` (who comes, out of `HeroManager`), `Soul`, `Larder`, `Research`,
+  `Workshop`, `Defences`, `GameClock` (the only place that may touch `Time.timeScale`). Eight creature
+  kinds, each drawn by a room; seven hero kinds; ten raids and then the High Marshal (`HeroKind.Lord`).
+  Older bullets above that mention rotation through the portal's roster, five waves or a 60 s payday
+  describe earlier versions.
+- **Balance is checked by robots.** `RobotPlayer` plays whole maps in the harness. After changing any
+  number run `Tools/HeadlessTests/run.ps1`, and `-Robots 3 -Plan <name>` for a closer look.
+
 Watch out for:
+- `ModelKind` lists creatures and heroes in the order of `CreatureKind` and `HeroKind`; `Models.Of` relies
+  on it. `RoomType` numbers are used by `DKFloor.shader`. `PlayerTools.Keys` follows `PlayerTool`.
+- A thin `Box` in `Sculpt` comes out full of holes when it is thinner than the cell size given to `P`/`Prop`.
 - Materials are created at runtime, so nothing references a shader and a build strips any that is
   not in `Assets/Resources`. Load ours from there; never `Shader.Find` a URP one.
 - A `Limb` in `Sculpt` is a capsule: a short fat one is a ball. Use a thin `Box` for bands.

@@ -9,7 +9,7 @@ namespace DK
     ///
     /// Ordinary raiders ignore it — a knight is here for the gold, and hacking at the masonry
     /// while the vault stands open would make no sense. Only what came for the heart looks for
-    /// it, which is what makes the Lord of the Land a different kind of problem rather than a
+    /// it, which is what makes the High Marshal a different kind of problem rather than a
     /// knight with more health.
     /// </summary>
     public class DungeonHeart : MonoBehaviour, ICombatant

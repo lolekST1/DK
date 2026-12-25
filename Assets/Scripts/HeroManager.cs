@@ -20,26 +20,23 @@ namespace DK
         /// <summary>Grace period after the gate is first opened, so it is never a surprise.</summary>
         public float FirstRaidDelay = 45f;
 
-        /// <summary>How many heroes are in one raid. Kept at one until it needs not to be.</summary>
-        public int RaidSize = 1;
+        /// <summary>How long before a raid it is known who is in it.</summary>
+        public const float ScoutSeconds = 45f;
 
-        public int MaxHeroes = 4;
+        /// <summary>How much tougher heroes get with every raid, as a fraction.</summary>
+        public const float GrowthPerWave = 0.06f;
+
+        public int MaxHeroes = 10;
 
         /// <summary>Multiplies every hero's health. Set by the difficulty.</summary>
         public float Strength = 1f;
 
         /// <summary>
-        /// How many ordinary raids come before the Lord of the Land does. The waves in between
+        /// How many ordinary raids come before the High Marshal does. The waves in between
         /// are what the player is meant to learn on, and what pays for the creatures that meet
         /// him.
         /// </summary>
         public int WavesBeforeLord = 5;
-
-        /// <summary>
-        /// Ordinary raids alternate. A knight has to be beaten and a thief has to be caught,
-        /// so a dungeon that only answers one of them loses to the other.
-        /// </summary>
-        static readonly HeroKind[] RaidOrder = { HeroKind.Knight, HeroKind.Thief };
 
         GridManager _grid;
         RoomManager _rooms;
@@ -47,6 +44,8 @@ namespace DK
         LooseGold _loose;
         Battlefield _battlefield;
         DungeonHeart _heart;
+        Defences _defences;
+        WavePlanner _planner;
         Transform _root;
 
         readonly List<HeroAI> _heroes = new List<HeroAI>();
@@ -58,6 +57,11 @@ namespace DK
         public IReadOnlyList<HeroAI> Heroes => _heroes;
 
         public int HeroCount => _heroes.Count;
+
+        public HeroChronicle Chronicle { get; private set; }
+
+        /// <summary>The next raid, once it is close enough for word to have come. Otherwise null.</summary>
+        public WavePlan NextWave { get; private set; }
 
         /// <summary>Heroes killed inside the dungeon.</summary>
         public int Repelled { get; private set; }
@@ -77,7 +81,7 @@ namespace DK
         /// <summary>True once the last wave has been sent.</summary>
         public bool LordSent { get; private set; }
 
-        /// <summary>True once the Lord of the Land has been killed in the dungeon.</summary>
+        /// <summary>True once the High Marshal has been killed in the dungeon.</summary>
         public bool LordDefeated { get; private set; }
 
         /// <summary>How many ordinary raids are still to come before the Lord.</summary>
@@ -90,12 +94,20 @@ namespace DK
 
         public event Action<HeroAI> RaidArrived;
 
+        /// <summary>Raised once for the whole company, when all of it is through the gate.</summary>
+        public event Action<WavePlan> WaveArrived;
+
         /// <summary>Raised when a hero leaves the roster. Carries how it went and the loot.</summary>
         public event Action<HeroAI, bool, int> HeroGone;
 
         public void Configure(GridManager grid, RoomManager rooms, ResourceManager economy,
-                              LooseGold loose, Battlefield battlefield, DungeonHeart heart)
+                              LooseGold loose, Battlefield battlefield, DungeonHeart heart,
+                              Defences defences = null, int seed = 0)
         {
+            _defences = defences;
+            Chronicle = new HeroChronicle(seed);
+            _planner = new WavePlanner(seed, Chronicle);
+
             _grid = grid;
             _rooms = rooms;
             _economy = economy;
@@ -139,6 +151,7 @@ namespace DK
             if (_heroes.Count >= MaxHeroes) return;
 
             _raidTimer -= dt;
+            if (NextWave == null && _raidTimer <= ScoutSeconds) NextWave = PlanWave();
             if (_raidTimer > 0f) return;
 
             _raidTimer = RaidInterval;
@@ -151,31 +164,42 @@ namespace DK
         /// <summary>Sends one raid through the gate. Public so tests do not have to wait.</summary>
         public void Raid()
         {
-            // The last wave is one Lord, on his own. He is not a bigger knight and does not
-            // need an escort — he walks past the vault and goes for the heart.
-            bool lord = !LordSent && WavesSent >= WavesBeforeLord;
-            var kind = lord ? HeroKind.Lord : RaidOrder[WavesSent % RaidOrder.Length];
-            int count = lord ? 1 : RaidSize;
+            var wave = NextWave ?? PlanWave();
+            NextWave = null;
 
-            WavesSent++;
-            if (lord) LordSent = true;
+            float pace = float.MaxValue;
+            foreach (var member in wave.Members) pace = Mathf.Min(pace, HeroCatalog.Get(member.Kind).MoveSpeed);
 
-            for (int i = 0; i < count && _heroes.Count < MaxHeroes; i++)
+            for (int i = 0; i < wave.Members.Count && _heroes.Count < MaxHeroes; i++)
             {
-                var hero = BuildHero(_spawnCounter++, kind);
+                var hero = BuildHero(_spawnCounter++, wave.Members[i], i, pace);
                 _heroes.Add(hero);
                 RaidArrived?.Invoke(hero);
             }
+
+            WavesSent++;
+            if (wave.Lord) LordSent = true;
+            WaveArrived?.Invoke(wave);
         }
 
-        HeroAI BuildHero(int index, HeroKind kind)
+        /// <summary>
+        /// The last wave is the Marshal. He is not a bigger knight — he walks past the vault and
+        /// goes for the heart — while whoever came with him keeps the garrison busy.
+        /// </summary>
+        WavePlan PlanWave() => _planner.Plan(WavesSent, !LordSent && WavesSent >= WavesBeforeLord);
+
+        HeroAI BuildHero(int index, HeroRecord who, int place, float pace)
         {
             var root = new GameObject($"Hero_{index}");
             root.transform.SetParent(_root, false);
 
             var hero = root.AddComponent<HeroAI>();
-            hero.Configure(_grid, _rooms, _economy, _loose, _battlefield, _heart, kind,
-                           _rooms.HeroGateCell, Strength);
+            hero.Configure(_grid, _rooms, _economy, _loose, _battlefield, _heart, who.Kind, _rooms.HeroGateCell,
+                           who.Kind == HeroKind.Lord ? Strength : Strength * (1f + GrowthPerWave * WavesSent));
+
+            // Out of the gate one behind another, off different tiles of it.
+            var gate = _rooms.TilesOf(RoomType.HeroGate);
+            hero.Enlist(who, _defences, place == 0 ? _rooms.HeroGateCell : gate[place % gate.Count], pace, place * 0.4f);
             return hero;
         }
 
@@ -207,6 +231,9 @@ namespace DK
                 {
                     Escaped++;
                     GoldStolen += loot;
+                    Chronicle.OnEscaped(hero.Record, hero.Tormentor, loot);
+                    foreach (var foe in hero.Wounds.Keys)
+                        if (foe != null && foe.IsAlive && foe.Soul != null) foe.Soul.Met(hero.Record);
                 }
 
                 _heroes.RemoveAt(i);

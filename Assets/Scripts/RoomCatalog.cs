@@ -32,7 +32,7 @@ namespace DK
                 case RoomType.DungeonHeart:
                     return new Entry
                     {
-                        Name = "Dungeon Heart",
+                        Name = "Black Heart",
                         Hotkey = "-",
                         CostPerTile = 0,
                         // Deliberately shallow: nine heart tiles hold four and a half gold seams,
@@ -69,13 +69,54 @@ namespace DK
                     return new Entry
                     {
                         Name = "Training Room",
-                        Hotkey = "4",
+                        Hotkey = "5",
                         // Dearer per tile than a lair, and it has to be paid for twice: once to
                         // build and again for every level a creature takes in it.
                         CostPerTile = 120,
                         GoldCapacityPerTile = 0,
                         PlayerBuildable = true,
                         FloorColor = new Color(0.20f, 0.30f, 0.36f),
+                    };
+
+                case RoomType.Hatchery:
+                    return new Entry
+                    {
+                        Name = "Hatchery",
+                        Hotkey = "4",
+                        CostPerTile = 60,
+                        PlayerBuildable = true,
+                        FloorColor = new Color(0.36f, 0.30f, 0.14f),
+                    };
+
+                case RoomType.Library:
+                    return new Entry
+                    {
+                        Name = "Library",
+                        Hotkey = "6",
+                        CostPerTile = 90,
+                        PlayerBuildable = true,
+                        FloorColor = new Color(0.16f, 0.22f, 0.40f),
+                    };
+
+                case RoomType.Workshop:
+                    return new Entry
+                    {
+                        Name = "Workshop",
+                        Hotkey = "7",
+                        CostPerTile = 100,
+                        PlayerBuildable = true,
+                        FloorColor = new Color(0.40f, 0.24f, 0.14f),
+                    };
+
+                case RoomType.GuardPost:
+                    return new Entry
+                    {
+                        Name = "Guard Post",
+                        Hotkey = "8",
+                        // Cheap, because all it does is decide where somebody stands.
+                        CostPerTile = 40,
+                        PlayerBuildable = true,
+                        FloorColor = new Color(0.42f, 0.14f, 0.12f),
                     };
 
                 case RoomType.Portal:

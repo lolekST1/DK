@@ -1,14 +1,19 @@
 # Checks the game rules on a machine without Unity: PowerShell 7 ships the Roslyn compiler,
 # and Add-Type is a way to reach it.
 #   pwsh -NoProfile -File Tools/HeadlessTests/run.ps1
+# With -Robots N it plays N whole runs with every strategy instead, and prints how they went;
+# -Plan picks one strategy and -Minutes prints every minute of it; -Merciless is the top difficulty.
+param([int]$Robots = 0, [string]$Plan = '', [switch]$Minutes, [switch]$Merciless)
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path "$PSScriptRoot/../.."
 
 # Presentation is left out: it is checked by the real Unity compiler, and stubbing all of it
 # would test the stubs.
 $skip = 'GameBootstrap.cs', 'GameHud.cs', 'CameraRig.cs', 'PlayerTools.cs', 'RunSettings.cs'
-$files = @("$PSScriptRoot/UnityStubs.cs", "$PSScriptRoot/TestHarness.cs") +
+$files = (Get-ChildItem "$PSScriptRoot/*.cs").FullName +
     (Get-ChildItem "$root/Assets/Scripts/*.cs" | Where-Object Name -notin $skip).FullName
 
 Add-Type -Path $files -IgnoreWarnings -WarningAction SilentlyContinue
+if ($Merciless) { [RobotPlayer]::Merciless() }
+if ($Robots) { exit [TestHarness]::Robots($Robots, $Plan, $Minutes) }
 exit [TestHarness]::Main()

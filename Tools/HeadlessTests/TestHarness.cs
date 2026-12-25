@@ -7,7 +7,7 @@ using System.Reflection;
 using DK;
 using UnityEngine;
 
-public static class TestHarness
+public static partial class TestHarness
 {
     static int _failures;
 
@@ -18,6 +18,8 @@ public static class TestHarness
         HandChecks();
         SpellChecks();
         HealingChecks();
+        StageOneChecks();
+        BalanceChecks();
 
         var world = NewWorld("Main", 1337);
         var grid = world.Grid;
@@ -218,7 +220,7 @@ public static class TestHarness
         grid.CarveChamber(new Vector2Int(16, 16), 1);
 
         var beetle = new GameObject("HandBeetle").AddComponent<CreatureAI>();
-        beetle.Configure(grid, world.Rooms, field, world.Economy, CreatureKind.Beetle, grid.BaseCell);
+        beetle.Configure(grid, world.Rooms, field, CreatureKind.Beetle, grid.BaseCell);
         var hero = new GameObject("HandHero").AddComponent<HeroAI>();
         hero.Configure(grid, world.Rooms, world.Economy, world.Spillage, field, null, HeroKind.Knight, grid.BaseCell);
 
@@ -854,14 +856,29 @@ public static class TestHarness
         var creatures = new GameObject("RosterCreatures").AddComponent<CreatureManager>();
         creatures.Configure(world.Grid, world.Rooms, world.Economy, field);
 
-        var sent = new List<CreatureKind>();
+        Check(creatures.NextKind == CreatureKind.Fly, "a dungeon with nothing to offer gets a gnat");
+        Furnish(world, RoomType.Hatchery, 1);
+        Check(creatures.NextKind == CreatureKind.Beetle, "a hatchery brings what lives on grubs");
+        Check(creatures.Spawn().Kind == CreatureKind.Beetle && creatures.NextKind == CreatureKind.Fly,
+            "one tile of it brings one, and then it is gnats again");
+
+        foreach (var kind in CreatureCatalog.All)
+        {
+            var entry = CreatureCatalog.Get(kind);
+            if (entry.Attraction != RoomType.DungeonHeart) Furnish(world, entry.Attraction, entry.AttractionTiles);
+        }
+
+        creatures.HeroesSlain = () => CreatureCatalog.FallenForWraith;
+
+        var sent = new List<CreatureKind> { CreatureKind.Beetle };
         for (int i = 0; i < CreatureCatalog.All.Length; i++) sent.Add(creatures.Spawn().Kind);
 
         bool everyKind = true;
         foreach (var kind in CreatureCatalog.All) everyKind &= sent.Contains(kind);
-        Check(everyKind, "the portal sends every kind it has before repeating one");
+        Check(everyKind, "a dungeon with every room gets every kind");
 
         // --- a thief will not be drawn into a fight ---------------------------
+        for (int i = creatures.Creatures.Count - 1; i >= 0; i--) field.Unregister(creatures.Creatures[i]);
         heroes.WavesBeforeLord = 99;
         heroes.Raid();
         heroes.Raid();
@@ -906,9 +923,9 @@ public static class TestHarness
         world.Rooms.DepositAnywhere(100000);
 
         Check(world.Rooms.Build(9, 8, RoomType.TrainingRoom), "a training room goes up");
-        Check(world.Rooms.TrainingCount == 1, "and the rooms layer knows about it");
+        Check(world.Rooms.CountOf(RoomType.TrainingRoom) == 1, "and the rooms layer knows about it");
 
-        var beetle = NewBeetle(world, field, field, world.Grid.BaseCell);
+        var beetle = NewBeetle(world, field, field, world.Grid.BaseCell, new JobBoard(world.Rooms, world.Economy));
         var stats = CreatureCatalog.Get(CreatureKind.Beetle);
 
         Check(beetle.Level == 0, "a creature arrives untrained");
@@ -920,7 +937,7 @@ public static class TestHarness
         float trained = RunCreatureUntil(beetle, () => beetle.Level > 0, 120f);
 
         Check(trained > 0f, $"it went and trained a level ({trained:0.0}s)");
-        Check(beetle.State == CreatureState.Training, "and is still in the room");
+        Check(beetle.CurrentJob == JobKind.Train, "and is still in the room");
         Check(world.Economy.Gold == before - CreatureCatalog.GoldPerLevel,
             $"the level was paid for ({before} -> {world.Economy.Gold})");
         Check(beetle.Damage > stats.Damage && beetle.MaxHealth > stats.Health,
@@ -941,11 +958,11 @@ public static class TestHarness
         Check(poor.Rooms.Build(9, 8, RoomType.TrainingRoom), "a training room in a dungeon about to go broke");
         while (poor.Economy.TrySpend(1)) { }
 
-        var pauper = NewBeetle(poor, poorField, poorField, poor.Grid.BaseCell);
+        var pauper = NewBeetle(poor, poorField, poorField, poor.Grid.BaseCell, new JobBoard(poor.Rooms, poor.Economy));
         StepCreature(pauper, 90f);
 
         Check(pauper.Level == 0, "a dungeon with no gold trains nobody");
-        Check(pauper.State != CreatureState.Training, "and the creature does not stand in the room waiting");
+        Check(pauper.State != CreatureState.Working, "and the creature does not stand in the room waiting");
     }
 
     // -------------------------------------------------------- payroll balance
@@ -1216,7 +1233,7 @@ public static class TestHarness
         siegeHeroes.Raid();
 
         var lord = siegeHeroes.Heroes[0];
-        Check(lord.Kind == HeroKind.Lord && siegeHeroes.LordSent, "the last wave is the Lord of the Land");
+        Check(lord.Kind == HeroKind.Lord && siegeHeroes.LordSent, "the last wave is the Marshal");
 
         float struck = RunHeroUntil(lord, () => siegeHeart.Health < siegeHeart.MaxHealth, 200f);
         Check(struck > 0f, $"he walked past the vault and started on the heart ({struck:0.0}s)");
@@ -1523,11 +1540,11 @@ public static class TestHarness
         return hero;
     }
 
-    static CreatureAI NewBeetle(World world, Battlefield battlefield, Battlefield unused, Vector2Int cell)
+    static CreatureAI NewBeetle(World world, Battlefield battlefield, Battlefield unused, Vector2Int cell,
+                                JobBoard jobs = null)
     {
         var beetle = new GameObject("DuelBeetle").AddComponent<CreatureAI>();
-        beetle.Configure(world.Grid, world.Rooms, battlefield, world.Economy, CreatureKind.Beetle,
-                         cell);
+        beetle.Configure(world.Grid, world.Rooms, battlefield, CreatureKind.Beetle, cell, jobs);
         return beetle;
     }
 
@@ -1669,9 +1686,10 @@ public static class TestHarness
         Check(world.Economy.Gold == beforeEscape - taken, "the vault is lighter by exactly that much");
 
         // --- the battlefield only ever points at the other side ----------------
+        foreach (var rest in new List<HeroAI>(heroes.Heroes)) rest.TakeDamage(10000, null);
+        StepRaidClock(heroes, 0.2f);
         var lone = new GameObject("Lone").AddComponent<CreatureAI>();
-        lone.Configure(grid, rooms, battlefield, world.Economy, CreatureKind.Beetle,
-                       grid.BaseCell);
+        lone.Configure(grid, rooms, battlefield, CreatureKind.Beetle, grid.BaseCell);
         Check(!battlefield.TryFindNearestEnemy(lone, int.MaxValue, out _),
             "a dungeon creature finds no enemy when there are no heroes");
     }
