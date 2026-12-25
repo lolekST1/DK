@@ -31,10 +31,6 @@ namespace DK
         RoomType[,] _rooms;
         int[,] _stored;
 
-        GameObject[,] _slabs;
-        Transform[,] _piles;
-        Renderer[,] _slabRenderers;
-
         readonly List<Vector2Int> _storageTiles = new List<Vector2Int>();
         readonly List<Vector2Int> _lairTiles = new List<Vector2Int>();
         readonly List<Vector2Int> _portalTiles = new List<Vector2Int>();
@@ -45,17 +41,6 @@ namespace DK
         readonly Dictionary<Vector2Int, object> _lairOwner = new Dictionary<Vector2Int, object>();
         readonly Dictionary<object, Vector2Int> _workerLair = new Dictionary<object, Vector2Int>();
         readonly Dictionary<object, Vector2Int> _workerFallback = new Dictionary<object, Vector2Int>();
-
-        Transform _roomsRoot;
-        Transform _heartCore;
-        Transform _portalCore;
-        float _heartPhase;
-
-        Material _pileMaterial;
-        Material _heartCoreMaterial;
-        Material _heartPlinthMaterial;
-        Material _portalCoreMaterial;
-        readonly Dictionary<RoomType, Material> _floorMaterials = new Dictionary<RoomType, Material>();
 
         int _gold;
         int _capacity;
@@ -75,9 +60,6 @@ namespace DK
 
         public bool HasPortal => _portalTiles.Count > 0;
 
-        /// <summary>The beating core at the middle of the heart, for whoever renders its state.</summary>
-        public Transform HeartCore => _heartCore;
-
         /// <summary>Where heroes come in. Only meaningful once <see cref="HasHeroGate"/>.</summary>
         public Vector2Int HeroGateCell { get; private set; }
 
@@ -89,6 +71,9 @@ namespace DK
         /// <summary>Raised when a tile's room changed (x, z).</summary>
         public event Action<int, int> RoomChanged;
 
+        /// <summary>Raised when the gold lying on one storage tile changed (x, z).</summary>
+        public event Action<int, int> TileGoldChanged;
+
         // ---------------------------------------------------------------- setup
 
         public void Configure(GridManager grid)
@@ -97,18 +82,6 @@ namespace DK
 
             _rooms = new RoomType[grid.Width, grid.Depth];
             _stored = new int[grid.Width, grid.Depth];
-            _slabs = new GameObject[grid.Width, grid.Depth];
-            _piles = new Transform[grid.Width, grid.Depth];
-            _slabRenderers = new Renderer[grid.Width, grid.Depth];
-
-            _roomsRoot = new GameObject("Rooms").transform;
-            _roomsRoot.SetParent(transform, false);
-
-            _pileMaterial = MaterialLibrary.CreateLit("DK_GoldPile", new Color(0.95f, 0.78f, 0.20f), 0.55f, 0.75f);
-            _portalCoreMaterial = MaterialLibrary.CreateLit("DK_PortalCore", new Color(0.35f, 0.72f, 1.00f), 0.7f);
-            _heartCoreMaterial = MaterialLibrary.CreateLit("DK_HeartCore", new Color(0.90f, 0.15f, 0.22f), 0.6f);
-            _heartPlinthMaterial = MaterialLibrary.CreateLit("DK_HeartPlinth", new Color(0.22f, 0.06f, 0.10f));
-
             BuildHeart();
         }
 
@@ -122,8 +95,6 @@ namespace DK
                 if (!_grid.IsWalkable(x, z)) continue;
                 SetRoom(x, z, RoomType.DungeonHeart);
             }
-
-            BuildHeartCentrepiece(centre);
 
             // Seed capital lives in the heart like everything else, so the HUD reads honestly
             // from the very first frame.
@@ -146,7 +117,6 @@ namespace DK
             if (!HasPortal) return;
 
             PortalCell = _grid.IsWalkable(centre.x, centre.y) ? centre : _portalTiles[0];
-            BuildPortalCentrepiece(PortalCell);
         }
 
         /// <summary>
@@ -165,70 +135,6 @@ namespace DK
             if (!HasHeroGate) return;
 
             HeroGateCell = _grid.IsWalkable(centre.x, centre.y) ? centre : _heroGateTiles[0];
-        }
-
-        void BuildPortalCentrepiece(Vector2Int centre)
-        {
-            var root = new GameObject("PortalCore").transform;
-            root.SetParent(_roomsRoot, false);
-            root.localPosition = _grid.CellToWorld(centre);
-
-            var rim = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            rim.name = "Rim";
-            Destroy(rim.GetComponent<Collider>());
-            rim.transform.SetParent(root, false);
-            rim.transform.localScale = new Vector3(0.9f, 0.04f, 0.9f);
-            rim.transform.localPosition = new Vector3(0f, 0.05f, 0f);
-            rim.GetComponent<Renderer>().sharedMaterial = _heartPlinthMaterial;
-
-            var core = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            core.name = "Core";
-            Destroy(core.GetComponent<Collider>());
-            core.transform.SetParent(root, false);
-            core.transform.localScale = new Vector3(0.55f, 0.03f, 0.55f);
-            core.transform.localPosition = new Vector3(0f, 0.12f, 0f);
-            core.GetComponent<Renderer>().sharedMaterial = _portalCoreMaterial;
-
-            _portalCore = core.transform;
-        }
-
-        void BuildHeartCentrepiece(Vector2Int centre)
-        {
-            var root = new GameObject("HeartCore").transform;
-            root.SetParent(_roomsRoot, false);
-            root.localPosition = _grid.CellToWorld(centre);
-
-            var plinth = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            plinth.name = "Plinth";
-            Destroy(plinth.GetComponent<Collider>());
-            plinth.transform.SetParent(root, false);
-            plinth.transform.localScale = new Vector3(0.8f, 0.18f, 0.8f);
-            plinth.transform.localPosition = new Vector3(0f, 0.09f, 0f);
-            plinth.GetComponent<Renderer>().sharedMaterial = _heartPlinthMaterial;
-
-            var core = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            core.name = "Core";
-            Destroy(core.GetComponent<Collider>());
-            core.transform.SetParent(root, false);
-            core.transform.localScale = new Vector3(0.5f, 0.5f, 0.5f);
-            core.transform.localPosition = new Vector3(0f, 0.42f, 0f);
-            core.GetComponent<Renderer>().sharedMaterial = _heartCoreMaterial;
-
-            _heartCore = core.transform;
-        }
-
-        void Update()
-        {
-            if (_heartCore == null) return;
-
-            // A slow beat, so the middle of the dungeon reads as alive rather than as scenery.
-            _heartPhase += Time.deltaTime * 2.2f;
-            float scale = 0.5f + Mathf.Sin(_heartPhase) * 0.045f;
-            _heartCore.localScale = new Vector3(scale, scale, scale);
-
-            // The portal turns instead of beating, so the two centrepieces read apart at a glance.
-            if (_portalCore != null)
-                _portalCore.Rotate(0f, Time.deltaTime * 45f, 0f);
         }
 
         // ---------------------------------------------------------------- queries
@@ -358,9 +264,7 @@ namespace DK
             if (type == RoomType.HeroGate) _heroGateTiles.Add(cell);
             if (previous == RoomType.HeroGate) _heroGateTiles.Remove(cell);
 
-            UpdateSlab(x, z);
-            UpdatePile(x, z);
-
+            TileGoldChanged?.Invoke(x, z);
             RoomChanged?.Invoke(x, z);
             RaiseStorageChanged();
         }
@@ -380,7 +284,7 @@ namespace DK
             _stored[cell.x, cell.y] += put;
             _gold += put;
 
-            UpdatePile(cell.x, cell.y);
+            TileGoldChanged?.Invoke(cell.x, cell.y);
             RaiseStorageChanged();
             return put;
         }
@@ -430,7 +334,7 @@ namespace DK
 
                 _stored[cell.x, cell.y] -= taken;
                 amount -= taken;
-                UpdatePile(cell.x, cell.y);
+                TileGoldChanged?.Invoke(cell.x, cell.y);
             }
 
             return amount;
@@ -579,77 +483,6 @@ namespace DK
 
             _lairOwner.Remove(cell);
             _workerLair.Remove(owner);
-        }
-
-        // ---------------------------------------------------------------- visuals
-
-        void UpdateSlab(int x, int z)
-        {
-            var type = _rooms[x, z];
-
-            if (type == RoomType.None)
-            {
-                if (_slabs[x, z] != null) Destroy(_slabs[x, z]);
-                _slabs[x, z] = null;
-                _slabRenderers[x, z] = null;
-                return;
-            }
-
-            if (_slabs[x, z] == null)
-            {
-                var slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                slab.name = $"Room_{x}_{z}";
-                Destroy(slab.GetComponent<Collider>());
-                slab.transform.SetParent(_roomsRoot, false);
-                slab.transform.localScale = new Vector3(GridManager.TileSize * 0.94f, 0.06f, GridManager.TileSize * 0.94f);
-                slab.transform.localPosition = _grid.CellToWorld(x, z) + Vector3.up * 0.03f;
-
-                _slabs[x, z] = slab;
-                _slabRenderers[x, z] = slab.GetComponent<Renderer>();
-            }
-
-            _slabRenderers[x, z].sharedMaterial = FloorMaterial(type);
-        }
-
-        Material FloorMaterial(RoomType type)
-        {
-            if (_floorMaterials.TryGetValue(type, out var material)) return material;
-
-            material = MaterialLibrary.CreateLit($"DK_Room_{type}", RoomCatalog.Get(type).FloorColor);
-            _floorMaterials[type] = material;
-            return material;
-        }
-
-        void UpdatePile(int x, int z)
-        {
-            int capacity = RoomCatalog.CapacityOf(_rooms[x, z]);
-            int stored = _stored[x, z];
-
-            if (capacity <= 0 || stored <= 0)
-            {
-                if (_piles[x, z] != null) Destroy(_piles[x, z].gameObject);
-                _piles[x, z] = null;
-                return;
-            }
-
-            if (_piles[x, z] == null)
-            {
-                var pile = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                pile.name = $"Gold_{x}_{z}";
-                Destroy(pile.GetComponent<Collider>());
-                pile.transform.SetParent(_roomsRoot, false);
-                pile.GetComponent<Renderer>().sharedMaterial = _pileMaterial;
-                _piles[x, z] = pile.transform;
-            }
-
-            // The pile grows with the tile's fill level, so a glance across the vault reads as
-            // a gold bar chart.
-            float fill = Mathf.Clamp(stored / (float)capacity, 0f, 1f);
-            float height = 0.08f + 0.42f * fill;
-            float width = 0.34f + 0.28f * fill;
-
-            _piles[x, z].localScale = new Vector3(width, height, width);
-            _piles[x, z].localPosition = _grid.CellToWorld(x, z) + Vector3.up * (0.06f + height * 0.5f);
         }
     }
 }

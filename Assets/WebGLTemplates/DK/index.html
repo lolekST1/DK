@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #050304; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; outline: none; }
+    #loading {
+      position: fixed; inset: 0; display: grid; place-content: center; gap: 1.4rem; text-align: center;
+      color: #ffc85c; font: 400 clamp(2rem, 6vw, 4.5rem) Georgia, "Times New Roman", serif;
+      background: radial-gradient(circle at 50% 55%, #3a120a 0, #0b0506 45%, #050304 75%);
+      transition: opacity .8s;
+    }
+    #loading.gone { opacity: 0; pointer-events: none; }
+    #track { height: 6px; width: min(70vw, 480px); margin: auto; background: #241612; border-radius: 3px; overflow: hidden; }
+    #bar { height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg, #a3230f, #ffb84a); }
+    #note { font-size: 1.1rem; color: #b9a48f; }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="loading" role="status">
+    <div>{{{ PRODUCT_NAME }}}</div>
+    <div id="track"><div id="bar"></div></div>
+    <div id="note">Lighting the torches</div>
+  </div>
+  <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+  <script>
+    const canvas = document.getElementById("unity-canvas");
+    const loading = document.getElementById("loading");
+    const note = document.getElementById("note");
+    // Right click belongs to the Hand.
+    canvas.addEventListener("contextmenu", e => e.preventDefault());
+    createUnityInstance(canvas, {
+      dataUrl: "Build/{{{ DATA_FILENAME }}}",
+      frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+      codeUrl: "Build/{{{ CODE_FILENAME }}}",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+      // Above this a high-density screen costs four times the pixels for no visible gain.
+      devicePixelRatio: Math.min(window.devicePixelRatio, 1.5),
+      showBanner: (message, type) => { if (type === "error") note.textContent = message; }
+    }, p => { document.getElementById("bar").style.transform = "scaleX(" + p + ")"; })
+      .then(() => { loading.classList.add("gone"); canvas.focus(); })
+      .catch(e => { note.textContent = "Could not start: " + e; });
+  </script>
+</body>
+</html>

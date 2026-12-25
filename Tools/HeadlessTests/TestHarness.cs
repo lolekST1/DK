@@ -13,6 +13,12 @@ public static class TestHarness
 
     public static int Main()
     {
+        FloodChecks();
+        ExplorationChecks();
+        HandChecks();
+        SpellChecks();
+        HealingChecks();
+
         var world = NewWorld("Main", 1337);
         var grid = world.Grid;
         var economy = world.Economy;
@@ -146,6 +152,141 @@ public static class TestHarness
     }
 
     // ------------------------------------------------------------------ rooms
+
+    // ---------------------------------------------------------------- flood, fog, hand, spells
+
+    static void FloodChecks()
+    {
+        var grid = NewWorld("Flood", 77).Grid;
+        for (int x = 0; x < 20; x++)
+        for (int z = 0; z < 20; z++)
+            if ((x * 7 + z * 13) % 3 != 0) grid.DigOut(x, z);
+
+        var path = new List<Vector2Int>();
+        var route = new List<Vector2Int>();
+        bool same = true, linked = true;
+
+        for (int x = 0; x < 20; x++)
+        for (int z = 0; z < 20; z++)
+        {
+            var goal = new Vector2Int(x, z);
+            Pathfinder.Flood(grid, grid.BaseCell);
+            int steps = Pathfinder.FloodDistance(goal);
+            Pathfinder.FloodPath(goal, route);
+            bool found = Pathfinder.TryFindPath(grid, grid.BaseCell, goal, path);
+
+            if (found != steps >= 0 || found != grid.IsConnectedToBase(goal)) same = false;
+            if (!found) continue;
+
+            if (path.Count != steps + 1 || route.Count != path.Count) same = false;
+            for (int i = 1; i < route.Count; i++)
+                if (Mathf.Abs(route[i].x - route[i - 1].x) + Mathf.Abs(route[i].y - route[i - 1].y) != 1
+                    || !grid.IsWalkable(route[i])) linked = false;
+        }
+
+        Check(same, "the flood agrees with A* on every tile, distance and reachability both");
+        Check(linked, "routes read back out of the flood are walkable step by step");
+        Check(Pathfinder.FloodDistance(new Vector2Int(-1, 0)) < 0, "off the map is never reachable");
+    }
+
+    static void ExplorationChecks()
+    {
+        var grid = NewWorld("Fog", 77).Grid;
+        grid.CarveChamber(new Vector2Int(16, 10), 1);
+        var fog = new Exploration(grid);
+        var seen = new List<Vector2Int>();
+        fog.Revealed += (x, z) => seen.Add(new Vector2Int(x, z));
+
+        Check(fog.IsExplored(grid.BaseCell) && fog.IsExplored(14, 10), "rock within sight of the heart is known");
+        Check(!fog.IsExplored(16, 10), "a sealed cavern stays dark although it is already carved");
+
+        grid.DigOut(13, 10);
+        Check(fog.IsExplored(15, 10) && !fog.IsExplored(16, 10), "digging pushes the fog back two tiles");
+        Check(seen.Count > 0 && new HashSet<Vector2Int>(seen).Count == seen.Count, "each tile is revealed once");
+
+        grid.DigOut(14, 10);
+        Check(fog.IsExplored(16, 10), "breaking in reveals the cavern");
+        Check(fog.IsExplored(17, 12) , "and everything within sight of its far side");
+    }
+
+    static void HandChecks()
+    {
+        var world = NewWorld("Hand", 77);
+        var grid = world.Grid;
+        var field = new GameObject("HandField").AddComponent<Battlefield>();
+        var hand = new EvilHand(grid);
+        grid.CarveChamber(new Vector2Int(16, 16), 1);
+
+        var beetle = new GameObject("HandBeetle").AddComponent<CreatureAI>();
+        beetle.Configure(grid, world.Rooms, field, world.Economy, CreatureKind.Beetle, grid.BaseCell);
+        var hero = new GameObject("HandHero").AddComponent<HeroAI>();
+        hero.Configure(grid, world.Rooms, world.Economy, world.Spillage, field, null, HeroKind.Knight, grid.BaseCell);
+
+        Check(field.TryFindNearestEnemy(hero, 5, out _), "a hero sees a creature on the floor");
+        Check(hand.TryGrab(beetle) && beetle.IsHeld, "the hand lifts a creature");
+        Check(!field.TryFindNearestEnemy(hero, 5, out _), "and the hero loses sight of it");
+        Check(!hand.TryGrab(beetle), "nothing can be picked up twice");
+        Check(!hand.TryDrop(new Vector2Int(16, 16)), "it cannot be dropped into a sealed cavern");
+        Check(!hand.TryDrop(new Vector2Int(2, 2)), "nor into rock");
+        Check(hand.TryDrop(new Vector2Int(9, 9)) && beetle.CurrentCell == new Vector2Int(9, 9) && hand.IsEmpty,
+            "it lands where it was dropped");
+        Check(field.TryFindNearestEnemy(hero, 5, out _), "back on the floor it is a target again");
+
+        for (int i = 0; i < 200; i++) beetle.Slap();
+        Check(beetle.Health == 1, "slapping never kills");
+
+        var imp = AddImp(world, "HandImp", grid.BaseCell);
+        for (int x = 0; x < 8 && grid.QueuedCount == 0; x++) grid.MarkForDigging(x, 10);
+        grid.MarkForDigging(7, 10);
+        for (int i = 0; i < 40 && !imp.HasDigTarget; i++) Tick(imp, 0.05f);
+        Check(imp.HasDigTarget, "an imp takes the marked tile");
+        hand.TryGrab(imp);
+        var other = AddImp(world, "HandImp2", grid.BaseCell);
+        for (int i = 0; i < 40 && !other.HasDigTarget; i++) Tick(other, 0.05f);
+        Check(other.HasDigTarget, "a lifted imp gives its claim back to the crew");
+        for (int i = 0; i < 40; i++) Tick(imp, 0.05f);
+        Check(imp.IsHeld, "and does nothing while it hangs in the air");
+    }
+
+    static void SpellChecks()
+    {
+        var world = NewWorld("Spells", 77);
+        var grid = world.Grid;
+        var field = new GameObject("SpellField").AddComponent<Battlefield>();
+        var creatures = new GameObject("SpellCreatures").AddComponent<CreatureManager>();
+        creatures.Configure(grid, world.Rooms, world.Economy, field);
+        var heroes = new GameObject("SpellHeroes").AddComponent<HeroManager>();
+        heroes.Configure(grid, world.Rooms, world.Economy, world.Spillage, field, null);
+
+        int imps = 6;
+        var spells = new GameObject("Spells").AddComponent<Spellbook>();
+        spells.Configure(grid, world.Economy, heroes, creatures, new Exploration(grid), () => imps, _ => imps++);
+
+        world.Rooms.DepositAnywhere(1000);
+        int before = world.Economy.Gold;
+        Check(spells.Cast(Spell.SummonImp, grid.BaseCell) && imps == 7 && world.Economy.Gold == before - 150,
+            "summoning an imp is paid for and delivers one");
+        Check(spells.CostOf(Spell.SummonImp) == 200, "the next one costs more");
+        Check(!spells.CanCast(Spell.SummonImp, grid.BaseCell, out _), "and has to wait");
+        Check(!spells.Cast(Spell.Lightning, new Vector2Int(1, 1)), "nothing can be cast into the dark");
+
+        world.Economy.TrySpend(world.Economy.Gold);
+        Check(!spells.Cast(Spell.Heal, grid.BaseCell) && spells.CooldownLeft(Spell.Heal) == 0f,
+            "a spell that cannot be paid for is not spent");
+    }
+
+    /// <summary>Only the beetle used to have a healing rate, so the others slept for ever.</summary>
+    static void HealingChecks()
+    {
+        foreach (var kind in CreatureCatalog.All)
+            Check(CreatureCatalog.Get(kind).HealPerSecond > 0f, $"a {kind} heals in its lair");
+    }
+
+    static void Tick(MonoBehaviour behaviour, float dt)
+    {
+        Time.deltaTime = dt;
+        behaviour.GetType().GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(behaviour, null);
+    }
 
     static void RoomChecks()
     {
@@ -457,8 +598,7 @@ public static class TestHarness
         var imp = new GameObject(name).AddComponent<ImpAI>();
         imp.MoveSpeed = 3f;
         imp.DigDuration = 1.2f;
-        imp.Configure(world.Grid, world.Economy, world.Rooms, world.Spillage,
-            new GameObject(name + "Body").transform, new GameObject(name + "Nugget").transform, home);
+        imp.Configure(world.Grid, world.Economy, world.Rooms, world.Spillage, home);
         return imp;
     }
 
@@ -624,8 +764,7 @@ public static class TestHarness
             var imp = impObject.AddComponent<ImpAI>();
             imp.MoveSpeed = 3f;
             imp.DigDuration = 0.4f;
-            imp.Configure(grid, economy, rooms, loose, new GameObject("Body").transform,
-                          new GameObject("Nugget").transform, grid.BaseCell);
+            imp.Configure(grid, economy, rooms, loose, grid.BaseCell);
             imps.Add(imp);
         }
 
@@ -776,6 +915,7 @@ public static class TestHarness
         Check(beetle.MaxHealth == stats.Health && beetle.Damage == stats.Damage,
             "at exactly its catalog numbers");
 
+        world.Rooms.DepositAnywhere(1000);
         int before = world.Economy.Gold;
         float trained = RunCreatureUntil(beetle, () => beetle.Level > 0, 120f);
 
@@ -1125,7 +1265,7 @@ public static class TestHarness
         battlefield = new GameObject(name + "Field").AddComponent<Battlefield>();
 
         heart = new GameObject(name + "Heart").AddComponent<DungeonHeart>();
-        heart.Configure(battlefield, world.Grid.BaseCell, null, DungeonHeart.DefaultHealth);
+        heart.Configure(battlefield, world.Grid.BaseCell, DungeonHeart.DefaultHealth);
 
         var gateCell = new Vector2Int(5, 5);
         world.Grid.CarveChamber(gateCell, 1);
@@ -1288,7 +1428,7 @@ public static class TestHarness
         var arena = world.Grid.BaseCell;
         var lord = new GameObject("SwarmLord").AddComponent<HeroAI>();
         lord.Configure(world.Grid, world.Rooms, world.Economy, world.Spillage, battlefield, null,
-                       HeroKind.Lord, new GameObject("SwarmLordBody").transform, null, arena);
+                       HeroKind.Lord, arena);
 
         var stats = HeroCatalog.Get(HeroKind.Lord);
         var beetleStats = CreatureCatalog.Get(CreatureKind.Beetle);
@@ -1379,7 +1519,7 @@ public static class TestHarness
     {
         var hero = new GameObject("DuelHero").AddComponent<HeroAI>();
         hero.Configure(world.Grid, world.Rooms, world.Economy, world.Spillage, battlefield, null,
-                       HeroKind.Knight, new GameObject("DuelHeroBody").transform, null, cell);
+                       HeroKind.Knight, cell);
         return hero;
     }
 
@@ -1387,7 +1527,7 @@ public static class TestHarness
     {
         var beetle = new GameObject("DuelBeetle").AddComponent<CreatureAI>();
         beetle.Configure(world.Grid, world.Rooms, battlefield, world.Economy, CreatureKind.Beetle,
-                         new GameObject("DuelBeetleBody").transform, null, cell);
+                         cell);
         return beetle;
     }
 
@@ -1531,7 +1671,7 @@ public static class TestHarness
         // --- the battlefield only ever points at the other side ----------------
         var lone = new GameObject("Lone").AddComponent<CreatureAI>();
         lone.Configure(grid, rooms, battlefield, world.Economy, CreatureKind.Beetle,
-                       new GameObject("LoneBody").transform, null, grid.BaseCell);
+                       grid.BaseCell);
         Check(!battlefield.TryFindNearestEnemy(lone, int.MaxValue, out _),
             "a dungeon creature finds no enemy when there are no heroes");
     }

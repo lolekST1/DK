@@ -1,0 +1,132 @@
+using System;
+using UnityEngine;
+
+namespace DK
+{
+    public enum Spell
+    {
+        Lightning,
+        Heal,
+        SummonImp,
+    }
+
+    /// <summary>
+    /// Three ways to turn gold into something happening right now. Everything else the player
+    /// buys is slow — a lair, a level, another creature — so a raid that had already started
+    /// was a thing to watch. Costs are set so that magic patches a hole in a garrison and does
+    /// not replace one: burning down the Lord with lightning alone costs more than housing
+    /// everybody who would have beaten him.
+    /// </summary>
+    public class Spellbook : MonoBehaviour
+    {
+        public const int LightningDamage = 45;
+        public const int LightningRadius = 1;
+        public const int HealAmount = 40;
+        public const int HealRadius = 2;
+        public const int MaxImps = 12;
+
+        public static readonly Spell[] All = { Spell.Lightning, Spell.Heal, Spell.SummonImp };
+
+        GridManager _grid;
+        ResourceManager _economy;
+        HeroManager _heroes;
+        CreatureManager _creatures;
+        Exploration _exploration;
+        Func<int> _impCount;
+        Action<Vector2Int> _summonImp;
+
+        readonly float[] _cooldowns = new float[All.Length];
+        int _startingImps;
+
+        /// <summary>Raised when a spell goes off, with the tile it was aimed at.</summary>
+        public event Action<Spell, Vector2Int> WasCast;
+
+        public void Configure(GridManager grid, ResourceManager economy, HeroManager heroes,
+                              CreatureManager creatures, Exploration exploration,
+                              Func<int> impCount, Action<Vector2Int> summonImp)
+        {
+            _grid = grid;
+            _economy = economy;
+            _heroes = heroes;
+            _creatures = creatures;
+            _exploration = exploration;
+            _impCount = impCount;
+            _summonImp = summonImp;
+            _startingImps = impCount();
+        }
+
+        void Update()
+        {
+            for (int i = 0; i < _cooldowns.Length; i++)
+                _cooldowns[i] = Mathf.Max(0f, _cooldowns[i] - Time.deltaTime);
+        }
+
+        /// <summary>Each extra imp costs more than the last, so a crew is bought and not farmed.</summary>
+        public int CostOf(Spell spell)
+        {
+            switch (spell)
+            {
+                case Spell.Lightning: return 60;
+                case Spell.Heal: return 50;
+                default: return 150 + 50 * Mathf.Max(0, _impCount() - _startingImps);
+            }
+        }
+
+        public static float CooldownOf(Spell spell) =>
+            spell == Spell.Lightning ? 3f : spell == Spell.Heal ? 5f : 2f;
+
+        /// <summary>1 straight after casting, 0 when ready.</summary>
+        public float CooldownLeft(Spell spell) => _cooldowns[(int)spell] / CooldownOf(spell);
+
+        /// <summary>Whether it could be cast here, and why not when it could not.</summary>
+        public bool CanCast(Spell spell, Vector2Int cell, out string reason)
+        {
+            if (_exploration != null && !_exploration.IsExplored(cell)) reason = "cannot see into the dark";
+            else if (!_grid.IsConnectedToBase(cell)) reason = "needs dug-out floor";
+            else if (_cooldowns[(int)spell] > 0f) reason = "still recovering";
+            else if (spell == Spell.SummonImp && _impCount() >= MaxImps) reason = "the crew is as large as it gets";
+            else if (_economy.Gold < CostOf(spell)) reason = $"needs {CostOf(spell)} gold";
+            else reason = null;
+
+            return reason == null;
+        }
+
+        public bool Cast(Spell spell, Vector2Int cell)
+        {
+            if (!CanCast(spell, cell, out _) || !_economy.TrySpend(CostOf(spell))) return false;
+
+            _cooldowns[(int)spell] = CooldownOf(spell);
+
+            switch (spell)
+            {
+                case Spell.Lightning:
+                    for (int i = 0; i < _heroes.Heroes.Count; i++)
+                    {
+                        var hero = _heroes.Heroes[i];
+                        if (hero != null && Within(hero.CurrentCell, cell, LightningRadius))
+                            hero.TakeDamage(LightningDamage, null);
+                    }
+                    break;
+
+                case Spell.Heal:
+                    for (int i = 0; i < _creatures.Creatures.Count; i++)
+                    {
+                        var creature = _creatures.Creatures[i];
+                        if (creature != null && !creature.IsHeld && Within(creature.CurrentCell, cell, HealRadius))
+                            creature.Heal(HealAmount);
+                    }
+                    break;
+
+                default:
+                    _summonImp(cell);
+                    break;
+            }
+
+            WasCast?.Invoke(spell, cell);
+            return true;
+        }
+
+        static bool Within(Vector2Int a, Vector2Int b, int radius) =>
+            Mathf.Abs(a.x - b.x) <= radius && Mathf.Abs(a.y - b.y) <= radius;
+    }
+}

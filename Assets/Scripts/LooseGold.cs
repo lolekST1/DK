@@ -18,15 +18,11 @@ namespace DK
         GridManager _grid;
 
         int[,] _amounts;
-        Transform[,] _piles;
 
         readonly List<Vector2Int> _tiles = new List<Vector2Int>();
 
         // One imp per pile, so a spill does not pull the whole crew across the map.
         readonly Dictionary<Vector2Int, object> _claims = new Dictionary<Vector2Int, object>();
-
-        Material _material;
-        Transform _root;
 
         /// <summary>Gold on the floor right now, across every pile.</summary>
         public int Total { get; private set; }
@@ -36,17 +32,14 @@ namespace DK
         /// <summary>Raised when a pile appeared, grew or was picked up. Carries the new total.</summary>
         public event Action<int> Changed;
 
+        /// <summary>Raised with the tile whose pile appeared, grew or went.</summary>
+        public event Action<Vector2Int> PileChanged;
+
         public void Configure(GridManager grid)
         {
             _grid = grid;
 
             _amounts = new int[grid.Width, grid.Depth];
-            _piles = new Transform[grid.Width, grid.Depth];
-
-            _root = new GameObject("LooseGold").transform;
-            _root.SetParent(transform, false);
-
-            _material = MaterialLibrary.CreateLit("DK_LooseGold", new Color(0.88f, 0.70f, 0.22f), 0.5f, 0.7f);
         }
 
         // ---------------------------------------------------------------- queries
@@ -87,7 +80,7 @@ namespace DK
             _amounts[cell.x, cell.y] += amount;
             Total += amount;
 
-            UpdatePile(cell);
+            PileChanged?.Invoke(cell);
             Changed?.Invoke(Total);
         }
 
@@ -104,7 +97,7 @@ namespace DK
             _claims.Remove(cell);
             Total -= amount;
 
-            UpdatePile(cell);
+            PileChanged?.Invoke(cell);
             Changed?.Invoke(Total);
             return amount;
         }
@@ -124,39 +117,6 @@ namespace DK
         {
             if (_claims.TryGetValue(cell, out var owner) && ReferenceEquals(owner, imp))
                 _claims.Remove(cell);
-        }
-
-        // ---------------------------------------------------------------- visuals
-
-        void UpdatePile(Vector2Int cell)
-        {
-            int amount = _amounts[cell.x, cell.y];
-
-            if (amount <= 0)
-            {
-                if (_piles[cell.x, cell.y] != null) Destroy(_piles[cell.x, cell.y].gameObject);
-                _piles[cell.x, cell.y] = null;
-                return;
-            }
-
-            if (_piles[cell.x, cell.y] == null)
-            {
-                var pile = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                pile.name = $"Loose_{cell.x}_{cell.y}";
-                Destroy(pile.GetComponent<Collider>());
-                pile.transform.SetParent(_root, false);
-                pile.GetComponent<Renderer>().sharedMaterial = _material;
-                _piles[cell.x, cell.y] = pile.transform;
-            }
-
-            // Flatter and wider than a vault pile: gold on the floor should read as a mess to
-            // be tidied up, not as storage.
-            float fill = Mathf.Clamp(amount / (float)(GridManager.GoldPerSeam * 3), 0.15f, 1f);
-            float height = 0.06f + 0.14f * fill;
-            float width = 0.42f + 0.22f * fill;
-
-            _piles[cell.x, cell.y].localScale = new Vector3(width, height, width);
-            _piles[cell.x, cell.y].localPosition = _grid.CellToWorld(cell) + Vector3.up * (height * 0.5f);
         }
     }
 }

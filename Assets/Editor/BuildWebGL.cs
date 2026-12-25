@@ -65,10 +65,11 @@ namespace DK.EditorTools
             PlayerSettings.companyName = "DK Prototype";
             PlayerSettings.productName = "Dungeon Keeper Prototype";
 
-            // Uncompressed output serves straight off any static host (and off `python -m
+            // Brotli, unpacked by the loader itself. It costs a moment at startup and in return
+            // the build still serves straight off any static host (and off `python -m
             // http.server`) with no Content-Encoding configuration.
-            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
-            PlayerSettings.WebGL.decompressionFallback = false;
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Brotli;
+            PlayerSettings.WebGL.decompressionFallback = true;
             // Off on purpose. It caches the data file in IndexedDB, and a rebuilt player
             // served from the same URL can come back with the previous build's contents —
             // which is indistinguishable from "the fix did not work".
@@ -76,11 +77,14 @@ namespace DK.EditorTools
             // Keeping thrown exceptions costs a little size but means a misbehaving build
             // reports something in the browser console instead of failing silently.
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
-            PlayerSettings.WebGL.template = "APPLICATION:Default";
+            PlayerSettings.WebGL.template = "PROJECT:DK";
             PlayerSettings.runInBackground = true;
 
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.WebGL, ScriptingImplementation.IL2CPP);
-            PlayerSettings.SetIl2CppCompilerConfiguration(NamedBuildTarget.WebGL, Il2CppCompilerConfiguration.Release);
+            PlayerSettings.SetIl2CppCompilerConfiguration(NamedBuildTarget.WebGL, Il2CppCompilerConfiguration.Master);
+            PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.WebGL, Il2CppCodeGeneration.OptimizeSize);
+            PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, ManagedStrippingLevel.High);
+            PlayerSettings.stripEngineCode = true;
         }
 
         static bool InBatchMode => Application.isBatchMode;

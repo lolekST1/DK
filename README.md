@@ -21,23 +21,28 @@ are all created and wired at runtime in `GameBootstrap.Awake()`.
 
 ### Controls
 
-Every tool has a button in the top-left tool bar — click it, or use the key. Build buttons dim
-when the vault cannot cover the next tile.
+The game opens on a title screen with three difficulties; each run digs into a new map. Every
+tool has a button at the bottom of the screen — click it, or use the key. A price turns red when
+the vault cannot cover it.
 
 | Input | Action |
 | --- | --- |
 | Click a tool button | Select that tool |
-| `1` / `Esc` | Dig tool (default) |
+| `1` | Dig tool (default). It is also the Hand of Evil: left click lifts a creature or an imp, right click drops it, or slaps it to make it hurry |
 | `2` | Build treasury — 50 gold a tile, holds 250 |
 | `3` | Build lair — 100 gold a tile, houses one creature |
 | `4` | Build training room — 120 gold a tile, plus 40 per level taken |
 | `5` | Sell tool — tears a room out for half its cost |
+| `6` | Lightning — burns heroes near the spot |
+| `7` | Heal — mends creatures near the spot |
+| `8` | Summon imp — each one costs more than the last |
 | Left mouse (hold to paint) | Apply the selected tool |
 | Right mouse (hold to paint) | Undo it: unmark while digging, sell while building |
 | WASD, arrow keys, or screen edge | Pan the camera |
 | Q / E (hold) | Swing the camera round, any angle |
 | Scroll wheel | Zoom |
-| `R` | Start again, once the run has ended |
+| `Esc` / `P` | Back to the dig tool, then the pause menu (volume, restart, title) |
+| `R` | A new map, once the run has ended |
 | `F1` | Render and camera stats, for diagnosing a build |
 
 The cursor turns green where the selected room will go and red where it will not; the HUD
@@ -78,9 +83,9 @@ Unity -quit -batchmode -nographics -projectPath . \
       -executeMethod DK.EditorTools.BuildWebGL.Build
 ```
 
-The build is uncompressed on purpose, so it serves from any static host without
-`Content-Encoding` configuration — including `python3 -m http.server` inside
-`Builds/WebGL/`. Data caching is off for the same class of reason: it keeps the data file in
+The build is Brotli-compressed and unpacked by its own loader (`decompressionFallback`), so it
+still serves from any static host without `Content-Encoding` configuration — including
+`python3 -m http.server` inside `Builds/WebGL/`. Data caching is off for the same class of reason: it keeps the data file in
 IndexedDB, and a rebuilt player served from the same URL can come back as the previous build,
 which looks exactly like a fix that did not work. The startup log line names the build GUID, so
 the browser console can always answer which build is on screen.
@@ -92,12 +97,12 @@ the browser console can always answer which build is on screen.
 ```
 Assets/Scripts/
   GameBootstrap.cs    Creates and wires the whole scene at runtime
-  GridManager.cs      Terrain: tile states, dig queue, per-tile claims, block visuals
-  RoomManager.cs      Rooms on top of terrain: heart, vault gold, lair ownership, slabs
+  GridManager.cs      Terrain: tile states, dig queue, per-tile claims
+  RoomManager.cs      Rooms on top of terrain: heart, vault gold, lair ownership
   RoomCatalog.cs      Cost / capacity / colour per room type — the whole economy balance
   LooseGold.cs        Gold dropped on the floor: piles, per-pile claims, pickup
   RoomType.cs         None / DungeonHeart / Treasury / Lair / TrainingRoom / Portal / HeroGate
-  DungeonHeart.cs     The thing there is to lose: health, damage tint, destruction
+  DungeonHeart.cs     The thing there is to lose: health and destruction
   GameDirector.cs     Watches for the two endings and stops the world
   Battlefield.cs      Combatant roster and "who is near enough to hit"
   HeroManager.cs      Hero gate: raid clock, roster, loot stolen and recovered
@@ -109,12 +114,31 @@ Assets/Scripts/
   Pathfinder.cs       4-directional A* over the tile array
   GridWalker.cs       Path following and turning, shared by everything that walks
   ImpAI.cs            Idle → MoveToTarget → Digging → HaulGold → ReturnToBase, one per imp
-  PlayerTools.cs      Mouse picking, hover cursor, dig / build / sell tools
+  EvilHand.cs         What the player is holding, and what a slap or a drop does
+  Exploration.cs      Which tiles have been seen
+  Spellbook.cs        Lightning, heal, summon imp: price, cooldown, effect
+  RunSettings.cs      Seed and difficulty, kept across the scene reload that starts a run
+  PlayerTools.cs      Mouse picking and the eight tools
   CameraRig.cs        45° rig: pan, zoom, free rotation, clamped to the grid
   ResourceManager.cs  Economy facade over the vaults: spend, bank, lifetime tallies
-  GameHud.cs          Runtime-built Canvas: gold, tool bar, status line
-  MaterialLibrary.cs  Runtime materials, pipeline-agnostic shader lookup
+  GameHud.cs          Runtime-built Canvas: purse, tool bar, map, status line, messages
   TileState.cs        Rock / Dug / GoldSeam
+Assets/Scripts/View/  Everything seen and heard. Reads the rules above, never the reverse
+  RockView.cs         The rock as a few dozen chunk meshes, rebuilt where somebody dug
+  DungeonLight.cs     Map, room and torch-light textures every shader reads; moving lights
+  DetailTextures.cs   Stone height, cracks and grain, generated once
+  Sculpt.cs           Turns balls, limbs and boxes into one smooth mesh
+  Models.cs           Every creature, prop and icon, described with Sculpt
+  ActorView.cs        A body for an imp, creature or hero: walk, swing, die
+  RoomView.cs         Torches, room furniture, gold piles, the portal and the gate
+  HandView.cs         The Hand itself
+  Stagehand.cs        Turns game events into sparks, sounds, shakes and health bars
+  Fx.cs               Pooled particles
+  Soundscape.cs       Every sound, synthesised at startup
+  GameMenu.cs         Title, pause and end of run
+  MiniMap.cs, Icons.cs, UiKit.cs
+Assets/Resources/     Shaders and the two fonts (SIL Open Font License)
+Assets/WebGLTemplates/DK/  The page around the WebGL build
 Assets/Editor/
   ProjectAutoSetup.cs Text serialization, URP asset, scene in build settings
   BuildWebGL.cs       WebGL build entry point
@@ -308,60 +332,48 @@ framing scales with the grid too, and starts far enough out to hold all of it.
 **No colliders.** Mouse picking is two maths-plane raycasts — one at the top of the blocks,
 one at floor level — so there is not a single collider in the scene.
 
-**Blocks are inset, and shaded per tile.** Each block fills 96% of its tile, so the dark floor
-shows through as a seam, and every tile takes a few per cent of brightness either way from a
-hash of its coordinates. Without cast shadows, adjacent block tops share a normal and a colour
-and a field of rock came out as one flat sheet with no edges in it at all. This puts the grid
-back without a shadow map.
+**The rock is one surface.** A thousand cubes became a few dozen chunk meshes with bevelled,
+uneven walls. Digging rebuilds only the chunks around the tile.
 
-**No cast shadows.** Every block top shares one normal, so they must all light identically —
-and in a build they did not: the far half of the map came out dark with a stepped edge across
-the middle. That is a shadow map failing, not lighting. Shadow map size, cascade split and
-distance all come from the quality level, which differs between the Game view and a player
-build, which is why it looked like a WebGL-only fault. The blocks are flat-topped and read by
-colour and by the shading difference between top and side faces, so cast shadows bought very
-little and cost a whole class of platform-dependent breakage.
+**Torch light is baked, by the game, as it runs.** `DungeonLight` floods light out from every
+torch across the tile grid into a small texture, and the shaders read brightness from it and
+direction from its slope. Any number of torches costs the same single texture read, which is
+what makes them affordable in a browser. Only a handful of lights that move or flash are real.
 
-`GameBootstrap` logs one line at startup with the quality level, MSAA, shadow distance,
-pipeline and canvas size, and the HUD carries a shorter version on screen: canvas size, field
-of view, aspect, camera distance, standing blocks and MSAA. In a build the log goes to the
-browser console, but the on-screen line travels in a screenshot — which is how differences
-between the Editor and a WebGL build actually get reported. The block count is the one that
-matters most: it separates "the far half of the map is not drawn" from "the far half is out of
-frame", and those have nothing in common.
+**One shadow-casting light, one cascade.** An earlier version dropped cast shadows because the
+far half of the map came out dark in builds. The shadow distance now covers everything the
+camera can see and the shaders carry no cascade variants, so there is no edge to fall off.
 
-**Pipeline-agnostic rendering.** `ProjectAutoSetup` creates and assigns a URP asset on first
-load if the package is present. `MaterialLibrary` picks its shader from whichever pipeline is
-actually active, so the prototype also renders correctly on Built-in if URP setup is skipped.
+**The view knows the rules; the rules do not know the view.** Rule classes raise events and
+`View/` listens. That is also what lets the headless checks run without stubbing any graphics.
 
-Building everything from code has one sharp edge, and it drew blood: a build only contains
-shaders that something references, and nothing here references any — every material is made at
-runtime. So they were stripped, `Shader.Find` returned null in the player, and the fallback
-chain ended on `Sprites/Default`, which is unlit and does not write depth. The build rendered
-flat with the far half of the map painted over by whatever drew after it, and the Editor, where
-`Shader.Find` always succeeds, looked perfect. `ProjectAutoSetup` now keeps those shaders in
-Always Included Shaders, and `MaterialLibrary` logs an error rather than quietly landing on an
-unlit fallback.
+`GameBootstrap` logs the seed, difficulty, graphics API and canvas size at startup, and `F1`
+shows size, frame rate, camera distance, standing blocks, bodies and seed on screen, where they
+travel in a screenshot.
 
-**TextMeshPro fallback.** TMP Essential Resources are committed, so the HUD normally uses
-TextMeshPro. Reading `TMP_Settings` throws outright in a project that has never imported
-them, so the availability check is defensive and drops to legacy uGUI text, then to IMGUI —
-the gold counter shows up regardless of what a clone is missing.
+**URP only, shaders from Resources.** `ProjectAutoSetup` creates and tunes the URP asset on
+first load. Materials are made at runtime, so nothing references a shader and a build would strip
+them; `Assets/Resources/Shaders` is always included, and loading from there means the build
+carries these four and not every variant of `URP/Lit`.
+
+**TextMeshPro only.** Its Essential Resources are committed, so there is no fallback.
 
 ## Headless smoke test
 
 Unity is not needed to check the game logic:
 
 ```bash
-sudo apt-get install -y mono-mcs   # once
-./Tools/HeadlessTests/run.sh
+pwsh -NoProfile -File Tools/HeadlessTests/run.ps1
 ```
+
+PowerShell 7 carries the C# compiler, so nothing else has to be installed.
+`Tools/HeadlessTests/run.sh` calls the same script.
 
 Every run is meant to be identical: the simulation takes its randomness from the map seed and
 from spawn order, never from object hash codes, so a timing assertion is a measurement rather
 than a coin toss.
 
-It type-checks every script against stub Unity types, then runs the real `GridManager`,
+It compiles the rule classes against stub Unity types (the view is left to Unity itself), then runs the real `GridManager`,
 `RoomManager`, `Pathfinder` and `ImpAI` through the whole loop:
 
 - **Terrain and pathing** — generation determinism, marking rules, A* shortest paths and
@@ -437,6 +449,5 @@ This covers logic only. Rendering, input, and the WebGL build still need the Edi
 
 ## Out of scope for this prototype
 
-Creatures other than imps, a portal to spawn them, food and other needs, combat, hero
-incursions, save/load, and verticality. The grid is stored as a 3D array with a single Y
+Food and other needs, save/load, and verticality. The grid is stored as a 3D array with a single Y
 layer, so adding layers later does not mean rewriting the data model.

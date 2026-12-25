@@ -118,6 +118,7 @@ namespace DK
                         CalmPerSecond = 1f / 30f,
 
                         Health = 40,
+                        HealPerSecond = 40f / 30f,
                         Damage = 5,
                         AttackInterval = 0.8f,
                         AlertRange = 64,
@@ -146,6 +147,7 @@ namespace DK
                         CalmPerSecond = 1f / 30f,
 
                         Health = 130,
+                        HealPerSecond = 130f / 30f,
                         Damage = 12,
                         AttackInterval = 1.4f,
                         AlertRange = 64,

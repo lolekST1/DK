@@ -44,7 +44,6 @@ namespace DK
         Transform _root;
 
         readonly List<CreatureAI> _creatures = new List<CreatureAI>();
-        readonly List<Vector2Int> _pathScratch = new List<Vector2Int>();
 
         float _spawnTimer;
         float _paydayTimer;
@@ -79,6 +78,9 @@ namespace DK
 
         /// <summary>Raised when one walks out. Carries the reason it gave up.</summary>
         public event Action<CreatureAI, string> CreatureLeft;
+
+        /// <summary>Raised on payday. True when the vault covered everybody.</summary>
+        public event Action<bool> Payday;
 
         public void Configure(GridManager grid, RoomManager rooms, ResourceManager economy,
                               Battlefield battlefield)
@@ -128,6 +130,8 @@ namespace DK
         /// <summary>Bills the vault for every creature on the roster. Public so tests can force it.</summary>
         public void RunPayday()
         {
+            int missedBefore = MissedPayments;
+
             for (int i = 0; i < _creatures.Count; i++)
             {
                 var creature = _creatures[i];
@@ -145,6 +149,8 @@ namespace DK
                 MissedPayments++;
                 creature.OnUnpaid();
             }
+
+            Payday?.Invoke(MissedPayments == missedBefore);
         }
 
         // ---------------------------------------------------------------- arrivals
@@ -182,12 +188,7 @@ namespace DK
             return null;
         }
 
-        bool IsPortalConnected()
-        {
-            if (!_grid.IsWalkable(_rooms.PortalCell) || !_grid.IsWalkable(_rooms.HeartCell)) return false;
-
-            return Pathfinder.TryFindPath(_grid, _rooms.PortalCell, _rooms.HeartCell, _pathScratch);
-        }
+        bool IsPortalConnected() => _grid.IsConnectedToBase(_rooms.PortalCell);
 
         /// <summary>Puts one creature on the portal tile. Public so tests do not have to wait.</summary>
         public CreatureAI Spawn()
@@ -202,35 +203,11 @@ namespace DK
 
         CreatureAI BuildCreature(int index, CreatureKind kind, Vector2Int cell)
         {
-            var stats = CreatureCatalog.Get(kind);
-
             var root = new GameObject($"Creature_{index}");
             root.transform.SetParent(_root, false);
 
-            var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            body.name = "Body";
-            Destroy(body.GetComponent<Collider>());
-            body.transform.SetParent(root.transform, false);
-            // Squat and wide, so a creature never gets mistaken for an imp at a glance, and
-            // sized off its health so the heavy ones read as heavy without a label.
-            float bulk = Mathf.Lerp(0.5f, 0.78f, Mathf.InverseLerp(40f, 130f, stats.Health));
-            body.transform.localScale = new Vector3(bulk, bulk * 0.42f, bulk);
-            body.transform.localPosition = new Vector3(0f, bulk * 0.45f, 0f);
-
-            var renderer = body.GetComponent<Renderer>();
-            renderer.sharedMaterial = MaterialLibrary.CreateLit($"DK_Creature_{index}", stats.Skin);
-
-            var shell = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            shell.name = "Shell";
-            Destroy(shell.GetComponent<Collider>());
-            shell.transform.SetParent(body.transform, false);
-            shell.transform.localScale = new Vector3(0.55f, 0.6f, 0.9f);
-            shell.transform.localPosition = new Vector3(0f, 0.55f, 0.1f);
-            shell.GetComponent<Renderer>().sharedMaterial =
-                MaterialLibrary.CreateLit("DK_CreatureShell", new Color(0.14f, 0.20f, 0.16f));
-
             var creature = root.AddComponent<CreatureAI>();
-            creature.Configure(_grid, _rooms, _battlefield, _economy, kind, body.transform, renderer, cell);
+            creature.Configure(_grid, _rooms, _battlefield, _economy, kind, cell);
             return creature;
         }
 

@@ -2,12 +2,13 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace DK
 {
     /// <summary>
-    /// The only thing that needs to exist in the scene. Creates and wires the whole
-    /// prototype at runtime — grid, camera, lighting, imp, input and HUD — so a fresh
+    /// The only thing that needs to exist in the scene. Creates and wires the whole game at
+    /// runtime — rules first, then everything that draws, plays or reads them — so a fresh
     /// clone runs with no Inspector work beyond opening the scene and pressing Play.
     /// </summary>
     [DefaultExecutionOrder(-100)]
@@ -17,7 +18,7 @@ namespace DK
         // asset the first time it is saved, and from then on the scene wins: changing a default
         // here would leave a clone still running the old number, with nothing on screen to say
         // why. Every other balance figure in this project lives in code — RoomCatalog,
-        // CreatureCatalog, HeroCatalog — and these now do too.
+        // CreatureCatalog, HeroCatalog, RunSettings — and these do too.
 
         // --- grid ---
         // 32x32 holds roughly a hundred gold seams. At 20x20 a single raid could take most of
@@ -25,8 +26,6 @@ namespace DK
         // before payday came round again.
         [NonSerialized] public int GridWidth = 32;
         [NonSerialized] public int GridDepth = 32;
-        [NonSerialized] public int Seed = 1337;
-        [NonSerialized] public float GoldChance = 0.10f;
         [NonSerialized] public int StartingChamberRadius = 2;
 
         // --- portal ---
@@ -37,11 +36,13 @@ namespace DK
 
         // --- heroes ---
         [NonSerialized] public int HeroGateRadius = 1;
-        [NonSerialized] public float FirstRaidDelay = 45f;
-        [NonSerialized] public float RaidInterval = 90f;
         [NonSerialized] public int MaxHeroes = 4;
         [NonSerialized] public int WavesBeforeLord = 5;
         [NonSerialized] public int HeartHealth = DungeonHeart.DefaultHealth;
+
+        // --- buried treasure ---
+        [NonSerialized] public int Caches = 3;
+        [NonSerialized] public int CacheGold = 120;
 
         // --- imps ---
         // More ground to cover, so more diggers. Still one crew, still one queue.
@@ -49,239 +50,146 @@ namespace DK
         [NonSerialized] public float ImpMoveSpeed = 3.0f;
         [NonSerialized] public float ImpDigDuration = 1.2f;
 
+        public int Seed { get; private set; }
         public GridManager Grid { get; private set; }
+        public Exploration Fog { get; private set; }
         public RoomManager Rooms { get; private set; }
         public LooseGold Spillage { get; private set; }
         public ResourceManager Economy { get; private set; }
-        public IReadOnlyList<ImpAI> Imps { get; private set; }
+        public IReadOnlyList<ImpAI> Imps => _imps;
         public CreatureManager Creatures { get; private set; }
         public HeroManager Heroes { get; private set; }
         public Battlefield Battlefield { get; private set; }
         public DungeonHeart Heart { get; private set; }
         public GameDirector Director { get; private set; }
+        public EvilHand Hand { get; private set; }
+        public Spellbook Spells { get; private set; }
         public CameraRig Rig { get; private set; }
         public PlayerTools Tools { get; private set; }
 
+        readonly List<ImpAI> _imps = new List<ImpAI>();
+        readonly Dictionary<Vector2Int, int> _caches = new Dictionary<Vector2Int, int>();
+        List<Vector2Int> _homes;
+        Fx _fx;
+        VolumeProfile _look;
+
         void Awake()
         {
+            var run = RunSettings.Current;
+            Seed = RunSettings.Seed;
+            CreateRules(run);
+            CreateView();
+            Debug.Log($"[DK] seed {Seed}, {run.Name}, {SystemInfo.graphicsDeviceType}, {Screen.width}x{Screen.height}");
+        }
+
+        void OnDestroy() => Destroy(_look);
+
+        T Make<T>(string name) where T : Component
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            return go.AddComponent<T>();
+        }
+
+        // ---------------------------------------------------------------- rules
+
+        void CreateRules(RunSettings.Entry run)
+        {
             // Terrain, then the rooms sitting on it, then the economy that reads those rooms.
-            Grid = CreateGrid();
-            Rooms = CreateRooms();
-            Spillage = CreateLooseGold();
-            Economy = CreateResourceManager();
-            Battlefield = CreateBattlefield();
-            Heart = CreateHeart();
-            Creatures = CreateCreatureManager();
-            Heroes = CreateHeroManager();
-            Director = CreateDirector();
+            Grid = Make<GridManager>("Grid");
+            Grid.Configure(GridWidth, GridDepth, Seed, run.GoldChance, StartingChamberRadius);
+            Rooms = Make<RoomManager>("Rooms");
+            Rooms.Configure(Grid);
+            Spillage = Make<LooseGold>("LooseGold");
+            Spillage.Configure(Grid);
+            LayOutMap();
 
-            // Lighting before the rig: the rig keeps the sun in step with its own yaw.
-            var sun = CreateLighting();
-            var camera = CreateCamera();
-            Rig = CreateCameraRig(camera, sun);
+            Fog = new Exploration(Grid);
+            Fog.Revealed += OpenCache;
+            Economy = Make<ResourceManager>("ResourceManager");
+            Economy.Configure(Rooms, Spillage);
+            Battlefield = Make<Battlefield>("Battlefield");
+            Heart = Make<DungeonHeart>("DungeonHeart");
+            Heart.transform.position = Grid.CellToWorld(Rooms.HeartCell);
+            Heart.Configure(Battlefield, Rooms.HeartCell, HeartHealth);
 
-            Imps = CreateImps();
-            Tools = CreatePlayerTools(camera);
-            CreateHud(camera);
+            Creatures = Make<CreatureManager>("CreatureManager");
+            Creatures.SpawnInterval = CreatureSpawnInterval;
+            Creatures.PaydayInterval = PaydayInterval;
+            Creatures.MaxCreatures = MaxCreatures;
+            Creatures.Configure(Grid, Rooms, Economy, Battlefield);
 
-            ReportRendering();
-        }
+            Heroes = Make<HeroManager>("HeroManager");
+            Heroes.FirstRaidDelay = run.FirstRaidDelay;
+            Heroes.RaidInterval = run.RaidInterval;
+            Heroes.MaxHeroes = MaxHeroes;
+            Heroes.WavesBeforeLord = WavesBeforeLord;
+            Heroes.Strength = run.HeroStrength;
+            Heroes.Configure(Grid, Rooms, Economy, Spillage, Battlefield, Heart);
 
-        ResourceManager CreateResourceManager()
-        {
-            var go = new GameObject("ResourceManager");
-            go.transform.SetParent(transform, false);
+            Director = Make<GameDirector>("GameDirector");
+            Director.Configure(Heart, Heroes);
 
-            var economy = go.AddComponent<ResourceManager>();
-            economy.Configure(Rooms, Spillage);
-            return economy;
-        }
+            _homes = PickHomeCells(Spellbook.MaxImps);
+            for (int i = 0; i < ImpCount; i++) CreateImp(_homes[i], _homes[i]);
 
-        LooseGold CreateLooseGold()
-        {
-            var go = new GameObject("LooseGold");
-            go.transform.SetParent(transform, false);
-
-            var loose = go.AddComponent<LooseGold>();
-            loose.Configure(Grid);
-            return loose;
-        }
-
-        RoomManager CreateRooms()
-        {
-            var go = new GameObject("Rooms");
-            go.transform.SetParent(transform, false);
-
-            var rooms = go.AddComponent<RoomManager>();
-            rooms.Configure(Grid);
-
-            // The portal cavern is carved but sealed off: it exists from the first frame, and
-            // reaching it is the first thing the player has a reason to dig towards.
-            var portalCell = new Vector2Int(Grid.Width * 3 / 4, Grid.Depth * 3 / 4);
-            Grid.CarveChamber(portalCell, PortalRadius);
-            rooms.BuildPortal(portalCell, PortalRadius);
-
-            // Opposite corner from the portal, so the two things the player digs towards pull
-            // in different directions and one of them bites.
-            var gateCell = new Vector2Int(Grid.Width / 4, Grid.Depth / 4);
-            Grid.CarveChamber(gateCell, HeroGateRadius);
-            rooms.BuildHeroGate(gateCell, HeroGateRadius);
-
-            return rooms;
-        }
-
-        CreatureManager CreateCreatureManager()
-        {
-            var go = new GameObject("CreatureManager");
-            go.transform.SetParent(transform, false);
-
-            var creatures = go.AddComponent<CreatureManager>();
-            creatures.SpawnInterval = CreatureSpawnInterval;
-            creatures.PaydayInterval = PaydayInterval;
-            creatures.MaxCreatures = MaxCreatures;
-            creatures.Configure(Grid, Rooms, Economy, Battlefield);
-            return creatures;
-        }
-
-        Battlefield CreateBattlefield()
-        {
-            var go = new GameObject("Battlefield");
-            go.transform.SetParent(transform, false);
-            return go.AddComponent<Battlefield>();
-        }
-
-        HeroManager CreateHeroManager()
-        {
-            var go = new GameObject("HeroManager");
-            go.transform.SetParent(transform, false);
-
-            var heroes = go.AddComponent<HeroManager>();
-            heroes.FirstRaidDelay = FirstRaidDelay;
-            heroes.RaidInterval = RaidInterval;
-            heroes.MaxHeroes = MaxHeroes;
-            heroes.WavesBeforeLord = WavesBeforeLord;
-            heroes.Configure(Grid, Rooms, Economy, Spillage, Battlefield, Heart);
-            return heroes;
-        }
-
-        DungeonHeart CreateHeart()
-        {
-            var go = new GameObject("DungeonHeart");
-            go.transform.SetParent(transform, false);
-
-            var heart = go.AddComponent<DungeonHeart>();
-            heart.Configure(Battlefield, Rooms.HeartCell, Rooms.HeartCore, HeartHealth);
-            return heart;
-        }
-
-        GameDirector CreateDirector()
-        {
-            var go = new GameObject("GameDirector");
-            go.transform.SetParent(transform, false);
-
-            var director = go.AddComponent<GameDirector>();
-            director.Configure(Heart, Heroes);
-            return director;
-        }
-
-        GridManager CreateGrid()
-        {
-            var go = new GameObject("Grid");
-            go.transform.SetParent(transform, false);
-
-            var grid = go.AddComponent<GridManager>();
-            grid.Configure(GridWidth, GridDepth, Seed, GoldChance, StartingChamberRadius);
-            return grid;
-        }
-
-        Camera CreateCamera()
-        {
-            var go = new GameObject("Main Camera", typeof(Camera));
-            go.tag = "MainCamera";
-
-            var camera = go.GetComponent<Camera>();
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.06f, 0.06f, 0.09f);
-            camera.nearClipPlane = 0.3f;
-            camera.farClipPlane = 200f;
-            camera.fieldOfView = 55f;
-            return camera;
-        }
-
-        CameraRig CreateCameraRig(Camera camera, Transform sun)
-        {
-            var go = new GameObject("CameraRig");
-            go.transform.SetParent(transform, false);
-
-            var rig = go.AddComponent<CameraRig>();
-            rig.Configure(camera, Grid, sun);
-            return rig;
+            Hand = new EvilHand(Grid);
+            Spells = Make<Spellbook>("Spellbook");
+            Spells.Configure(Grid, Economy, Heroes, Creatures, Fog, () => _imps.Count, SummonImp);
         }
 
         /// <summary>
-        /// One line in the log saying what the renderer actually ended up with. In a build this
-        /// goes to the browser console, which is the only way to tell a setting that did not
-        /// apply from one that applied and did not help — the difference between the Editor and
-        /// a build has cost several rounds of guessing at screenshots.
+        /// The portal and the gate go in opposite corners, so the two things the player digs
+        /// towards pull in different directions and one of them bites. Which corners, and
+        /// where exactly, changes with the seed. Both are carved but sealed: they exist from
+        /// the first frame, and finding them is the first thing there is to do.
         /// </summary>
-        void ReportRendering()
+        void LayOutMap()
         {
-            var names = QualitySettings.names;
-            int level = QualitySettings.GetQualityLevel();
-            string quality = names != null && level >= 0 && level < names.Length ? names[level] : "?";
+            var random = new System.Random(Seed);
+            bool east = random.Next(2) == 0, north = random.Next(2) == 0;
 
-            Debug.Log($"[DK] build {Application.buildGUID} — " +
-                      $"render: quality={quality} msaa={QualitySettings.antiAliasing}x " +
-                      $"shadowDistance={QualitySettings.shadowDistance:0} " +
-                      $"pipeline={(GraphicsSettings.defaultRenderPipeline != null ? "URP" : "Built-in")} " +
-                      $"screen={Screen.width}x{Screen.height} dpi={Screen.dpi:0}");
+            Vector2Int Corner(bool e, bool n) => new Vector2Int(
+                Grid.Width * (e ? 3 : 1) / 4 + random.Next(-2, 3),
+                Grid.Depth * (n ? 3 : 1) / 4 + random.Next(-2, 3));
+
+            var portal = Corner(east, north);
+            Grid.CarveChamber(portal, PortalRadius);
+            Rooms.BuildPortal(portal, PortalRadius);
+
+            var gate = Corner(!east, !north);
+            Grid.CarveChamber(gate, HeroGateRadius);
+            Rooms.BuildHeroGate(gate, HeroGateRadius);
+
+            // Bounded, so an unlucky seed ends up with fewer caches and not with a hang.
+            for (int tries = 0; tries < 200 && _caches.Count < Caches; tries++)
+            {
+                var cell = new Vector2Int(random.Next(2, Grid.Width - 2), random.Next(2, Grid.Depth - 2));
+                bool clear = Apart(cell, Grid.BaseCell, 8) && Apart(cell, portal, 5) && Apart(cell, gate, 5);
+                foreach (var other in _caches.Keys) clear &= Apart(cell, other, 6);
+                if (!clear) continue;
+
+                Grid.CarveChamber(cell, 0);
+                _caches.Add(cell, CacheGold);
+            }
         }
 
-        Transform CreateLighting()
+        static bool Apart(Vector2Int a, Vector2Int b, int distance) =>
+            Mathf.Max(Mathf.Abs(a.x - b.x), Mathf.Abs(a.y - b.y)) >= distance;
+
+        /// <summary>Not before it is seen, or the total on the floor would give it away.</summary>
+        void OpenCache(int x, int z)
         {
-            var go = new GameObject("Sun", typeof(Light));
-            go.transform.SetParent(transform, false);
-            // Light from the south, because the fixed camera looks north and therefore only
-            // ever sees south-facing block sides. A northern sun lit the faces nobody can see
-            // and threw wall shadows into the pits that everybody can.
-            go.transform.rotation = Quaternion.Euler(50f, 30f, 0f);
+            var cell = new Vector2Int(x, z);
+            if (!_caches.TryGetValue(cell, out int gold)) return;
 
-            var light = go.GetComponent<Light>();
-            light.type = LightType.Directional;
-            light.color = new Color(1f, 0.96f, 0.88f);
-            light.intensity = 1.15f;
-
-            // No cast shadows. Every block top shares one normal, so they must all light the
-            // same — and in a build they did not: the far half of the map came out dark with a
-            // stepped edge across the middle, which is a shadow map failing, not lighting.
-            // Shadow map size, cascade split and distance all come from the quality level,
-            // which differs between the Game view and a player build, so this looked like a
-            // WebGL-only fault. The blocks are flat-topped and read by colour and by the
-            // shading difference between top and side faces; cast shadows added very little
-            // and cost a whole class of platform-dependent breakage.
-            light.shadows = LightShadows.None;
-
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            // Slightly lower now that nothing is being lifted out of shadow.
-            RenderSettings.ambientLight = new Color(0.32f, 0.32f, 0.38f);
-            return go.transform;
-        }
-
-        IReadOnlyList<ImpAI> CreateImps()
-        {
-            var homes = PickHomeCells(Mathf.Max(1, ImpCount));
-            var imps = new List<ImpAI>(homes.Count);
-
-            for (int i = 0; i < homes.Count; i++)
-                imps.Add(CreateImp(i, homes.Count, homes[i]));
-
-            return imps;
+            _caches.Remove(cell);
+            Spillage.Drop(cell, gold);
         }
 
         /// <summary>
         /// Distinct walkable tiles nearest the base, so idle imps stand side by side instead
-        /// of piling onto one spot. These are only fallbacks — once the player builds a lair
-        /// the imps move in and <see cref="RoomManager.HomeFor"/> takes over.
+        /// of piling onto one spot.
         /// </summary>
         List<Vector2Int> PickHomeCells(int count)
         {
@@ -291,84 +199,127 @@ namespace DK
             for (int x = 0; x < Grid.Width; x++)
             for (int z = 0; z < Grid.Depth; z++)
             {
-                if (!Grid.IsWalkable(x, z)) continue;
-                // Keep the middle of the heart clear so imps do not stand inside the core.
-                if (x == baseCell.x && z == baseCell.y) continue;
-                candidates.Add(new Vector2Int(x, z));
+                // The middle of the heart stays clear so imps do not stand inside it.
+                if (Grid.IsConnectedToBase(x, z) && (x != baseCell.x || z != baseCell.y))
+                    candidates.Add(new Vector2Int(x, z));
             }
 
-            candidates.Sort((a, b) =>
-                (Mathf.Abs(a.x - baseCell.x) + Mathf.Abs(a.y - baseCell.y))
-                .CompareTo(Mathf.Abs(b.x - baseCell.x) + Mathf.Abs(b.y - baseCell.y)));
+            // Outside the heart room first: it has a pedestal in it.
+            int Rank(Vector2Int c) => Mathf.Abs(c.x - baseCell.x) + Mathf.Abs(c.y - baseCell.y)
+                                    + (Rooms.GetRoom(c) == RoomType.DungeonHeart ? 10 : 0);
+            candidates.Sort((a, b) => Rank(a).CompareTo(Rank(b)));
 
+            // Every other one, which spreads them round the room rather than along one wall.
             var homes = new List<Vector2Int>(count);
-            for (int i = 0; i < count; i++)
-                homes.Add(candidates.Count > 0 ? candidates[i % candidates.Count] : baseCell);
-
+            for (int i = 0; i < count; i++) homes.Add(candidates[i * 2 % candidates.Count]);
             return homes;
         }
 
-        ImpAI CreateImp(int index, int total, Vector2Int homeCell)
+        ImpAI CreateImp(Vector2Int home, Vector2Int at)
         {
-            var root = new GameObject($"Imp_{index}");
-            root.transform.SetParent(transform, false);
-
-            var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            body.name = "Body";
-            Destroy(body.GetComponent<Collider>());
-            body.transform.SetParent(root.transform, false);
-            body.transform.localScale = new Vector3(0.45f, 0.32f, 0.45f);
-            body.transform.localPosition = new Vector3(0f, 0.32f, 0f);
-            // A little colour spread so individual imps stay tellable apart in a crowd.
-            float t = total > 1 ? index / (float)(total - 1) : 0f;
-            var skin = new Color(0.70f + 0.14f * t, 0.24f + 0.20f * t, 0.36f - 0.10f * t);
-            body.GetComponent<Renderer>().sharedMaterial =
-                MaterialLibrary.CreateLit($"DK_Imp_{index}", skin);
-
-            // A snout so you can tell which way the imp is facing.
-            var snout = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            snout.name = "Snout";
-            Destroy(snout.GetComponent<Collider>());
-            snout.transform.SetParent(body.transform, false);
-            snout.transform.localScale = new Vector3(0.5f, 0.35f, 0.6f);
-            snout.transform.localPosition = new Vector3(0f, 0.35f, 0.85f);
-            snout.GetComponent<Renderer>().sharedMaterial =
-                MaterialLibrary.CreateLit("DK_ImpSnout", new Color(0.95f, 0.78f, 0.55f));
-
-            // Shown only while the imp is hauling, so a glance tells you who is carrying.
-            var nugget = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            nugget.name = "Nugget";
-            Destroy(nugget.GetComponent<Collider>());
-            nugget.transform.SetParent(root.transform, false);
-            nugget.transform.localScale = new Vector3(0.26f, 0.20f, 0.26f);
-            nugget.transform.localPosition = new Vector3(0f, 0.78f, 0f);
-            nugget.GetComponent<Renderer>().sharedMaterial =
-                MaterialLibrary.CreateLit("DK_ImpNugget", new Color(0.95f, 0.78f, 0.20f), 0.55f, 0.75f);
-            nugget.SetActive(false);
-
-            var imp = root.AddComponent<ImpAI>();
+            var imp = Make<ImpAI>("Imp_" + _imps.Count);
             imp.MoveSpeed = ImpMoveSpeed;
             imp.DigDuration = ImpDigDuration;
-            imp.Configure(Grid, Economy, Rooms, Spillage, body.transform, nugget.transform, homeCell);
+            imp.Configure(Grid, Economy, Rooms, Spillage, home);
+            imp.transform.position = Grid.CellToWorld(at);
+            _imps.Add(imp);
             return imp;
         }
 
-        PlayerTools CreatePlayerTools(Camera camera)
-        {
-            var go = new GameObject("PlayerTools");
-            go.transform.SetParent(transform, false);
+        void SummonImp(Vector2Int cell) => Embody(CreateImp(_homes[_imps.Count % _homes.Count], cell));
 
-            var tools = go.AddComponent<PlayerTools>();
-            tools.Configure(Grid, Rooms, Economy, camera);
-            return tools;
+        // ---------------------------------------------------------------- everything seen and heard
+
+        void CreateView()
+        {
+            var camera = CreateCamera();
+            CreateMoon();
+
+            Rig = Make<CameraRig>("CameraRig");
+            Rig.Configure(camera, Grid);
+
+            var light = Make<DungeonLight>("Light");
+            light.Configure(Grid, Rooms, Fog);
+            Make<RockView>("Rock").Configure(Grid, light, Fog);
+
+            _fx = Make<Fx>("Fx");
+            var rooms = Make<RoomView>("Furniture");
+            rooms.Configure(Grid, Rooms, Spillage, Fog, light, Heart, _fx);
+            foreach (var imp in _imps) Embody(imp);
+
+            var sound = Make<Soundscape>("Sound");
+            sound.Configure(Rig);
+            UiButton.AnyClicked = () => sound.Play(Sfx.Click);
+            Make<Stagehand>("Stagehand").Configure(this, light, rooms, _fx, sound);
+
+            Tools = Make<PlayerTools>("PlayerTools");
+            Tools.Configure(Grid, Rooms, Economy, Hand, Spells, Fog, light, camera);
+            Make<HandView>("Hand").Configure(Tools, Hand, Rig);
+
+            var hud = Make<GameHud>("HUD");
+            hud.Configure(this);
+            Make<GameMenu>("Menu").Configure(this, hud);
+
+            // Behind the title the imps are already at work.
+            if (!RunSettings.Started)
+                for (int i = 0; i < 5; i++) Grid.MarkForDigging(Grid.BaseCell.x + 3 + i, Grid.BaseCell.y + (i > 2 ? 1 : 0));
         }
 
-        void CreateHud(Camera camera)
+        void Embody(ImpAI imp)
         {
-            var go = new GameObject("HUD");
-            go.transform.SetParent(transform, false);
-            go.AddComponent<GameHud>().Configure(Economy, Rooms, Tools, Imps, Creatures, Heroes,
-                                                 Heart, Director, Grid, Rig, camera);
+            // A little spread, so individual imps stay tellable apart in a crowd.
+            float t = _imps.IndexOf(imp) * 0.618f % 1f;
+            ActorView.Create(imp, ModelKind.Imp, transform, _fx, new Color(1.1f, 0.35f + 0.6f * t, 0.25f, 0.22f * t));
+        }
+
+        Camera CreateCamera()
+        {
+            var go = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener)) { tag = "MainCamera" };
+            var camera = go.GetComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.008f, 0.006f, 0.008f);
+            camera.nearClipPlane = 0.3f;
+            camera.farClipPlane = 90f;
+            camera.fieldOfView = 42f;
+            camera.allowHDR = true;
+
+            camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
+
+            _look = ScriptableObject.CreateInstance<VolumeProfile>();
+            var bloom = _look.Add<Bloom>(true);
+            bloom.threshold.value = 1.05f;
+            bloom.intensity.value = 0.75f;
+            bloom.scatter.value = 0.62f;
+            _look.Add<Tonemapping>(true).mode.value = TonemappingMode.ACES;
+            var vignette = _look.Add<Vignette>(true);
+            vignette.intensity.value = 0.30f;
+            vignette.smoothness.value = 0.55f;
+            var grade = _look.Add<ColorAdjustments>(true);
+            grade.postExposure.value = 0.55f;
+            grade.contrast.value = 8f;
+            grade.saturation.value = 8f;
+
+            var volume = Make<Volume>("Look");
+            volume.isGlobal = true;
+            volume.sharedProfile = _look;
+            return camera;
+        }
+
+        /// <summary>
+        /// Cold light down through the rock, only there to give things a shadow and an edge.
+        /// Everything warm comes from torches, which <see cref="DungeonLight"/> works out.
+        /// </summary>
+        void CreateMoon()
+        {
+            var moon = Make<Light>("Moon");
+            moon.transform.rotation = Quaternion.Euler(56f, 28f, 0f);
+            moon.type = LightType.Directional;
+            moon.color = new Color(0.50f, 0.62f, 1f);
+            moon.intensity = 0.55f;
+            moon.shadows = LightShadows.Soft;
+            moon.shadowStrength = 0.85f;
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.10f, 0.10f, 0.14f);
         }
     }
 }

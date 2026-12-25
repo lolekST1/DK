@@ -1,0 +1,341 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace DK
+{
+    /// <summary>
+    /// Turns things that happen into things that are seen and heard. The simulation raises
+    /// events and knows nothing of any of this; the wiring is all in one place, here.
+    /// </summary>
+    public class Stagehand : MonoBehaviour
+    {
+        GameBootstrap _game;
+        DungeonLight _light;
+        Fx _fx;
+        Soundscape _sound;
+        Mesh _bars;
+        Material _barMaterial;
+        int _lastGold;
+
+        static readonly Color Stone = new Color(0.42f, 0.34f, 0.27f, 1f);
+
+        public void Configure(GameBootstrap game, DungeonLight light, RoomView rooms, Fx fx, Soundscape sound)
+        {
+            _game = game;
+            _light = light;
+            _fx = fx;
+            _sound = sound;
+
+            game.Grid.TileDug += OnDug;
+            game.Rooms.RoomChanged += OnRoomChanged;
+            game.Battlefield.HitLanded += OnHit;
+            game.Creatures.CreatureArrived += OnCreatureArrived;
+            game.Creatures.Payday += paid => { if (paid && game.Creatures.CreatureCount > 0) sound.Play(Sfx.Coins, 0.7f); };
+            game.Heroes.RaidArrived += OnRaid;
+            game.Heroes.HeroGone += OnHeroGone;
+            game.Spells.WasCast += OnCast;
+            game.Hand.Grabbed += _ => sound.Play(Sfx.Grab, 0.8f);
+            game.Hand.Dropped += OnDropped;
+            game.Hand.Slapped += OnSlapped;
+            game.Director.Ended += outcome => sound.Play(outcome == Outcome.Won ? Sfx.Victory : Sfx.Defeat);
+            game.Economy.GoldChanged += OnGold;
+            _lastGold = game.Economy.Gold;
+            rooms.HeartBeat += () => sound.Play(Sfx.HeartBeat, game.Grid.CellToWorld(game.Rooms.HeartCell),
+                                                0.38f + game.Heart.Damage * 0.5f);
+            ActorView.PickLanded += OnPick;
+
+            BuildBars();
+        }
+
+        void OnDestroy()
+        {
+            ActorView.PickLanded -= OnPick;
+            Destroy(_bars);
+            Destroy(_barMaterial);
+        }
+
+        Vector3 At(int x, int z) => _game.Grid.CellToWorld(x, z);
+
+        // ---------------------------------------------------------------- digging and building
+
+        void OnPick(ImpAI imp)
+        {
+            _light.SetDigProgress(imp.DigTarget, imp.DigProgress);
+            var target = _game.Grid.CellToWorld(imp.DigTarget);
+            var face = Vector3.Lerp(imp.transform.position, target, 0.5f) + Vector3.up * 0.35f;
+            bool gold = _game.Grid.GetTileState(imp.DigTarget.x, imp.DigTarget.y) == TileState.GoldSeam;
+
+            _fx.Burst(FxKind.Sparks, face, 5, new Color(2.6f, 1.5f, 0.5f), 2.2f, 0.035f, 0.35f);
+            _fx.Burst(FxKind.Chips, face, 2, gold ? new Color(0.9f, 0.55f, 0.13f, 1f) : Stone * 0.7f, 1.7f, 0.05f, 0.6f);
+            _sound.Play(Sfx.Pick, face, 0.55f);
+        }
+
+        void OnDug(int x, int z, TileState was)
+        {
+            var at = At(x, z) + Vector3.up * 0.4f;
+            _fx.Burst(FxKind.Chips, at, 16, Stone * 0.75f, 2.4f, 0.12f, 1.0f, 0.5f, 0.35f);
+            _fx.Burst(FxKind.Dust, at, 9, new Color(0.30f, 0.25f, 0.21f, 0.5f), 0.9f, 0.5f, 1.5f, 0.15f, 0.35f);
+            _sound.Play(Sfx.Rubble, at, 0.8f);
+
+            if (was != TileState.GoldSeam) return;
+            _fx.Burst(FxKind.Chips, at, 14, new Color(1f, 0.60f, 0.13f, 1f), 2.6f, 0.07f, 1.1f, 0.7f, 0.3f);
+            _fx.Burst(FxKind.Sparks, at, 12, new Color(2.8f, 1.8f, 0.5f), 2.6f, 0.04f, 0.6f);
+            _light.Flash(at, new Color(2.2f, 1.3f, 0.35f), 2.6f, 0.5f);
+            _sound.Play(Sfx.Coins, at, 0.9f);
+        }
+
+        void OnRoomChanged(int x, int z)
+        {
+            var at = At(x, z) + Vector3.up * 0.08f;
+            bool built = _game.Rooms.GetRoom(x, z) != RoomType.None;
+            _fx.Burst(FxKind.Dust, at, 6, new Color(0.42f, 0.36f, 0.30f, 0.5f), 1.0f, 0.34f, 0.9f, 0.05f, 0.4f);
+            if (built) _fx.Burst(FxKind.Sparks, at, 8, new Color(2.2f, 1.5f, 0.6f), 1.8f, 0.035f, 0.45f, 0.5f, 0.4f);
+            _sound.Play(Sfx.Build, at, 0.9f);
+        }
+
+        void OnGold(int gold, int capacity)
+        {
+            if (gold > _lastGold) _sound.Play(Sfx.Coins, 0.28f);
+            _lastGold = gold;
+        }
+
+        // ---------------------------------------------------------------- fighting
+
+        void OnHit(ICombatant victim, int amount)
+        {
+            var view = ActorView.Of(victim);
+            if (view != null) view.Hit();
+            var at = view != null ? view.Chest : victim.Position + Vector3.up * 0.9f;
+
+            bool steel = victim is HeroAI;
+            _fx.Burst(FxKind.Sparks, at, steel ? 10 : 4, new Color(2.8f, 1.9f, 0.9f), 2.4f, 0.04f, 0.3f);
+            if (!steel) _fx.Burst(FxKind.Chips, at, 7, new Color(0.45f, 0.02f, 0.02f, 1f), 1.7f, 0.05f, 0.7f);
+            if (victim.IsStructure)
+            {
+                _fx.Burst(FxKind.Motes, at, 6, new Color(2.6f, 0.2f, 0.1f, 1f), 1.2f, 0.12f, 1f, 0.6f, 0.3f);
+                _game.Rig.Shake(0.10f);
+            }
+
+            _sound.Play(steel ? Sfx.Clash : Sfx.Thud, at, 0.75f);
+        }
+
+        void OnRaid(HeroAI hero)
+        {
+            var at = At(_game.Rooms.HeroGateCell.x, _game.Rooms.HeroGateCell.y);
+            bool lord = hero.Kind == HeroKind.Lord;
+            var kind = lord ? ModelKind.Lord : hero.Kind == HeroKind.Thief ? ModelKind.Thief : ModelKind.Knight;
+            ActorView.Create(hero, kind, transform, _fx, Color.clear);
+
+            _light.Flash(at + Vector3.up, new Color(2.5f, 4f, 7f), 6f, 1.1f);
+            _fx.Ring(at, 3.5f, new Color(0.8f, 1.5f, 3f, 1f), 0.9f);
+            _fx.Burst(FxKind.Motes, at + Vector3.up * 0.6f, 22, new Color(0.6f, 1.2f, 2.6f, 1f), 1.7f, 0.1f, 1.1f, 0.6f, 0.4f);
+            _sound.Play(Sfx.Alarm);
+            if (lord) _game.Rig.Shake(0.35f);
+        }
+
+        void OnHeroGone(HeroAI hero, bool killed, int loot)
+        {
+            if (!killed || hero == null) return;
+
+            _sound.Play(Sfx.Whistle, hero.transform.position, 0.8f);
+            if (loot > 0) _sound.Play(Sfx.Coins, hero.transform.position);
+        }
+
+        void OnCreatureArrived(CreatureAI creature)
+        {
+            var kind = creature.Kind == CreatureKind.Fly ? ModelKind.Fly
+                     : creature.Kind == CreatureKind.Troll ? ModelKind.Troll : ModelKind.Beetle;
+            ActorView.Create(creature, kind, transform, _fx, Color.clear);
+
+            var at = At(_game.Rooms.PortalCell.x, _game.Rooms.PortalCell.y);
+            _light.Flash(at + Vector3.up, new Color(3f, 0.9f, 6f), 5f, 1f);
+            _fx.Ring(at + Vector3.up * 0.15f, 3f, new Color(1.5f, 0.5f, 3f, 1f), 0.8f);
+            _fx.Burst(FxKind.Motes, at + Vector3.up * 0.4f, 20, new Color(1.1f, 0.4f, 2.4f, 1f), 1.6f, 0.1f, 1.2f, 0.8f, 0.5f);
+            _sound.Play(Sfx.Portal, at);
+        }
+
+        // ---------------------------------------------------------------- the player's own hand
+
+        void OnCast(Spell spell, Vector2Int cell)
+        {
+            var at = At(cell.x, cell.y);
+            switch (spell)
+            {
+                case Spell.Lightning:
+                    Bolt.Strike(at, transform);
+                    _light.Flash(at + Vector3.up * 0.8f, new Color(5f, 7f, 12f), 7f, 0.45f);
+                    _fx.Ring(at, 3.4f, new Color(1.3f, 2.2f, 4f, 1f), 0.4f);
+                    _fx.Burst(FxKind.Sparks, at + Vector3.up * 0.1f, 34, new Color(1.6f, 2.6f, 4.5f), 5f, 0.05f, 0.5f, 0.5f);
+                    _fx.Burst(FxKind.Dust, at, 8, new Color(0.2f, 0.2f, 0.25f, 0.6f), 1.2f, 0.5f, 1.4f, 0.2f, 0.5f);
+                    _sound.Play(Sfx.Zap, at);
+                    _game.Rig.Shake(0.22f);
+                    break;
+
+                case Spell.Heal:
+                    _light.Flash(at + Vector3.up * 0.7f, new Color(0.8f, 4.5f, 1.4f), 5f, 1.2f);
+                    _fx.Ring(at, 5f, new Color(0.4f, 2.2f, 0.7f, 1f), 0.9f);
+                    _fx.Burst(FxKind.Motes, at + Vector3.up * 0.1f, 46, new Color(0.4f, 2.2f, 0.7f, 1f), 0.9f, 0.10f, 1.7f, 1.1f, 1.8f);
+                    _sound.Play(Sfx.Heal, at);
+                    break;
+
+                default:
+                    _light.Flash(at + Vector3.up * 0.5f, new Color(5f, 1.7f, 0.5f), 4f, 0.8f);
+                    _fx.Ring(at, 2f, new Color(2.6f, 0.9f, 0.3f, 1f), 0.6f);
+                    _fx.Burst(FxKind.Motes, at + Vector3.up * 0.2f, 26, new Color(2.4f, 0.8f, 0.2f, 1f), 1.6f, 0.09f, 0.9f, 0.9f, 0.2f);
+                    _fx.Burst(FxKind.Dust, at, 8, new Color(0.18f, 0.13f, 0.12f, 0.7f), 0.8f, 0.45f, 1.2f, 0.5f, 0.2f);
+                    _sound.Play(Sfx.Summon, at);
+                    break;
+            }
+        }
+
+        void OnDropped(IGrabbable target, Vector2Int cell)
+        {
+            var at = At(cell.x, cell.y);
+            _fx.Burst(FxKind.Dust, at, 7, new Color(0.34f, 0.29f, 0.25f, 0.5f), 1.1f, 0.3f, 0.8f, 0.05f, 0.15f);
+            _sound.Play(Sfx.Thud, at, 0.7f);
+        }
+
+        void OnSlapped(IGrabbable target)
+        {
+            var view = ActorView.Of(target);
+            if (view == null) return;
+
+            view.Hit();
+            _fx.Burst(FxKind.Sparks, view.Chest, 8, new Color(2.6f, 1.6f, 0.6f), 2.2f, 0.045f, 0.3f);
+            _sound.Play(Sfx.Slap, view.Chest);
+        }
+
+        // ---------------------------------------------------------------- health bars
+
+        readonly List<Vector3> _v = new List<Vector3>();
+        readonly List<Color> _c = new List<Color>();
+        readonly List<int> _t = new List<int>();
+
+        void BuildBars()
+        {
+            _barMaterial = Fx.NewMaterial(3, 0f, true);
+            _barMaterial.renderQueue = 3500;
+            _bars = new Mesh { name = "Bars" };
+            _bars.MarkDynamic();
+            var go = new GameObject("Bars", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(transform, false);
+            go.GetComponent<MeshFilter>().sharedMesh = _bars;
+            var renderer = go.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = _barMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        /// <summary>All of them in one mesh, remade every frame: a dozen quads, one draw.</summary>
+        void LateUpdate()
+        {
+            _sound.Dread = Mathf.MoveTowards(_sound.Dread,
+                _game.Heroes.LordSent && !_game.Director.Finished ? 1f : _game.Heroes.HeroCount > 0 ? 0.5f : 0f,
+                Time.unscaledDeltaTime * 0.4f);
+
+            _v.Clear();
+            _c.Clear();
+            _t.Clear();
+            var cam = _game.Rig.Camera.transform;
+            float size = Mathf.Clamp(_game.Rig.Distance / 15f, 0.8f, 2f);
+
+            foreach (var view in ActorView.All)
+            {
+                if (!view.ShowsBar(out float health, out int level, out bool hostile)) continue;
+
+                var at = view.Top;
+                float w = (hostile ? 0.62f : 0.5f) * size, h = 0.065f * size;
+                Bar(cam, at, 0f, w + 0.035f * size, h + 0.035f * size, new Color(0.01f, 0.008f, 0.008f, 0.85f));
+                var full = hostile ? new Color(0.25f, 0.62f, 1f) : new Color(0.18f, 0.85f, 0.22f);
+                var colour = Color.Lerp(new Color(1f, 0.10f, 0.05f), full, Mathf.Clamp01(health * 1.4f - 0.2f));
+                Bar(cam, at, -(1f - health) * w * 0.5f, w * health, h, colour);
+                for (int i = 0; i < level; i++)
+                    Bar(cam, at + cam.up * (0.10f * size), (i - (level - 1) * 0.5f) * 0.10f * size, 0.06f * size, 0.06f * size, new Color(1.2f, 0.8f, 0.2f, 1f));
+            }
+
+            _bars.Clear();
+            _bars.SetVertices(_v);
+            _bars.SetColors(_c);
+            _bars.SetTriangles(_t, 0);
+            _bars.bounds = new Bounds(_game.Grid.Center, Vector3.one * 200f);
+        }
+
+        void Bar(Transform cam, Vector3 at, float shift, float w, float h, Color colour)
+        {
+            if (w <= 0f) return;
+            int n = _v.Count;
+            var c = at + cam.right * shift;
+            _v.Add(c - cam.right * (w * 0.5f) - cam.up * (h * 0.5f));
+            _v.Add(c - cam.right * (w * 0.5f) + cam.up * (h * 0.5f));
+            _v.Add(c + cam.right * (w * 0.5f) + cam.up * (h * 0.5f));
+            _v.Add(c + cam.right * (w * 0.5f) - cam.up * (h * 0.5f));
+            for (int i = 0; i < 4; i++) _c.Add(colour);
+            _t.Add(n); _t.Add(n + 1); _t.Add(n + 2);
+            _t.Add(n); _t.Add(n + 2); _t.Add(n + 3);
+        }
+    }
+
+    /// <summary>A lightning bolt: a jagged line that redraws itself a few times and goes.</summary>
+    public class Bolt : MonoBehaviour
+    {
+        LineRenderer[] _lines;
+        float _age, _redraw;
+        Material _material;
+
+        public static void Strike(Vector3 at, Transform parent)
+        {
+            var go = new GameObject("Bolt");
+            go.transform.SetParent(parent, false);
+            go.transform.position = at;
+            go.AddComponent<Bolt>();
+        }
+
+        void Awake()
+        {
+            _material = Fx.NewMaterial(3, 1f);
+            _lines = new LineRenderer[3];
+            for (int i = 0; i < _lines.Length; i++)
+            {
+                var go = new GameObject("Arc");
+                go.transform.SetParent(transform, false);
+                var line = _lines[i] = go.AddComponent<LineRenderer>();
+                line.sharedMaterial = _material;
+                line.positionCount = 14;
+                line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                line.widthCurve = AnimationCurve.Linear(0f, i == 0 ? 0.10f : 0.045f, 1f, i == 0 ? 0.05f : 0.01f);
+            }
+        }
+
+        void OnDestroy() => Destroy(_material);
+
+        void Update()
+        {
+            _age += Time.unscaledDeltaTime;
+            if (_age > 0.38f)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            float glow = 1f - _age / 0.38f;
+            var colour = new Color(3f, 4.6f, 9f, 1f) * glow;
+            for (int i = 0; i < _lines.Length; i++) _lines[i].startColor = _lines[i].endColor = new Color(1f, 1f, 1f, glow);
+            _material.SetColor("_Color", colour);
+
+            _redraw -= Time.unscaledDeltaTime;
+            if (_redraw > 0f) return;
+            _redraw = 0.05f;
+
+            for (int i = 0; i < _lines.Length; i++)
+            {
+                int n = _lines[i].positionCount;
+                var lean = Random.insideUnitSphere * (i == 0 ? 0.2f : 1.4f);
+                for (int k = 0; k < n; k++)
+                {
+                    float t = k / (float)(n - 1);
+                    var jag = Random.insideUnitSphere * (0.34f * Mathf.Sin(t * Mathf.PI));
+                    _lines[i].SetPosition(k, transform.position + Vector3.up * (8f * (1f - t)) + jag + lean * (1f - t) * 1.5f);
+                }
+            }
+        }
+    }
+}

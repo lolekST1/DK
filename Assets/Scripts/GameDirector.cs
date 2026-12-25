@@ -22,9 +22,6 @@ namespace DK
     /// </summary>
     public class GameDirector : MonoBehaviour
     {
-        /// <summary>Starts the run again once it has ended.</summary>
-        public KeyCode RestartKey = KeyCode.R;
-
         public Outcome Result { get; private set; } = Outcome.Playing;
 
         public bool Finished => Result != Outcome.Playing;
@@ -53,11 +50,7 @@ namespace DK
 
         void Update()
         {
-            if (Finished)
-            {
-                if (Input.GetKeyDown(RestartKey)) Restart();
-                return;
-            }
+            if (Finished) return;
 
             // Losing is event-driven; winning is a state nobody raises an event for, because
             // the Lord is just another hero as far as the roster is concerned.

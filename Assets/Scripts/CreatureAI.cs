@@ -11,6 +11,7 @@ namespace DK
         Training,
         Fighting,
         Leaving,
+        Held,
     }
 
     /// <summary>
@@ -22,7 +23,7 @@ namespace DK
     /// to the portal and is gone. Digging is what pays for both, which is the whole point —
     /// the creature layer is what gives the gold somewhere to go.
     /// </summary>
-    public class CreatureAI : MonoBehaviour, ICombatant
+    public class CreatureAI : MonoBehaviour, ICombatant, IGrabbable
     {
         public CreatureKind Kind { get; private set; } = CreatureKind.Beetle;
 
@@ -36,7 +37,7 @@ namespace DK
         /// only close in a lair, so a beaten-up garrison heading to bed between raids is the
         /// dungeon repairing itself.
         /// </summary>
-        public bool WantsRest => Fatigue >= 1f || Health * 2 <= _stats.Health;
+        public bool WantsRest => Fatigue >= 1f || Health * 2 <= MaxHealth;
 
         /// <summary>0 = content, 1 = walking out of the portal.</summary>
         public float Anger { get; private set; }
@@ -81,18 +82,14 @@ namespace DK
         ResourceManager _economy;
         ICombatant _enemy;
         RoomManager _rooms;
-        Renderer _bodyRenderer;
-        Transform _body;
-        MaterialPropertyBlock _propertyBlock;
 
         CreatureCatalog.Entry _stats;
         Vector2Int _fallbackHome;
         float _decisionCooldown;
-        float _bobPhase;
-        float _bodyBaseY;
         float _swingTimer;
         float _chaseRepath;
         float _mendPool;
+        float _hustle;
         int _wanderSeed;
 
         static int _spawnOrder;
@@ -103,12 +100,8 @@ namespace DK
         /// </summary>
         public static void ResetSpawnOrder() => _spawnOrder = 0;
 
-        static readonly Color CalmTint = new Color(1f, 1f, 1f);
-        static readonly Color FuriousTint = new Color(1.6f, 0.55f, 0.45f);
-
         public void Configure(GridManager grid, RoomManager rooms, Battlefield battlefield,
-                              ResourceManager economy, CreatureKind kind, Transform body,
-                              Renderer bodyRenderer, Vector2Int spawnCell)
+                              ResourceManager economy, CreatureKind kind, Vector2Int spawnCell)
         {
             _grid = grid;
             _rooms = rooms;
@@ -116,12 +109,6 @@ namespace DK
             _economy = economy;
             Kind = kind;
             _stats = CreatureCatalog.Get(kind);
-            _body = body;
-            _bodyRenderer = bodyRenderer;
-            _propertyBlock = new MaterialPropertyBlock();
-
-            if (_body != null) _bodyBaseY = _body.localPosition.y;
-
             _fallbackHome = grid.IsWalkable(spawnCell) ? spawnCell : grid.BaseCell;
             if (_rooms != null) _rooms.RegisterWorker(this, _fallbackHome);
 
@@ -140,7 +127,6 @@ namespace DK
             // assertion into a coin toss.
             _wanderSeed = 9781 + (++_spawnOrder) * 6151 + spawnCell.x * 8191 + spawnCell.y * 131071;
             transform.position = grid.CellToWorld(_fallbackHome);
-            ApplyMoodTint();
         }
 
         void OnDestroy()
@@ -155,6 +141,7 @@ namespace DK
             if (amount <= 0 || !IsAlive) return;
 
             Health = Mathf.Max(0, Health - amount);
+            if (_battlefield != null) _battlefield.ReportHit(this, amount);
 
             // Being hit is reason enough to stop sleeping and turn round.
             if (IsAlive && State != CreatureState.Leaving && from != null && from.IsAlive)
@@ -192,9 +179,12 @@ namespace DK
             // A dead creature stops on the spot, the way HeroAI does. The manager clears it
             // out on its next pass, and Unity's Destroy only takes effect at the end of the
             // frame — without this it keeps swinging from beyond the grave in between.
-            if (!IsAlive) return;
+            if (!IsAlive || State == CreatureState.Held) return;
 
             float dt = Time.deltaTime;
+
+            _hustle = Mathf.Max(0f, _hustle - dt);
+            _walker.MoveSpeed = _stats.MoveSpeed * (_hustle > 0f ? SlapSpeed : 1f);
 
             UpdateNeeds(dt);
 
@@ -222,8 +212,6 @@ namespace DK
                     TickLeaving(dt);
                     break;
             }
-
-            AnimateBody(dt);
         }
 
         void UpdateNeeds(float dt)
@@ -243,8 +231,6 @@ namespace DK
 
             if (!housed) Anger = Mathf.Clamp01(Anger + _stats.HomelessAngerPerSecond * dt);
             else if (paid) Anger = Mathf.Clamp01(Anger - _stats.CalmPerSecond * dt);
-
-            ApplyMoodTint();
 
             if (Anger >= 1f) BeginLeaving();
         }
@@ -319,7 +305,7 @@ namespace DK
             Mend(dt);
 
             // A lair sold out from under it wakes it up, which is the player's problem.
-            if (!HasLair || (Fatigue <= 0f && Health >= _stats.Health))
+            if (!HasLair || (Fatigue <= 0f && Health >= MaxHealth))
             {
                 State = CreatureState.Idle;
                 _decisionCooldown = 0f;
@@ -332,7 +318,7 @@ namespace DK
         /// </summary>
         void Mend(float dt)
         {
-            if (Health >= _stats.Health) return;
+            if (Health >= MaxHealth) return;
 
             _mendPool += _stats.HealPerSecond * dt;
 
@@ -340,7 +326,7 @@ namespace DK
             if (whole <= 0) return;
 
             _mendPool -= whole;
-            Health = Mathf.Min(_stats.Health, Health + whole);
+            Health = Mathf.Min(MaxHealth, Health + whole);
         }
 
         void TickTraining(float dt)
@@ -421,7 +407,7 @@ namespace DK
 
         void TickFighting(float dt)
         {
-            if (_enemy == null || !_enemy.IsAlive)
+            if (_enemy == null || !_enemy.IsAlive || (_battlefield != null && !_battlefield.IsPresent(_enemy)))
             {
                 _enemy = null;
                 _walker.Stop();
@@ -439,6 +425,7 @@ namespace DK
                 if (_swingTimer > 0f) return;
 
                 _swingTimer = _stats.AttackInterval;
+                Swings++;
                 _enemy.TakeDamage(Damage, this);
                 return;
             }
@@ -529,40 +516,68 @@ namespace DK
             return false;
         }
 
-        void AnimateBody(float dt)
+        // ---------------------------------------------------------------- the player's hand
+
+        /// <summary>How much faster it moves for a while after being slapped.</summary>
+        public const float SlapSpeed = 1.5f;
+
+        public const float SlapSeconds = 8f;
+
+        /// <summary>Counts up with every swing, so the view can animate each one.</summary>
+        public int Swings { get; private set; }
+
+        public bool IsHeld => State == CreatureState.Held;
+
+        /// <summary>One that has given up and is walking out cannot be talked round by force.</summary>
+        public bool CanBeGrabbed => IsAlive && !HasLeft && State != CreatureState.Leaving && !IsHeld;
+
+        /// <summary>
+        /// Lifts it off the floor. It comes off the battlefield too, so a hero mid-swing loses
+        /// its target instead of chasing something that is no longer there.
+        /// </summary>
+        public void PickUp()
         {
-            if (_body == null) return;
+            if (!CanBeGrabbed) return;
 
-            if (State == CreatureState.Sleeping)
-            {
-                // Settle to the floor and breathe, so a sleeping creature is obvious from above.
-                _bobPhase += dt * 1.4f;
-                float breath = Mathf.Abs(Mathf.Sin(_bobPhase)) * 0.03f;
-                _body.localPosition = new Vector3(_body.localPosition.x, _bodyBaseY - 0.10f + breath, _body.localPosition.z);
-                return;
-            }
-
-            bool moving = State == CreatureState.Wandering || State == CreatureState.GoingToLair ||
-                          State == CreatureState.Training || State == CreatureState.Leaving;
-
-            if (moving) _bobPhase += dt * 7f;
-            else _bobPhase = Mathf.MoveTowards(_bobPhase, 0f, dt * 4f);
-
-            float offset = Mathf.Abs(Mathf.Sin(_bobPhase)) * 0.05f;
-            _body.localPosition = new Vector3(_body.localPosition.x, _bodyBaseY + offset, _body.localPosition.z);
+            State = CreatureState.Held;
+            _enemy = null;
+            _walker.Stop();
+            if (_battlefield != null) _battlefield.Unregister(this);
         }
 
-        /// <summary>Reddens the creature as it loses patience, so a problem is visible on the map.</summary>
-        void ApplyMoodTint()
+        /// <summary>
+        /// Puts it down. It decides what to do straight away, so dropping one beside a hero is
+        /// an order to fight and dropping one in a training room is an order to train.
+        /// </summary>
+        public void DropAt(Vector2Int cell)
         {
-            if (_bodyRenderer == null) return;
+            if (!IsHeld) return;
 
-            var tint = Color.Lerp(CalmTint, FuriousTint, Anger);
-            var skin = new Color(_stats.Skin.r * tint.r, _stats.Skin.g * tint.g, _stats.Skin.b * tint.b);
+            transform.position = _grid.CellToWorld(cell);
+            State = CreatureState.Idle;
+            _decisionCooldown = 0f;
+            if (_battlefield != null) _battlefield.Register(this);
+        }
 
-            _bodyRenderer.GetPropertyBlock(_propertyBlock);
-            MaterialLibrary.SetColor(_propertyBlock, skin);
-            _bodyRenderer.SetPropertyBlock(_propertyBlock);
+        /// <summary>Hurries it along, at the cost of a little blood and a little goodwill.</summary>
+        public void Slap()
+        {
+            if (!IsAlive || IsHeld) return;
+
+            _hustle = SlapSeconds;
+            Health = Mathf.Max(1, Health - Mathf.Max(1, MaxHealth / 20));
+            Anger = Mathf.Clamp01(Anger + 0.04f);
+            if (State == CreatureState.Sleeping) State = CreatureState.Idle;
+        }
+
+        /// <summary>Closes wounds outside a lair. Returns how many points actually went in.</summary>
+        public int Heal(int amount)
+        {
+            if (!IsAlive || amount <= 0) return 0;
+
+            int before = Health;
+            Health = Mathf.Min(MaxHealth, Health + amount);
+            return Health - before;
         }
     }
 }

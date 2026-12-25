@@ -36,7 +36,7 @@ namespace DK
 
         Vector2Int ICombatant.Cell => _cell;
 
-        Vector3 ICombatant.Position => _core != null ? _core.position : transform.position;
+        Vector3 ICombatant.Position => transform.position;
 
         bool ICombatant.IsStructure => true;
 
@@ -47,27 +47,16 @@ namespace DK
         public event Action<int, int> Damaged;
 
         Battlefield _battlefield;
-        Transform _core;
-        Renderer _coreRenderer;
-        MaterialPropertyBlock _propertyBlock;
         Vector2Int _cell;
 
-        static readonly Color Healthy = new Color(0.90f, 0.15f, 0.22f);
-        static readonly Color Failing = new Color(0.20f, 0.18f, 0.20f);
-
-        public void Configure(Battlefield battlefield, Vector2Int cell, Transform core, int maxHealth)
+        public void Configure(Battlefield battlefield, Vector2Int cell, int maxHealth)
         {
             _battlefield = battlefield;
             _cell = cell;
-            _core = core;
-            _coreRenderer = core != null ? core.GetComponent<Renderer>() : null;
-            _propertyBlock = new MaterialPropertyBlock();
-
             MaxHealth = Mathf.Max(1, maxHealth);
             Health = MaxHealth;
 
             if (_battlefield != null) _battlefield.Register(this);
-            ApplyTint();
         }
 
         void OnDestroy()
@@ -80,20 +69,10 @@ namespace DK
             if (amount <= 0 || !IsAlive) return;
 
             Health = Mathf.Max(0, Health - amount);
-            ApplyTint();
 
+            if (_battlefield != null) _battlefield.ReportHit(this, amount);
             Damaged?.Invoke(Health, MaxHealth);
             if (Health == 0) Destroyed?.Invoke();
-        }
-
-        /// <summary>The core dims towards dead stone as it is broken, so damage reads on the map.</summary>
-        void ApplyTint()
-        {
-            if (_coreRenderer == null) return;
-
-            _coreRenderer.GetPropertyBlock(_propertyBlock);
-            MaterialLibrary.SetColor(_propertyBlock, Color.Lerp(Healthy, Failing, Damage));
-            _coreRenderer.SetPropertyBlock(_propertyBlock);
         }
     }
 }

@@ -25,6 +25,9 @@ namespace DK
 
         public int MaxHeroes = 4;
 
+        /// <summary>Multiplies every hero's health. Set by the difficulty.</summary>
+        public float Strength = 1f;
+
         /// <summary>
         /// How many ordinary raids come before the Lord of the Land does. The waves in between
         /// are what the player is meant to learn on, and what pays for the creatures that meet
@@ -47,7 +50,6 @@ namespace DK
         Transform _root;
 
         readonly List<HeroAI> _heroes = new List<HeroAI>();
-        readonly List<Vector2Int> _pathScratch = new List<Vector2Int>();
 
         float _raidTimer;
         int _spawnCounter;
@@ -143,13 +145,8 @@ namespace DK
             Raid();
         }
 
-        bool IsGateReachable()
-        {
-            if (_rooms == null || !_rooms.HasHeroGate) return false;
-            if (!_grid.IsWalkable(_rooms.HeroGateCell) || !_grid.IsWalkable(_rooms.HeartCell)) return false;
-
-            return Pathfinder.TryFindPath(_grid, _rooms.HeroGateCell, _rooms.HeartCell, _pathScratch);
-        }
+        bool IsGateReachable() =>
+            _rooms != null && _rooms.HasHeroGate && _grid.IsConnectedToBase(_rooms.HeroGateCell);
 
         /// <summary>Sends one raid through the gate. Public so tests do not have to wait.</summary>
         public void Raid()
@@ -176,45 +173,9 @@ namespace DK
             var root = new GameObject($"Hero_{index}");
             root.transform.SetParent(_root, false);
 
-            var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            body.name = "Body";
-            Destroy(body.GetComponent<Collider>());
-            body.transform.SetParent(root.transform, false);
-            // Taller than anything else on the map, so a raid is obvious at a glance.
-            body.transform.localScale = new Vector3(0.44f, 0.42f, 0.44f);
-            body.transform.localPosition = new Vector3(0f, 0.42f, 0f);
-
-            var stats = HeroCatalog.Get(kind);
-
-            // The Lord stands a head above the knights, so the last wave is unmistakable, and
-            // a thief is slighter than either.
-            if (stats.GoesForTheHeart)
-            {
-                body.transform.localScale = new Vector3(0.52f, 0.52f, 0.52f);
-                body.transform.localPosition = new Vector3(0f, 0.52f, 0f);
-            }
-            else if (!stats.FightsBack)
-            {
-                body.transform.localScale = new Vector3(0.36f, 0.38f, 0.36f);
-                body.transform.localPosition = new Vector3(0f, 0.38f, 0f);
-            }
-
-            var renderer = body.GetComponent<Renderer>();
-            renderer.sharedMaterial = MaterialLibrary.CreateLit(
-                $"DK_Hero_{index}", stats.Colour, 0.4f, 0.6f);
-
-            var crest = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            crest.name = "Crest";
-            Destroy(crest.GetComponent<Collider>());
-            crest.transform.SetParent(body.transform, false);
-            crest.transform.localScale = new Vector3(0.25f, 0.5f, 0.7f);
-            crest.transform.localPosition = new Vector3(0f, 0.62f, 0f);
-            crest.GetComponent<Renderer>().sharedMaterial =
-                MaterialLibrary.CreateLit("DK_HeroCrest", new Color(0.75f, 0.20f, 0.22f));
-
             var hero = root.AddComponent<HeroAI>();
             hero.Configure(_grid, _rooms, _economy, _loose, _battlefield, _heart, kind,
-                           body.transform, renderer, _rooms.HeroGateCell);
+                           _rooms.HeroGateCell, Strength);
             return hero;
         }
 
