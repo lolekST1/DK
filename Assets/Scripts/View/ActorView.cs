@@ -205,7 +205,7 @@ namespace DK
             if (_creature != null && !_creature.IsAlive || _hero != null && _hero.Health <= 0 || _digger != null && !_digger.IsAlive)
             {
                 _dead = true;
-                if (_fx != null) _fx.Burst(FxKind.Dust, transform.position + Vector3.up * 0.1f, 6, new Color(0.25f, 0.22f, 0.2f, 0.5f), 0.7f, 0.3f, 1f, 0.2f);
+                if (_fx != null && !_hidden) _fx.Burst(FxKind.Dust, transform.position + Vector3.up * 0.1f, 6, new Color(0.25f, 0.22f, 0.2f, 0.5f), 0.7f, 0.3f, 1f, 0.2f);
                 return;
             }
 
@@ -335,7 +335,7 @@ namespace DK
                 {
                     resting = true;
                     _moteTimer -= dt;
-                    if (_moteTimer <= 0f && _fx != null)
+                    if (_moteTimer <= 0f && _fx != null && !_hidden)
                     {
                         _moteTimer = 0.7f;
                         bool mending = _creature.Health < _creature.MaxHealth;

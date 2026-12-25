@@ -60,6 +60,18 @@ public static partial class TestHarness
         Check(robot.Creatures.CreatureCount == 0 && robot.Economy.Gold == start, "none of which is the player's");
         Check(rival.Phase == RivalPhase.Settling && !dungeon.Grid.IsConnectedToBase(rival.Heart.Cell), "and it keeps its truce");
 
+        // Lakes cut a corner of this one's rock off, which once kept it from ever looking for gold again.
+        // Seven minutes empty its own half, and too large a muster keeps it from a war, which would clear the list.
+        robot = TwoKeepers(184, plan => (plan.RivalTruce, plan.RivalGarrison) = (420f, 99));
+        RunFor(robot, 420f);
+        banked = robot.Dungeon.Rival.Economy.TotalBanked;
+        RunFor(robot, 120f);
+        Check(robot.Dungeon.Rival.Economy.TotalBanked > banked, $"rock nobody can get at does not stop the digging ({banked} and then {robot.Dungeon.Rival.Economy.TotalBanked})");
+        robot = TwoKeepers(101, Learned);
+        RunFor(robot, 300f);
+        dungeon = robot.Dungeon;
+        rival = dungeon.Rival;
+
         // --- what the player can and cannot do about it ----------------------
         var theirs = rival.Creatures.Creatures[0];
         Check(!dungeon.Hand.TryGrab(theirs) && !dungeon.Possession.CanEnter(theirs), "its creatures are not the player's to pick up or to wear");
@@ -92,6 +104,11 @@ public static partial class TestHarness
         brute.Rally(dungeon.Grid.BaseCell);
         Check(RunUntil(robot, 30f, () => dungeon.Defences.At(spot) == null || dungeon.Defences.At(spot).Health < dungeon.Defences.At(spot).MaxHealth), "its creature has to break it down");
         Check(RunUntil(robot, 90f, () => dungeon.Defences.At(spot) == null), "and does");
+
+        Check(dungeon.Defences.Place(DefenceKind.WoodDoor, spot), "another door goes up");
+        var shutOut = rival.Crew[0];
+        shutOut.transform.position = dungeon.Grid.CellToWorld(way[way.Count - 1]);
+        Check(RunUntil(robot, 60f, () => dungeon.Defences.At(spot) == null || shutOut.Cell == spot) && dungeon.Defences.At(spot) == null, "and a digger does not walk through it either");
 
         // --- the end of it ----------------------------------------------------
         rival.Heart.TakeDamage(rival.Heart.MaxHealth / 2, null);

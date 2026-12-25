@@ -10,6 +10,8 @@ and the run is over. A map takes about half an hour, and a campaign strings seve
 The game is inspired by the dungeon management games of the nineties. It uses none of their
 names, texts, pictures or sounds. The longer plan is in `docs/PLAN.md` (in Polish).
 
+The published build is at https://lolekst1.github.io/DK/.
+
 ## Running it
 
 1. Open the folder in Unity Hub with **Unity 6.5 (6000.5.x)**. First open resolves
@@ -26,7 +28,7 @@ the button on the title screen switches it; the choice is remembered.
 
 ### Controls
 
-The game opens on a title screen with a campaign, four single maps and three difficulties; clicking a difficulty
+The game opens on a title screen with a campaign, five single maps and three difficulties; clicking a difficulty
 starts the run, and no two maps come out the same. Every tool has a button at the bottom of the screen — click it, or use the key. A price turns red when
 the vault cannot cover it.
 
@@ -41,6 +43,8 @@ the vault cannot cover it.
 | `6` | Build library — 90 gold a tile, one creature studies per tile |
 | `7` | Build workshop — 100 gold a tile, keeps three crates |
 | `8` | Build guard post — 40 gold a tile |
+| `N` | Build prison — 80 gold a tile, a cell each, with one tile kept for the guard |
+| `F` | Possess — walk about as one of your creatures, for 2 gold a second |
 | `B` | Build bridge — 40 gold a tile, over water, starting from the bank. It cannot be sold |
 | `9` | Sell tool — tears out a room, a door or a trap for half its cost |
 | `T` `Y` | Wooden door, iron door — in a corridor, for gold and crates |
@@ -141,6 +145,10 @@ Assets/Scripts/
   HeroCatalog.cs      Health, damage, loot and intent per hero kind
   CreatureManager.cs  Portal roster: arrivals, payday, departures
   CreatureAI.cs       What a creature needs and when it stops: sleep, food, fights, leaving
+  Prison.cs           Captives: who is taken, talked round, sold or let out
+  Possession.cs       Being one of the creatures: what it costs and when it ends
+  Rival.cs            The other keeper: what it digs, builds and hires, and when it attacks
+  RivalDigger.cs      Its digger: walks, digs and carries gold home
   Jobs.cs             What it does otherwise: train, study, build crates, stand watch
   Soul.cs             Name, quirk and memories of one creature
   Larder.cs           Grubs per hatchery tile
@@ -173,6 +181,7 @@ Assets/Scripts/View/  Everything seen and heard. Reads the rules above, never th
   DefenceView.cs      Doors that sink for those who live here, traps that go off
   Missile.cs          Arrows and fire in flight
   HandView.cs         The Hand itself
+  PossessionView.cs   The view from behind a creature's eyes, and its controls
   Stagehand.cs        Turns game events into sparks, sounds, shakes and health bars
   Fx.cs               Pooled particles
   Soundscape.cs       Every sound, synthesised at startup
@@ -232,7 +241,7 @@ his health down while he is on the map.
 
 ### Maps
 
-`MapCatalog` describes four, and nothing about a map is written anywhere else:
+`MapCatalog` describes five, and nothing about a map is written anywhere else:
 
 | Map | Size | What is different |
 | --- | --- | --- |
@@ -240,11 +249,34 @@ his health down while he is on the map.
 | The Drowned Halls | 48×48 | Lakes: a moat until somebody bridges it |
 | The Miser's Dig | 40×40 | No workshop or guard post; 3000 gold in the vault also wins, and after six minutes the heroes dig their own way in |
 | Cinder Deep | 64×64 | Lava, granite ridges, the longest walks |
+| Two Thrones | 60×60 | Another keeper in the opposite corner; the first heart to break loses |
 
 Water and lava stop everybody but not arrows or fire, so a tower across a lake is a good idea.
 Granite cannot be dug. A fire trap beside lava needs no crates. Digging into a hidden chamber
 finds a hoard, an old room that is yours from then on, a prisoner who joins you, or a tomb with
 gold and guards in it. Before the first raid a tomb has only the gold.
+
+### Prison
+
+A hero beaten while a cell stands free is taken instead of killed. A creature sent to guard the
+cells talks captives round, and one who gives in works for you from then on, as long as a lair is
+free. Or the sell tool sends a captive home for gold, and that hero comes back with a later raid.
+Commanders cannot be held.
+
+### In a creature's skin
+
+`F` and a click puts you behind a creature's eyes: `WASD` to walk, the mouse to look and strike,
+`Esc` to come back. Its blows land half as hard again, it costs gold by the second, and nobody
+gives orders in the meantime.
+
+### The other keeper
+
+On Two Thrones a rival starts with the same heart, the same portal distance and the same prices.
+`Rival.cs` runs on the very classes the player does, so every coin it spends was dug out and
+carried by one of its diggers, and a check counts them. It keeps to its own half until a truce runs
+out, then tunnels over, gathers and marches. An attack leaves its own dungeon thinly held, which is
+the time to strike back. It knows where your heart is; that is the one thing it is told. Difficulty
+changes the length of the truce and the size of its garrison.
 
 ### Events
 
@@ -284,6 +316,7 @@ into exactly the same state, and `StageTwoChecks` plays both on for ninety secon
 plans. A dungeon that does nothing has to lose, so does a crowd with nothing behind it, and at
 least two of three sensible plans have to win. `-Robots 3 -Plan turtle` plays one plan on three maps
 and prints how it went; add `-Merciless` for the hard setting. `-Land GraniteMarch` plays one land,
+`-Map Thrones` plays against the other keeper, `-War` runs only the checks of that keeper,
 and `-Campaign 0` and `-Campaign 1` play the whole campaign, one side of every fork each.
 
 Wounds only close in a lair. A creature that comes out of a fight badly hurt goes to bed
@@ -293,8 +326,8 @@ dungeon with no lairs keeps every scratch it takes until the High Marshal arrive
 ## Design notes
 
 **Everything procedural.** No prefabs, no Inspector references, and nothing serialized on the
-component either. Grid size, seed, gold density, wave timings and the rest are plain fields on
-`GameBootstrap` marked `[NonSerialized]`, so the code is the only copy. They used to be
+component either. Grid size, seed, gold density, wave timings and the rest live in `MapPlan` and
+the catalogues, so the code is the only copy. They used to be
 ordinary public fields, which Unity writes into the scene asset the first time it is saved —
 after which the scene silently wins, and changing a default in code leaves a clone running the
 old number with nothing on screen to explain it. Every other balance figure here already lived

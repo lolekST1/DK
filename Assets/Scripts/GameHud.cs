@@ -374,6 +374,9 @@ namespace DK
                     : T("Heroes are after your vault. Drop creatures in their way.", "Bohaterowie idą po Twój skarbiec. Upuść stwory na ich drodze.");
             }
 
+            if (rival != null && rival.Phase == RivalPhase.Tunnelling)
+                return T("The other keeper is digging towards you. A door in the tunnel will buy you time.", "Rywal przekopuje się w Twoją stronę. Drzwi postawione w tunelu dadzą Ci trochę czasu.");
+
             // Creatures walking out is the most expensive thing that can be going wrong.
             if (creatures.CreatureCount > 0 && economy.Gold < creatures.WageBill)
                 return T("Payday needs " + creatures.WageBill + " gold and you have " + economy.Gold + ". Creatures leave after three missed paydays.",
@@ -410,10 +413,7 @@ namespace DK
             if (heroes.GateReachable && heroes.WavesSent == 0)
                 return T("You have dug through to a hero gate. House some creatures before they come.", "Masz już przejście do bramy bohaterów. Sprowadź stwory, zanim ktoś z niej wyjdzie.");
 
-            if (rival != null)
-                return rival.Phase == RivalPhase.Tunnelling
-                    ? T("The other keeper is digging towards you. A door in the tunnel will buy you time.", "Rywal przekopuje się w Twoją stronę. Drzwi postawione w tunelu dadzą Ci trochę czasu.")
-                    : _game.Plan.GoalText + ".";
+            if (rival != null) return _game.Plan.GoalText + ".";
 
             // What a land counts is over the map all the time.
             if (_game.Plan.Storms)
@@ -672,7 +672,7 @@ namespace DK
             UiKit.Paint(_tip, UiKit.Panel, Color.white);
             _tipName = UiKit.Label(UiKit.Rect(_tip, "Name", new Vector2(0f, 1f), new Vector2(20f, -10f), new Vector2(660f, 34f)),
                                    "", 28f, UiKit.Gold, TextAlignmentOptions.Left, true);
-            _tipText = UiKit.Label(UiKit.Rect(_tip, "Text", new Vector2(0f, 1f), new Vector2(20f, -43f), new Vector2(662f, 52f)),
+            _tipText = UiKit.Label(UiKit.Rect(_tip, "Text", new Vector2(0f, 1f), new Vector2(20f, -43f), new Vector2(662f, 78f)),
                                    "", 21f, UiKit.Bone, TextAlignmentOptions.TopLeft);
             _tip.gameObject.SetActive(false);
         }
@@ -689,6 +689,7 @@ namespace DK
 
             _tipName.text = hovered.Spec.Name;
             _tipText.text = hovered.Spec.Blurb;
+            _tip.sizeDelta = new Vector2(700f, Mathf.Max(100f, _tipText.GetPreferredValues(hovered.Spec.Blurb, 662f, 0f).y + 56f));
             if (_game.Tools.IsLocked(hovered.Spec.Tool, out var topic))
                 _tipName.text += _game.Rooms.CountOf(RoomType.Library) == 0 ? T("  <color=#9bd1ff>needs a library</color>", "  <color=#9bd1ff>wymaga biblioteki</color>")
                     : topic == _game.Research.Current ? T("  <color=#9bd1ff>being studied</color>", "  <color=#9bd1ff>trwają badania</color>") : T("  <color=#9bd1ff>click to study this next</color>", "  <color=#9bd1ff>kliknij, żeby zacząć badania</color>");

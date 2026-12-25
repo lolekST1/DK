@@ -94,7 +94,8 @@ namespace DK
 
         void OnLoosed(ActorView who, Vector3 to)
         {
-            if (who.Hidden) return;
+            // Hidden is also whoever the player is looking out of, and that one's arrows are seen.
+            if (who.Hidden && who.Source is CreatureAI { Side: Side.Rival }) return;
             Missile.Throw(who.Kind, who.Chest + who.transform.forward * 0.25f + Vector3.up * 0.1f, to, transform, _fx);
         }
 

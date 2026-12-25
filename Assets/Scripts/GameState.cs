@@ -156,6 +156,9 @@ namespace DK
         public RivalPhase Phase;
         public float ThinkTimer, Age;
 
+        /// <summary>The age at which looking for gold is worth it again.</summary>
+        public float LookAgain;
+
         /// <summary>The age before which it starts no war, however strong it is.</summary>
         public float Truce;
 

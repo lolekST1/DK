@@ -19,6 +19,7 @@ namespace DK
     public class RivalDigger : MonoBehaviour, ICombatant
     {
         public const int MaxHealth = 30;
+        const int DoorDamage = 10;
         const float DigSeconds = 1.2f, SecondsBetweenLooks = 0.25f;
 
         DiggerData _data;
@@ -86,7 +87,7 @@ namespace DK
 
                 case DiggerState.Walking:
                     if (!_grid.IsDiggable(_data.Target.x, _data.Target.y)) Stop();
-                    else if (!_walker.Advance(dt))
+                    else if (!Walk(dt))
                     {
                         _data.Timer = 0f;
                         _data.State = Beside(_data.Target) ? DiggerState.Digging : DiggerState.Idle;
@@ -110,11 +111,26 @@ namespace DK
                     break;
 
                 case DiggerState.Hauling:
-                    if (_walker.Advance(dt)) break;
+                    if (Walk(dt)) break;
                     _data.Gold -= _keeper.Economy.Bank(Cell, _data.Gold);
                     Stop();
                     break;
             }
+        }
+
+        /// <summary>A door is one more thing to put a pick through. False once it has arrived.</summary>
+        bool Walk(float dt)
+        {
+            var door = _keeper.DoorAt(_walker.NextCell);
+            if (door == null || door.Cell == Cell) return _walker.Advance(dt);
+
+            _walker.FaceTowards(door.Position, dt);
+            _data.Timer += dt;
+            if (_data.Timer < DigSeconds) return true;
+
+            _data.Timer = 0f;
+            door.TakeDamage(DoorDamage, this);
+            return true;
         }
 
         void Stop()

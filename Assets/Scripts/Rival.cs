@@ -206,7 +206,8 @@ namespace DK
         void Dig()
         {
             Orders.RemoveAll(c => !Grid.IsDiggable(c.x, c.y));
-            if (Orders.Count > 4) return;
+            // What a lake or granite cuts off stays on the list, and must not hold up the rest.
+            if (Orders.Count > 4 && Orders.Exists(InReach)) return;
 
             // The portal first, and again if the roof has come down on the way to it.
             if (_data.Age > 30f && !Grid.Joined(Rooms.HeartCell, Rooms.PortalCell)) Tunnelling(c => c == Rooms.PortalCell, false);
@@ -217,8 +218,19 @@ namespace DK
             for (int z = -reach; z <= reach; z++)
                 Order(Rooms.HeartCell + new Vector2Int(x, z));
 
-            if (Rooms.FreeCapacity > 0) Tunnelling(c => Grid.GetTileState(c.x, c.y) == TileState.GoldSeam && !Orders.Contains(c), false);
+            // Finding none means having looked at the whole map, which is not for every second.
+            if (Rooms.FreeCapacity > 0 && _data.Age >= _data.LookAgain &&
+                !Tunnelling(c => Grid.GetTileState(c.x, c.y) == TileState.GoldSeam && !Orders.Contains(c), false)) _data.LookAgain = _data.Age + 10f;
         }
+
+        bool InReach(Vector2Int rock)
+        {
+            foreach (var side in Tunnel.Sides) if (Grid.Joined(rock + side, Rooms.HeartCell)) return true;
+            return false;
+        }
+
+        /// <summary>The player's door on that tile, or null.</summary>
+        internal Defence DoorAt(Vector2Int cell) => _game.Defences.At(cell) is Defence door && door.IsDoor ? door : null;
 
         /// <summary>Orders the rock on the way to somewhere. False when there is no way.</summary>
         bool Tunnelling(Predicate<Vector2Int> there, bool war)

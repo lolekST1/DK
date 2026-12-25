@@ -182,6 +182,11 @@ buys visual depth rather than the stacked floors the original has. Not worth eit
   `Campaign` carries things between them (own PlayerPrefs key, own automatic save slot). A rule that
   differs in one land is a field of `MapPlan`, never a check on `LandId` in a rule class. The commanders
   (`Breaker`, `Huntress`, `Paymaster`, `Lord`) are `HeroKind`s; `HeroCatalog.Commands` tells them apart.
+- **Stage four of `docs/PLAN.md`: prison, possession, rival.** `Prison` keeps beaten heroes, `Possession`
+  puts the player in a creature, `Rival` is a second keeper on `MapKind.Thrones`. The rival uses the same
+  `RoomManager`, `ResourceManager`, `CreatureManager` and `DungeonHeart` as the player, with `RivalData` in
+  `GameState`. So there can be two of each: never reach for "the" vault or heart, take the one you are given.
+  `Dungeon.Rival` is null on every other map.
 - **Balance is checked by robots.** `RobotPlayer` plays whole maps in the harness. After changing any
   number run `Tools/HeadlessTests/run.ps1`, and `-Robots 3 -Plan <name>` for a closer look.
 
@@ -190,6 +195,8 @@ buys visual depth rather than the stacked floors the original has. Not worth eit
   after those are made. Harness checks read the English one.
 
 Watch out for:
+- `Side.Rival` is hostile to the player and to heroes. Ask `Battlefield` or compare sides; "not a hero" is not "ours".
+- What the rival does under fog must not be seen, heard or hovered: check `Exploration` before any effect for it.
 - A save of a land only counts while `RunSettings.Counts` says so. Offer no save to the player without it.
 - A trait has to be seen in play, not only in its own check: the Siege Master once passed his and still
   never dug in a real run, because the floor was always the cheaper way.

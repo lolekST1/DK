@@ -73,7 +73,7 @@ namespace DK
             float dt = Time.deltaTime;
             float turn = (Input.GetKey(KeyCode.E) ? 1f : 0f) - (Input.GetKey(KeyCode.Q) ? 1f : 0f);
             _yaw += Input.GetAxisRaw("Mouse X") * 2.6f + turn * 130f * Time.unscaledDeltaTime;
-            _pitch = Mathf.Clamp(_pitch - Input.GetAxisRaw("Mouse Y") * 2.2f, -35f, 55f);
+            _pitch = Mathf.Clamp(_pitch - Input.GetAxisRaw("Mouse Y") * 2.2f, -15f, 55f);   // there is no ceiling to look at
 
             var move = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
             _inside.Body.Steer(move, _yaw, dt);
