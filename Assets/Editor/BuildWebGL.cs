@@ -16,7 +16,7 @@ namespace DK.EditorTools
     {
         const string OutputPath = "Builds/WebGL";
 
-        [MenuItem("Dungeon Keeper Prototype/Build WebGL")]
+        [MenuItem("Grimburrow/Build WebGL")]
         public static void Build()
         {
             // The asset is usually created on first Editor load, long before a build, so tune
@@ -63,7 +63,7 @@ namespace DK.EditorTools
         static void ApplyPlayerSettings()
         {
             PlayerSettings.companyName = "DK Prototype";
-            PlayerSettings.productName = "Dungeon Keeper Prototype";
+            PlayerSettings.productName = "Grimburrow";
 
             // Brotli, unpacked by the loader itself. It costs a moment at startup and in return
             // the build still serves straight off any static host (and off `python -m

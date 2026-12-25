@@ -443,7 +443,7 @@ namespace DK
                 tint = Color.Lerp(tint, new Color(1.5f, 0.35f, 0.25f, 0.85f), _creature.Anger);
 
             _material.SetColor("_Tint", tint);
-            _material.SetColor("_Flash", new Color(2f, 1.5f, 1.2f, _flash * 0.75f));
+            _material.SetColor("_Flash", new Color(1.6f, 1.1f, 0.8f, _flash * 0.4f));
         }
 
         /// <summary>

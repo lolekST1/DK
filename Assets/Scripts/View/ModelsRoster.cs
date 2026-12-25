@@ -175,7 +175,7 @@ namespace DK
             foreach (float s in new[] { -1f, 1f })
                 body.Paint(0.40f, 0.08f, 0.08f, 0.5f).Limb(0.08f * s, 0.16f, -0.02f, 0.26f * s, 0.34f, -0.10f, 0.022f, 0.013f)
                     .Limb(0.26f * s, 0.34f, -0.10f, 0.27f * s, 0.05f, -0.30f, 0.013f, 0.004f)
-                    .Paint(0.78f, 0.26f, 0.12f, 0.6f, 0.08f).Box(0.185f * s, 0.18f, -0.13f, 0.010f, 0.145f, 0.10f, 0.008f, 24f, 28f * s, -22f * s);
+                    .Paint(0.78f, 0.26f, 0.12f, 0.6f, 0.08f).Box(0.185f * s, 0.18f, -0.13f, 0.024f, 0.145f, 0.10f, 0.012f, 24f, 28f * s, -22f * s);
 
             return new Figure
             {
@@ -377,10 +377,34 @@ namespace DK
                 .Paint(0.42f, 0.85f, 0.50f, 0.6f, 0.9f).Ball(0.28f, 0.15f, 0.14f, 0.058f, 0.034f, 0.058f).Ball(0.20f, 0.11f, 0.22f, 0.042f, 0.026f, 0.042f);
         });
 
-        public static Mesh Grub => Prop("Grub", 0.0145f, c => c.Soft(0.014f)
-            .Paint(0.92f, 0.78f, 0.54f, 0.7f, 0.06f).Ball(0f, 0.045f, -0.085f, 0.040f, 0.040f, 0.040f).Ball(0f, 0.058f, -0.035f, 0.052f, 0.054f, 0.042f)
-            .Ball(0f, 0.062f, 0.018f, 0.055f, 0.058f, 0.042f).Ball(0f, 0.052f, 0.066f, 0.046f, 0.048f, 0.036f)
-            .Soft(0.006f).Paint(0.55f, 0.20f, 0.08f, 0.7f).Ball(0f, 0.050f, 0.102f, 0.030f, 0.032f, 0.024f));
+        public static Mesh Grub => Prop("Grub", 0.0145f, c =>
+        {
+            // Curled up on its side, in stripes, with a row of stubby legs along the inside.
+            const float Curl = 0.085f;
+            for (int i = 0; i < 8; i++)
+            {
+                float a = (-35f + i * 34f) * Mathf.Deg2Rad, r = 0.050f - 0.0032f * i;
+                float x = Mathf.Cos(a) * Curl, z = Mathf.Sin(a) * Curl;
+                bool pale = i % 2 == 0;
+                c.Soft(0.010f).Paint(pale ? 0.86f : 0.62f, pale ? 0.84f : 0.66f, pale ? 0.56f : 0.28f, 0.75f, 0.05f).Ball(x, r, z, r, r, r);
+                if (i > 0) c.Soft(0.003f).Paint(0.30f, 0.20f, 0.08f, 0.4f).Limb(x * 0.62f, 0.022f, z * 0.62f, x * 0.28f, 0.006f, z * 0.28f, 0.011f, 0.006f);
+            }
+
+            float hx = Mathf.Cos(-68f * Mathf.Deg2Rad) * Curl, hz = Mathf.Sin(-68f * Mathf.Deg2Rad) * Curl;
+            c.Soft(0.006f).Paint(0.36f, 0.16f, 0.07f, 0.8f).Ball(hx, 0.048f, hz, 0.042f, 0.040f, 0.042f)
+                .Soft(0.002f).Paint(0.14f, 0.07f, 0.04f, 0.7f).Limb(hx - 0.030f, 0.040f, hz - 0.022f, hx - 0.075f, 0.030f, hz - 0.006f, 0.010f, 0.003f)
+                .Limb(hx - 0.010f, 0.036f, hz - 0.038f, hx - 0.058f, 0.028f, hz - 0.044f, 0.010f, 0.003f)
+                .Paint(1f, 0.85f, 0.45f, 0.9f, 1.5f).Ball(hx - 0.022f, 0.078f, hz - 0.018f, 0.010f).Ball(hx + 0.002f, 0.080f, hz - 0.030f, 0.010f);
+            return c;
+        });
+
+        /// <summary>For the tool bar only: what a guard post is about.</summary>
+        public static Mesh IconGuard => Prop("IconGuard", 0.022f, c => c.Soft(0.008f)
+            .Paint(0.46f, 0.36f, 0.28f, 1.7f).Box(0f, 0.08f, 0f, 0.31f, 0.27f, 0.05f, 0.05f).Limb(0f, -0.10f, 0f, 0f, -0.36f, 0f, 0.27f, 0.02f)
+            .Paint(0.58f, 0.07f, 0.06f, 0.4f).Box(0f, 0.09f, 0.17f, 0.24f, 0.20f, 0.12f, 0.04f).Limb(0f, -0.10f, 0.12f, 0f, -0.28f, 0.10f, 0.19f, 0.03f)
+            .Paint(0.95f, 0.72f, 0.24f, 1.7f, 0.1f).Ball(0f, 0.10f, 0.30f, 0.10f, 0.09f, 0.03f).Limbs(0.06f, 0.16f, 0.30f, 0.17f, 0.27f, 0.29f, 0.03f, 0.008f)
+            .Box(0f, 0.0f, 0.30f, 0.055f, 0.04f, 0.03f, 0.01f)
+            .Paint(0.10f, 0.02f, 0.02f, 0.2f).Balls(0.038f, 0.10f, 0.33f, 0.022f, 0.022f, 0.014f));
 
         public static Mesh Lectern => Prop("Lectern", 0.02f, c => c.Soft(0.008f)
             .Paint(0.34f, 0.18f, 0.08f, 0.5f).Box(0f, 0.025f, 0f, 0.13f, 0.025f, 0.11f, 0.012f).Limb(0f, 0.04f, 0f, 0f, 0.38f, 0f, 0.040f, 0.030f)
@@ -404,7 +428,7 @@ namespace DK
 
         public static Mesh Crate => Prop("Crate", 0.017f, c =>
         {
-            c.Soft(0.004f).Paint(0.48f, 0.29f, 0.13f, 0.3f).Box(0f, 0.085f, 0f, 0.074f, 0.074f, 0.074f, 0.006f).Paint(0.34f, 0.19f, 0.08f, 0.35f);
+            c.Soft(0.004f).Paint(0.66f, 0.43f, 0.21f, 0.3f).Box(0f, 0.085f, 0f, 0.081f, 0.081f, 0.081f, 0.006f).Paint(0.36f, 0.21f, 0.10f, 0.35f);
             foreach (float s in new[] { -1f, 1f })
                 c.Box(0.074f * s, 0.085f, 0.074f, 0.014f, 0.085f, 0.014f, 0.004f).Box(0.074f * s, 0.085f, -0.074f, 0.014f, 0.085f, 0.014f, 0.004f)
                  .Box(0f, 0.085f + 0.074f * s, 0.074f, 0.085f, 0.013f, 0.013f, 0.004f).Box(0f, 0.085f + 0.074f * s, -0.074f, 0.085f, 0.013f, 0.013f, 0.004f)

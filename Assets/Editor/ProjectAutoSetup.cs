@@ -43,7 +43,7 @@ namespace DK.EditorTools
             TuneRendering(GraphicsSettings.defaultRenderPipeline);
         }
 
-        [MenuItem("Dungeon Keeper Prototype/Re-run Project Setup")]
+        [MenuItem("Grimburrow/Re-run Project Setup")]
         static void RunFromMenu() => Run();
 
         // ---------------------------------------------------------------- serialization

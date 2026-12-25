@@ -26,10 +26,10 @@ namespace DK
                 case PlayerTool.Lightning: return Shoot("bolt", 0f, 0f, Models.IconBolt);
                 case PlayerTool.Heal: return Shoot("heal", 0f, 0f, Models.IconHeal);
                 case PlayerTool.Rally: return Shoot("rally", 8f, 200f, Models.Banner);
-                case PlayerTool.BuildHatchery: return Shoot("grub", 26f, 215f, Models.Grub);
+                case PlayerTool.BuildHatchery: return Shoot("grub", 52f, 20f, Models.Grub);
                 case PlayerTool.BuildLibrary: return Shoot("library", 24f, 200f, Models.Lectern);
                 case PlayerTool.BuildWorkshop: return Shoot("workshop", 18f, 205f, Models.Anvil);
-                case PlayerTool.BuildGuardPost: return Shoot("guard", 8f, 215f, new[] { Models.Get(ModelKind.Bones).ArmL.Mesh }, new[] { Vector3.zero }, 1f);
+                case PlayerTool.BuildGuardPost: return Shoot("guard", 6f, 196f, Models.IconGuard);
                 case PlayerTool.WoodDoor: return Shoot("wood", 8f, 200f, Models.Leaf(DefenceKind.WoodDoor));
                 case PlayerTool.IronDoor: return Shoot("iron", 8f, 200f, Models.Leaf(DefenceKind.IronDoor));
                 case PlayerTool.SpikeTrap: return Shoot("spikes", 0f, 0f, Models.IconTrap(DefenceKind.SpikeTrap));

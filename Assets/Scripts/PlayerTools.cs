@@ -62,6 +62,9 @@ namespace DK
         /// <summary>The creature or imp under the cursor, when the hand could take it.</summary>
         public IGrabbable HoverTarget { get; private set; }
 
+        /// <summary>Whoever is under the cursor, theirs or ours, whether or not they can be lifted.</summary>
+        public ActorView HoverActor { get; private set; }
+
         /// <summary>Why the hovered tile refuses the current tool, or null when it accepts it.</summary>
         public string HoverRefusal { get; private set; }
 
@@ -114,6 +117,7 @@ namespace DK
             HasHover = false;
             HoverRefusal = null;
             HoverTarget = null;
+            HoverActor = null;
 
             if (PointerOverUi != null && PointerOverUi())
             {
@@ -206,7 +210,10 @@ namespace DK
                 HasHover = true;
             }
 
-            if (HasHover && (CurrentTool == PlayerTool.Dig || !Hand.IsEmpty)) HoverTarget = TargetUnder(ray);
+            if (!HasHover) return;
+
+            HoverActor = ActorUnder(ray, false);
+            if (CurrentTool == PlayerTool.Dig || !Hand.IsEmpty) HoverTarget = ActorUnder(ray, true)?.Source as IGrabbable;
         }
 
         bool TryPick(Ray ray, Plane plane, out Vector2Int cell, out Vector3 point)
@@ -220,20 +227,21 @@ namespace DK
             return _grid.InBounds(cell.x, cell.y);
         }
 
-        static IGrabbable TargetUnder(Ray ray)
+        ActorView ActorUnder(Ray ray, bool toGrab)
         {
-            IGrabbable best = null;
+            ActorView best = null;
             float nearest = Reach;
 
             foreach (var view in ActorView.All)
             {
-                if (!(view.Source is IGrabbable target) || view.Source == null || !target.CanBeGrabbed) continue;
+                if (view.Source == null || toGrab && !(view.Source is IGrabbable target && target.CanBeGrabbed)) continue;
+                if (!_fog.IsExplored(_grid.WorldToCell(view.transform.position))) continue;
 
                 float distance = Vector3.Cross(ray.direction, view.Chest - ray.origin).magnitude;
                 if (distance >= nearest) continue;
 
                 nearest = distance;
-                best = target;
+                best = view;
             }
 
             return best;
