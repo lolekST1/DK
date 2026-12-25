@@ -22,6 +22,7 @@ namespace DK
         public readonly Research Research;
         public readonly Workshop Workshop;
         public readonly Larder Larder;
+        public readonly Prison Prison;
         public readonly Defences Defences;
         public readonly CreatureManager Creatures;
         public readonly HeroManager Heroes;
@@ -74,6 +75,7 @@ namespace DK
             Rooms.Vetoes.Add((_, room) => plan.Banned.Contains(room) ? Lang.T("not on this map", "na tej mapie niedostępne") : null);
             Rooms.Vetoes.Add(Research.Veto);
             Workshop = new Workshop(Rooms, state.Workshop);
+            Prison = new Prison(Rooms, state.Prison);
             Larder = Make<Larder>("Larder");
             Larder.Configure(Rooms, state.Larder);
             Defences = Make<Defences>("Defences");
@@ -86,7 +88,7 @@ namespace DK
             Creatures.PaydayInterval = plan.PaydayInterval;
             Creatures.MaxCreatures = plan.MaxCreatures;
             if (fresh) state.Creatures.Souls = new Dice(plan.Seed);
-            Creatures.Configure(Grid, Rooms, Economy, Battlefield, new JobBoard(Rooms, Economy, Research, Workshop), Larder,
+            Creatures.Configure(Grid, Rooms, Economy, Battlefield, new JobBoard(Rooms, Economy, Research, Workshop, Prison), Larder,
                                 Defences, state.Creatures);
 
             Heroes = Make<HeroManager>("HeroManager");
@@ -101,9 +103,11 @@ namespace DK
             Heroes.Council = plan.Council;
             Heroes.WarBehind = plan.WarBehind;
             Heroes.Purse = plan.Purse;
+            Heroes.Prison = Prison;
             Heroes.HeartExposed = () => Heart.IsMoving;
             Heart.SetOut += () => Heroes.Alarm(SecondsToAlarm);
             Heroes.Configure(Grid, Rooms, Economy, Spillage, Battlefield, Heart, Defences, plan.Seed, state.Heroes);
+            Prison.Connect(Creatures, Heroes, Spillage);
             Creatures.HeroesSlain = () => Heroes.Repelled;
             Discoveries = new Discoveries(Grid, Rooms, Spillage, Fog, Creatures, Heroes, state.Finds);
             if (plan.Loud)

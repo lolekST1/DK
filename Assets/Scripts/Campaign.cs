@@ -121,7 +121,7 @@ namespace DK
             Data.Spoils = new Spoils { Land = land };
             foreach (var creature in state.Creatures.All)
                 if (creature.Health > 0 && !creature.HasLeft && creature.HasSoul && creature.State != CreatureState.Leaving)
-                    Data.Spoils.Creatures.Add(Copy(new Follower { Kind = creature.Kind, Level = creature.Level, Soul = creature.Soul }));
+                    Data.Spoils.Creatures.Add(Copy(new Follower { Kind = creature.Kind, Was = creature.Was, Level = creature.Level, Soul = creature.Soul }));
 
             // Best first, and whoever has been along the longest is known by what they remember.
             Data.Spoils.Creatures.Sort((a, b) => a.Level != b.Level ? b.Level.CompareTo(a.Level) : b.Soul.Kills.CompareTo(a.Soul.Kills));
@@ -238,7 +238,7 @@ namespace DK
         static bool IsSound(CampaignData data)
         {
             bool Known<V>(V value) where V : struct, Enum => Enum.IsDefined(typeof(V), value);
-            bool Lives(Follower who) => Known(who.Kind) && who.Level >= 0 && who.Level <= CreatureCatalog.MaxLevel && Known(who.Soul.Trait);
+            bool Lives(Follower who) => Known(who.Kind) && Known(who.Was) && who.Level >= 0 && who.Level <= CreatureCatalog.MaxLevel && Known(who.Soul.Trait);
 
             if (data.Version != CampaignData.CurrentVersion || !Known(data.Difficulty) || data.Won.Count > Lands.Steps) return false;
             for (int i = 0; i < data.Won.Count; i++)

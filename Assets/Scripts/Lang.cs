@@ -34,6 +34,7 @@ namespace DK
                 case CreatureKind.Bones: return "kostnika";
                 case CreatureKind.Drake: return "smoczątka";
                 case CreatureKind.Wraith: return "upiora";
+                case CreatureKind.Turncoat: return "odstępcy";
                 default: return "skorupiaka";
             }
         }
@@ -50,6 +51,7 @@ namespace DK
                 case CreatureKind.Bones: return "kostników";
                 case CreatureKind.Drake: return "smoczątek";
                 case CreatureKind.Wraith: return "upiorów";
+                case CreatureKind.Turncoat: return "odstępców";
                 default: return "skorupiaków";
             }
         }

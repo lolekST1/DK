@@ -107,7 +107,7 @@ namespace DK
             if (state.Research.Known.Length != Research.All.Length || state.Research.Done.Length != Research.All.Length) return false;
             if (state.Spells.Cooldowns.Length != Spellbook.All.Length || !Known(state.Research.Current)) return false;
             if (!Array.TrueForAll(grid.Tiles, t => t >= 0 && t <= TileState.Granite)) return false;
-            if (!Array.TrueForAll(state.Rooms.Rooms, r => r >= 0 && r <= RoomType.Bridge)) return false;
+            if (!Array.TrueForAll(state.Rooms.Rooms, r => r >= 0 && r <= RoomType.Prison)) return false;
 
             bool Known<T>(T value) where T : struct, Enum => Enum.IsDefined(typeof(T), value);
             bool Inside(Vector2Int c) => c.x >= 0 && c.y >= 0 && c.x < grid.Width && c.y < grid.Depth;
@@ -130,6 +130,8 @@ namespace DK
                                             Inside(i.HaulTarget) && Inside(i.FetchTarget))) return false;
             if (!state.Creatures.All.TrueForAll(c => Walks(c) && Known(c.Kind) && Known(c.State) && Known(c.Job) &&
                                                      Inside(c.Seat) && Inside(c.Meal) && Inside(c.Home))) return false;
+            if (!state.Creatures.All.TrueForAll(c => Known(c.Was)) || !map.Company.TrueForAll(c => Known(c.Was))) return false;
+            if (!state.Prison.Captives.TrueForAll(c => Known(c.Who.Kind) && Inside(c.Cell))) return false;
             if (!state.Heroes.NextWave.Members.TrueForAll(m => Known(m.Kind)) || !state.Heroes.Chronicle.Waiting.TrueForAll(m => Known(m.Kind))) return false;
             return state.Heroes.All.TrueForAll(h => Walks(h) && Known(h.Kind) && Known(h.State) && Inside(h.Gate) && Inside(h.Goal));
         }

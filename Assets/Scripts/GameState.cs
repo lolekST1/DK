@@ -45,6 +45,7 @@ namespace DK
         public LarderData Larder = new LarderData();
         public ResearchData Research = new ResearchData();
         public WorkshopData Workshop = new WorkshopData();
+        public PrisonData Prison = new PrisonData();
         public DefencesData Defences = new DefencesData();
         public SpellData Spells = new SpellData();
         public HeartData Heart = new HeartData();
@@ -237,6 +238,9 @@ namespace DK
     public class CreatureData : ActorData
     {
         public CreatureKind Kind;
+
+        /// <summary>What a turncoat used to be. Means nothing for anybody else.</summary>
+        public HeroKind Was;
         public CreatureState State;
         public bool HasSoul;
         public Soul Soul = new Soul();

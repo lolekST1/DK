@@ -11,6 +11,7 @@ namespace DK
         Research,
         Manufacture,
         Guard,
+        Jail,
     }
 
     /// <summary>
@@ -25,6 +26,9 @@ namespace DK
 
         /// <summary>Whether this creature has any use for the work right now.</summary>
         public abstract bool Wants(CreatureAI who);
+
+        /// <summary>Whether this tile of the room is one to work on.</summary>
+        public virtual bool Suits(Vector2Int cell) => true;
 
         /// <summary>One frame of it. False once there is nothing left to do.</summary>
         public abstract bool Work(CreatureAI who, float dt);
@@ -128,11 +132,12 @@ namespace DK
         public int WageBill;
 
         /// <summary>In the order creatures without a preference take them.</summary>
-        public JobBoard(RoomManager rooms, ResourceManager economy, Research research = null, Workshop workshop = null)
+        public JobBoard(RoomManager rooms, ResourceManager economy, Research research = null, Workshop workshop = null, Prison prison = null)
         {
             _rooms = rooms;
             if (research != null) _jobs.Add(new ResearchJob(research));
             if (workshop != null) _jobs.Add(new ManufactureJob(workshop));
+            if (prison != null) _jobs.Add(new JailJob(prison));
             _jobs.Add(new TrainingJob(economy, this));
             _jobs.Add(new GuardJob());
         }
@@ -144,7 +149,7 @@ namespace DK
             {
                 job = _jobs[i];
                 if (job.Kind == who.Favourite != (pass == 0)) continue;
-                if (job.Wants(who) && TrySeat(job.Room, who, out seat)) return true;
+                if (job.Wants(who) && TrySeat(job, who, out seat)) return true;
             }
 
             job = null;
@@ -157,7 +162,7 @@ namespace DK
         {
             var room = _rooms.GetRoom(cell);
             foreach (var job in _jobs)
-                if (job.Room == room && job.Wants(who) && !IsTaken(cell, who)) return job;
+                if (job.Room == room && job.Wants(who) && job.Suits(cell) && !IsTaken(cell, who)) return job;
 
             return null;
         }
@@ -176,16 +181,16 @@ namespace DK
         bool IsTaken(Vector2Int cell, CreatureAI who) =>
             _seats.TryGetValue(cell, out var holder) && !ReferenceEquals(holder, who);
 
-        bool TrySeat(RoomType room, CreatureAI who, out Vector2Int seat)
+        bool TrySeat(Job job, CreatureAI who, out Vector2Int seat)
         {
             seat = default;
             var from = who.CurrentCell;
             int best = int.MaxValue;
 
-            foreach (var cell in _rooms.TilesOf(room))
+            foreach (var cell in _rooms.TilesOf(job.Room))
             {
                 int distance = Mathf.Abs(cell.x - from.x) + Mathf.Abs(cell.y - from.y);
-                if (distance >= best || IsTaken(cell, who)) continue;
+                if (distance >= best || !job.Suits(cell) || IsTaken(cell, who)) continue;
 
                 best = distance;
                 seat = cell;

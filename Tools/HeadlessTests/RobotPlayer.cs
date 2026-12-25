@@ -27,6 +27,9 @@ public class RobotPlayer
 
         /// <summary>Two dormitories and not one, for those who cannot stand each other.</summary>
         public bool Separates;
+
+        /// <summary>Takes gold for captives as soon as there is no place for them in the garrison.</summary>
+        public bool Jails;
     }
 
     const float Step = 1f / 20f;
@@ -151,6 +154,7 @@ public class RobotPlayer
 
         if (_plan.Fortifies) Fortify();
         if (_plan.Casts) Cast();
+        if (_plan.Jails && _rooms.FreeLairCount == 0 && _dungeon.Prison.Captives.Count > 0) _dungeon.Prison.Ransom(_dungeon.Prison.Captives[0].Cell);
     }
 
     /// <summary>Goes where a land wants it to go, one place after another and as soon as somebody is there to defend it.</summary>
@@ -363,7 +367,7 @@ public class RobotPlayer
         foreach (var reason in _reasons) parts.Add(reason.Value + " " + reason.Key);
         return $"{_plan.Name,-9} {Result,-7} {Minutes,4:0}min wave {Heroes.WavesSent,2} heart {Heart.Health,3} gold {_economy.Gold,4}/{_economy.Capacity,-4} " +
                $"floor {_loose.Total,4} mined {_economy.TotalBanked,5} slain {Heroes.Repelled,2} away {Heroes.Escaped,2} stolen {Heroes.GoldStolen,4} " +
-               $"dead {Creatures.Fallen,2} left {Creatures.Departed,2} unpaid {Creatures.MissedPayments,2} topics {_research.KnownCount} lv {levels,2} | {string.Join(", ", parts)}";
+               $"dead {Creatures.Fallen,2} left {Creatures.Departed,2} unpaid {Creatures.MissedPayments,2} topics {_research.KnownCount} lv {levels,2} jail {_dungeon.Prison.Taken}/{_dungeon.Prison.Turned}/{_dungeon.Prison.Ransomed}/{_dungeon.Prison.Freed} | {string.Join(", ", parts)}";
     }
 
     // ---------------------------------------------------------------- the ways
@@ -466,6 +470,20 @@ public class RobotPlayer
             },
             Topics = new[] { Topic.TrainingRoom, Topic.Heal, Topic.Lightning },
             Casts = true,
+        },
+        new Plan
+        {
+            // Lives off those who came to rob it.
+            Name = "jailer",
+            Rooms = new[]
+            {
+                (RoomType.Treasury, 2), (RoomType.Lair, 3), (RoomType.Hatchery, 2), (RoomType.Lair, 6), (RoomType.Prison, 3),
+                (RoomType.Library, 1), (RoomType.Treasury, 5), (RoomType.Hatchery, 3), (RoomType.Lair, 9), (RoomType.TrainingRoom, 2),
+                (RoomType.Lair, 13), (RoomType.Treasury, 9),
+            },
+            Topics = new[] { Topic.TrainingRoom, Topic.Lightning, Topic.Heal },
+            Casts = true,
+            Jails = true,
         },
         new Plan
         {

@@ -56,6 +56,9 @@ namespace DK
     public class Follower
     {
         public CreatureKind Kind;
+
+        /// <summary>What a turncoat used to be.</summary>
+        public HeroKind Was;
         public int Level;
         public Soul Soul = new Soul();
     }

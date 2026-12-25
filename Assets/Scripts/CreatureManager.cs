@@ -275,7 +275,7 @@ namespace DK
         /// <summary>Takes one in wherever it is, whether there is a bed for it or not.</summary>
         public CreatureAI Welcome(CreatureKind kind, Vector2Int cell, Follower known = null)
         {
-            var creature = Embody(null, kind, cell, known?.Soul);
+            var creature = Embody(null, kind, cell, known?.Soul, known?.Was ?? default);
             for (int i = 0; known != null && i < known.Level; i++) creature.LevelUp();
             _creatures.Add(creature);
             _data.All.Add(creature.Store());
@@ -284,8 +284,16 @@ namespace DK
             return creature;
         }
 
+        /// <summary>A hero who changed sides, under their own name and with everything they had learnt.</summary>
+        public CreatureAI Convert(HeroRecord who, Vector2Int cell)
+        {
+            var soul = new Soul(_data.Souls) { Name = who.Name };
+            soul.Remember(T("Changed sides", "Zmiana stron"));
+            return Welcome(CreatureKind.Turncoat, cell, new Follower { Kind = CreatureKind.Turncoat, Was = who.Kind, Level = who.Level, Soul = soul });
+        }
+
         /// <summary>One off a save, or somebody new when there is none.</summary>
-        CreatureAI Embody(CreatureData saved, CreatureKind kind = default, Vector2Int cell = default, Soul soul = null)
+        CreatureAI Embody(CreatureData saved, CreatureKind kind = default, Vector2Int cell = default, Soul soul = null, HeroKind was = default)
         {
             var root = new GameObject("Creature");
             root.transform.SetParent(_root, false);
@@ -293,7 +301,7 @@ namespace DK
             var creature = root.AddComponent<CreatureAI>();
             creature.Plan = Plan;
             creature.Configure(_grid, _rooms, _battlefield, kind, cell, _jobs, _larder, _defences,
-                               _bare || saved != null ? null : soul ?? new Soul(_data.Souls), saved);
+                               _bare || saved != null ? null : soul ?? new Soul(_data.Souls), saved, was);
             root.name = "Creature_" + creature.Id;
             return creature;
         }

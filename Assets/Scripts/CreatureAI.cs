@@ -28,6 +28,12 @@ namespace DK
     {
         public CreatureKind Kind { get => _data.Kind; private set => _data.Kind = value; }
 
+        /// <summary>What a turncoat used to be.</summary>
+        public HeroKind Was => _data.Was;
+
+        /// <summary>What to call one like it.</summary>
+        public string KindName => _stats.Name;
+
         public CreatureState State { get => _data.State; private set => _data.State = value; }
 
         /// <summary>Its name, its quirk and what it has lived through. Null in a bare simulation.</summary>
@@ -128,7 +134,7 @@ namespace DK
         /// <summary>What is left out does not exist for it: no board, no work; no larder, no hunger.</summary>
         public void Configure(GridManager grid, RoomManager rooms, Battlefield battlefield, CreatureKind kind,
                               Vector2Int spawnCell, JobBoard jobs = null, Larder larder = null,
-                              Defences defences = null, Soul soul = null, CreatureData saved = null)
+                              Defences defences = null, Soul soul = null, CreatureData saved = null, HeroKind was = default)
         {
             _grid = grid;
             _rooms = rooms;
@@ -136,8 +142,8 @@ namespace DK
             _jobs = jobs;
             _larder = larder;
             _defences = defences;
-            _data = saved ?? new CreatureData { Id = grid.NewId(), Kind = kind, HasSoul = soul != null };
-            _stats = CreatureCatalog.Get(Kind);
+            _data = saved ?? new CreatureData { Id = grid.NewId(), Kind = kind, Was = was, HasSoul = soul != null };
+            _stats = Kind == CreatureKind.Turncoat ? CreatureCatalog.Turned(Was) : CreatureCatalog.Get(Kind);
             _walker = new GridWalker(grid, transform, _data) { MoveSpeed = _stats.MoveSpeed };
 
             if (saved == null) Arrive(spawnCell, soul);

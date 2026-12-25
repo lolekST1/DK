@@ -73,6 +73,10 @@ namespace DK
         public int Id => _data.Id;
 
         HeroData _data = new HeroData();
+
+        /// <summary>Where its friends may be. Set before <see cref="Configure"/>.</summary>
+        public Prison Prison;
+
         GridManager _grid;
         RoomManager _rooms;
         ResourceManager _economy;
@@ -148,6 +152,14 @@ namespace DK
             transform.position = _grid.CellToWorld(start);
         }
 
+        /// <summary>Just out of a cell, with nothing in mind but the way home.</summary>
+        public void Flee()
+        {
+            Health = Mathf.Max(1, MaxHealth / 3);
+            IsFleeing = true;
+            BeginEscape();
+        }
+
         void OnDestroy()
         {
             if (_battlefield != null) _battlefield.Unregister(this);
@@ -188,7 +200,7 @@ namespace DK
         {
             get
             {
-                var byKind = new int[CreatureCatalog.All.Length];
+                var byKind = new int[(int)CreatureKind.Turncoat + 1];
                 CreatureKind? worst = null;
 
                 foreach (var wound in _data.Wounds)
@@ -444,6 +456,10 @@ namespace DK
                 {
                     if (TrySiegeHeart()) return;
                 }
+                else if (CurrentCell == _data.Goal && Prison != null && Prison.CaptiveAt(_data.Goal) != null)
+                {
+                    Prison.Free(_data.Goal);
+                }
                 else if (CurrentCell == _data.Goal && Rob(_data.Goal) > 0)
                 {
                     BeginEscape();
@@ -471,7 +487,7 @@ namespace DK
                 return;
             }
 
-            if (TrySelectVault()) return;
+            if (TrySelectCaptive() || TrySelectVault()) return;
 
             // Nothing left worth stealing. Go home rather than stand in the corridor.
             BeginEscape();
@@ -610,6 +626,22 @@ namespace DK
             _data.Goal = _heart.Cell;
             _data.HasGoal = true;
             return true;
+        }
+
+        /// <summary>Friends before gold, for everybody who has any. A thief works alone.</summary>
+        bool TrySelectCaptive()
+        {
+            if (Prison == null || !_stats.FightsBack) return false;
+
+            foreach (var captive in Prison.Captives)
+            {
+                if (!_walker.SetPath(captive.Cell)) continue;
+                _data.Goal = captive.Cell;
+                _data.HasGoal = true;
+                return true;
+            }
+
+            return false;
         }
 
         /// <summary>Nearest vault tile that actually has gold on it and can be walked to.</summary>

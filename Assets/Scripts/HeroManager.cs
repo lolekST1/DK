@@ -52,6 +52,9 @@ namespace DK
         /// <summary>Set while the heart is out in the open, which nobody up there means to miss.</summary>
         public Func<bool> HeartExposed;
 
+        /// <summary>Where the beaten go while there is room. Set before <see cref="Configure"/>.</summary>
+        public Prison Prison;
+
         GridManager _grid;
         RoomManager _rooms;
         ResourceManager _economy;
@@ -324,6 +327,17 @@ namespace DK
             }
         }
 
+        /// <summary>Somebody let out of a cell: hardly on their feet, and off to the gate.</summary>
+        public void Release(HeroRecord who, Vector2Int cell)
+        {
+            var hero = Embody(null, who.Kind, StrengthOf(who.Kind));
+            hero.Enlist(who, cell, 1000f, 0f);
+            hero.Flee();
+            _heroes.Add(hero);
+            _data.All.Add(hero.Store());
+            RaidArrived?.Invoke(hero);
+        }
+
         /// <summary>One off a save, or somebody new when there is none.</summary>
         HeroAI Embody(HeroData saved, HeroKind kind = default, float strength = 1f)
         {
@@ -331,6 +345,7 @@ namespace DK
             root.transform.SetParent(_root, false);
 
             var hero = root.AddComponent<HeroAI>();
+            hero.Prison = Prison;
             hero.Configure(_grid, _rooms, _economy, _loose, _battlefield, _heart, kind, _rooms.HeroGateCell,
                            strength, _defences, saved);
             root.name = "Hero_" + hero.Id;
@@ -372,6 +387,7 @@ namespace DK
                     GoldRecovered += hero.DropLoot();
                     if (Purse > 0) _loose.Drop(hero.CurrentCell, Purse);
                     if (LordSent && hero.Kind == Boss) LordDefeated = true;
+                    if (Prison != null) Prison.TryTake(hero.Record);
                 }
                 else
                 {
