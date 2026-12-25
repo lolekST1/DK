@@ -286,6 +286,8 @@ namespace DK
             Prayers++;
         }
 
+        bool Besieges => _stats.GoesForTheHeart || _data.Cornered;
+
         void TickAdvancing(float dt)
         {
             if (TryFindFight()) return;
@@ -298,11 +300,11 @@ namespace DK
 
                 // Arrived. Either at the heart it is besieging, or at the vault tile it came
                 // for — and a tile another hero may have already emptied.
-                if (_stats.GoesForTheHeart)
+                if (Besieges)
                 {
                     if (TrySiegeHeart()) return;
                 }
-                else if (Rob(_data.Goal) > 0)
+                else if (CurrentCell == _data.Goal && Rob(_data.Goal) > 0)
                 {
                     BeginEscape();
                     return;
@@ -313,7 +315,14 @@ namespace DK
             if (_data.DecisionCooldown > 0f) return;
             _data.DecisionCooldown = 0.5f;
 
-            if (_stats.GoesForTheHeart)
+            if (_data.Cornered && _walker.SetPath(_data.Gate))
+            {
+                _data.Cornered = false;
+                BeginEscape();
+                return;
+            }
+
+            if (Besieges)
             {
                 // No loot, no leaving: it came for the heart and stays until one of them is
                 // finished. Standing still is right if it cannot reach it — the defenders will
@@ -336,7 +345,7 @@ namespace DK
                 _walker.Stop();
                 _data.HasGoal = false;
                 _data.DecisionCooldown = 0f;
-                State = (CarriedGold > 0 || IsFleeing) && !_stats.GoesForTheHeart
+                State = (CarriedGold > 0 || IsFleeing) && !Besieges
                     ? HeroState.Escaping
                     : HeroState.Advancing;
 
@@ -427,8 +436,12 @@ namespace DK
                 return;
             }
 
-            // Could not path home — the dungeon was dug out from under it. Stand and fight.
-            if (!_walker.SetPath(_data.Gate) && TryFindFight()) IsFleeing = false;
+            // No way home: the roof came down behind it, or it was in here before the gate was.
+            // It will not wait to starve.
+            if (_walker.SetPath(_data.Gate)) return;
+            _data.Cornered = true;
+            IsFleeing = false;
+            State = HeroState.Advancing;
         }
 
         // ---------------------------------------------------------------- helpers

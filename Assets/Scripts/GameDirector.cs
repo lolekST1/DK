@@ -36,8 +36,11 @@ namespace DK
         HeroManager _heroes;
         GameState _state = new GameState();
 
-        public void Configure(DungeonHeart heart, HeroManager heroes, GameState state = null)
+        ResourceManager _economy;
+
+        public void Configure(DungeonHeart heart, HeroManager heroes, GameState state = null, ResourceManager economy = null)
         {
+            _economy = economy;
             if (state != null) _state = state;
             _heart = heart;
             _heroes = heroes;
@@ -62,6 +65,7 @@ namespace DK
             // Losing is event-driven; winning is a state nobody raises an event for, because
             // the Lord is just another hero as far as the roster is concerned.
             if (_heroes != null && _heroes.LordDefeated) Finish(Outcome.Won);
+            else if (_state.Map.Goal == Goal.HoardGold && _economy != null && _economy.Gold >= _state.Map.GoalAmount) Finish(Outcome.Won);
         }
 
         /// <summary>

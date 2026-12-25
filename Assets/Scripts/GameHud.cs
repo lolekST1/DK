@@ -31,6 +31,7 @@ namespace DK
             new ToolSpec { Tool = PlayerTool.BuildLibrary, Name = T("Library", "Biblioteka"), Blurb = T("Where the locked tools are worked out. Draws Scribes.", "Tu powstają projekty narzędzi, które są jeszcze zablokowane. Przyciąga skrybów.") },
             new ToolSpec { Tool = PlayerTool.BuildWorkshop, Name = T("Workshop", "Warsztat"), Blurb = T("Makes the crates that doors and traps are built from. Draws Tinkers.", "Wytwarza skrzynie z częściami do drzwi i pułapek. Przyciąga majstrów.") },
             new ToolSpec { Tool = PlayerTool.BuildGuardPost, Name = T("Guard post", "Posterunek"), Blurb = T("Creatures stand watch here, so put it where heroes have to pass. Draws Boneguards.", "Stwory pełnią tu wartę, więc najlepiej zbudować go na drodze bohaterów. Przyciąga kostników.") },
+            new ToolSpec { Tool = PlayerTool.BuildBridge, Name = T("Bridge", "Most"), Blurb = T("Planks over water, starting from the bank. A lake left alone keeps heroes out, and a bridge cannot be taken back.", "Kładka przez wodę, budowana od brzegu. Jezioro bez mostu zatrzymuje bohaterów, a raz postawionego mostu nie da się rozebrać.") },
             new ToolSpec { Tool = PlayerTool.Sell, Name = T("Sell", "Sprzedaż"), Blurb = T("Tears out a room tile, a door or a trap for half of what it cost.", "Usuwa pole pokoju, drzwi albo pułapkę i zwraca połowę ceny.") },
             new ToolSpec { Tool = PlayerTool.WoodDoor, Name = T("Wooden door", "Drewniane drzwi"), Blurb = T("Holds heroes up in a corridor. Thieves pick the lock.", "Zatrzymują bohaterów w korytarzu, choć złodziej poradzi sobie z zamkiem.") },
             new ToolSpec { Tool = PlayerTool.IronDoor, Name = T("Iron door", "Żelazne drzwi"), Blurb = T("Three times as stubborn, with no lock to pick. Only a sapper gets through quickly.", "Wytrzymują trzy razy dłużej i nie mają zamka dla złodzieja. Szybko sforsuje je tylko saper.") },
@@ -334,6 +335,10 @@ namespace DK
             if (heroes.GateReachable && heroes.WavesSent == 0)
                 return T("You have dug through to a hero gate. House some creatures before they come.", "Masz już przejście do bramy bohaterów. Sprowadź stwory, zanim ktoś z niej wyjdzie.");
 
+            if (_game.Plan.Goal == Goal.HoardGold && !heroes.LordSent)
+                return T($"{economy.Gold} of the {_game.Plan.GoalAmount} gold that wins this map. The High Marshal comes after {heroes.WavesUntilLord} more raids.",
+                         $"Do zwycięstwa: {economy.Gold} z {_game.Plan.GoalAmount} szt. złota. Najazdów do przybycia Marszałka: {heroes.WavesUntilLord}.");
+
             if (heroes.WavesSent > 0 && !heroes.LordSent)
                 return heroes.WavesUntilLord > 0
                     ? T(heroes.WavesUntilLord + (heroes.WavesUntilLord == 1 ? " more raid" : " more raids") + " before the High Marshal comes for the heart.",
@@ -384,12 +389,30 @@ namespace DK
             {
                 if (byHero) Say(T("They have wrecked your ", "Bohaterowie zniszczyli: ") + Defences.Get(piece.Kind).Name.ToLowerInvariant(), UiKit.Blood);
             };
+            _game.Heroes.DugThrough += _ => Say(T("They have dug their way back in", "Bohaterowie przekopali się przez zawał"), UiKit.Blood);
+            _game.Dungeon.Discoveries.Opened += find => Say(Found(find), find.Kind == FindKind.Tomb ? UiKit.Blood : UiKit.Gold);
             _game.Fog.Revealed += (x, z) =>
             {
                 var cell = new Vector2Int(x, z);
                 if (cell == _game.Rooms.PortalCell) Say(T("You have found the portal", "Portal odnaleziony"), new Color(0.80f, 0.55f, 1f));
                 if (cell == _game.Rooms.HeroGateCell) Say(T("A hero gate. They will come through it", "To brama bohaterów. Tędy będą wchodzić"), new Color(0.55f, 0.80f, 1f));
             };
+        }
+
+        static string Found(Find find)
+        {
+            switch (find.Kind)
+            {
+                case FindKind.OldRoom:
+                    string room = RoomCatalog.NameOf(find.Room).ToLowerInvariant();
+                    return T("Somebody left a " + room + " behind, and it is yours now", "Ktoś porzucił tu komnatę (" + room + "). Teraz należy do Ciebie");
+                case FindKind.Prisoner:
+                    return T("A prisoner, and glad of any company at all", "Odnaleziony więzień z radością przyłącza się do Ciebie");
+                case FindKind.Tomb:
+                    return T("A tomb full of gold, and its guards are awake", "Grobowiec pełen złota, a jego strażnicy właśnie się budzą");
+                default:
+                    return T("A hoard of gold", "Zakopany skarb");
+            }
         }
 
         public void Say(string message, Color colour)
@@ -485,13 +508,17 @@ namespace DK
                                  "", 23f, new Color(0.60f, 0.82f, 1f), TextAlignmentOptions.Right);
         }
 
+        bool IsBanned(PlayerTool tool) => _game.Plan.Banned.Contains(PlayerTools.RoomOf(tool)) ||
+            PlayerTools.IsDefence(tool, out _) && _game.Plan.Banned.Contains(RoomType.Workshop);
+
         static bool StartsGroup(PlayerTool tool) => tool == PlayerTool.WoodDoor || tool == PlayerTool.Lightning;
 
         static string KeyName(KeyCode key) => key >= KeyCode.Alpha0 && key <= KeyCode.Alpha9 ? (key - KeyCode.Alpha0).ToString() : key.ToString();
 
         void BuildToolbar()
         {
-            var toolbar = Toolbar();
+            // Nothing is offered that this map forbids.
+            var toolbar = System.Array.FindAll(Toolbar(), t => !IsBanned(t.Tool));
             float width = toolbar.Length * (ToolSize + ToolGap) - ToolGap + 2f * GroupGap + 36f;
             float along = 18f;
             var bottom = new Vector2(0.5f, 0f);

@@ -51,63 +51,101 @@ namespace DK
 
         // ---------------------------------------------------------------- pages
 
+        static string Clock(float seconds) => $"{(int)seconds / 60}:{(int)seconds % 60:00}";
+
         void ShowTitle()
         {
-            Open(0.42f);
+            Open(0.5f);
             _title = true;
             _game.Rig.Orbiting = true;
             GameClock.Stopped = false;
 
             var middle = new Vector2(0.5f, 0.5f);
-            Heading(GameTitle, 128f, new Vector2(0f, 300f), UiKit.Gold);
-            Line(T("Dig deep. Pay well. Leave nobody to tell the tale", "Kop głęboko, płać uczciwie i nie zostawiaj świadków"), 34f, new Vector2(0f, 205f), UiKit.Bone);
+            Heading(GameTitle, 120f, new Vector2(0f, 425f), UiKit.Gold);
+            Line(T("Dig deep. Pay well. Leave nobody to tell the tale", "Kop głęboko, płać uczciwie i nie zostawiaj świadków"), 32f, new Vector2(0f, 342f), UiKit.Bone);
+
+            var last = SaveGame.Latest();
+            if (last != null)
+                UiKit.Button(UiKit.Rect(_page, "Continue", middle, new Vector2(0f, 262f), new Vector2(760f, 72f)),
+                             T("Go on: ", "Kontynuuj: ") + MapCatalog.NameOf(last.Map.Kind) + ", " + Clock(last.Elapsed), 34f, () => _game.Load(last));
+
+            var maps = new UiButton[MapCatalog.All.Length];
+            void Mark()
+            {
+                for (int i = 0; i < maps.Length; i++) maps[i].Tint = MapCatalog.All[i] == RunSettings.Map ? new Color(2.1f, 1.45f, 0.75f) : Color.white;
+            }
+
+            for (int i = 0; i < maps.Length; i++)
+            {
+                var kind = MapCatalog.All[i];
+                var rect = UiKit.Rect(_page, "Map " + kind, middle, new Vector2((i - (maps.Length - 1) * 0.5f) * 380f, 110f), new Vector2(362f, 190f));
+                maps[i] = UiKit.Button(rect, null, 0f, () =>
+                {
+                    RunSettings.Map = kind;
+                    Mark();
+                });
+                UiKit.Label(UiKit.Rect(rect, "Name", new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(338f, 44f)),
+                            MapCatalog.NameOf(kind), 32f, UiKit.Gold, TextAlignmentOptions.Center, true);
+                UiKit.Label(UiKit.Rect(rect, "Blurb", new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(324f, 112f)),
+                            MapCatalog.BlurbOf(kind), 21f, UiKit.Bone, TextAlignmentOptions.Center);
+            }
+
+            Mark();
 
             var all = new[] { Difficulty.Lazy, Difficulty.Keeper, Difficulty.Overlord };
             for (int i = 0; i < all.Length; i++)
             {
                 var difficulty = all[i];
-                var entry = RunSettings.Get(difficulty);
-                var rect = UiKit.Rect(_page, entry.Name, middle, new Vector2((i - 1) * 390f, 10f), new Vector2(364f, 210f));
+                var entry = Challenge.Get(difficulty);
+                var rect = UiKit.Rect(_page, entry.Name, middle, new Vector2((i - 1) * 390f, -145f), new Vector2(364f, 150f));
                 UiKit.Button(rect, null, 0f, () =>
                 {
                     RunSettings.Difficulty = difficulty;
                     Begin(true);
                 });
-                UiKit.Label(UiKit.Rect(rect, "Name", new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(330f, 60f)),
-                            entry.Name, 48f, UiKit.Gold, TextAlignmentOptions.Center, true);
-                UiKit.Label(UiKit.Rect(rect, "Blurb", new Vector2(0.5f, 0f), new Vector2(0f, 26f), new Vector2(300f, 80f)),
-                            entry.Blurb, 26f, UiKit.Bone, TextAlignmentOptions.Center);
+                UiKit.Label(UiKit.Rect(rect, "Name", new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(330f, 54f)),
+                            entry.Name, 42f, UiKit.Gold, TextAlignmentOptions.Center, true);
+                UiKit.Label(UiKit.Rect(rect, "Blurb", new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(330f, 66f)),
+                            entry.Blurb, 23f, UiKit.Bone, TextAlignmentOptions.Center);
             }
 
-            Line(T("Choose how the land above will treat you. Every run digs into a new map.", "Wybierz, jak potraktuje Cię świat na powierzchni. Każda gra toczy się na nowej mapie."), 27f, new Vector2(0f, -140f), UiKit.Ash);
+            Line(T("Pick a place to dig, then how the land above will treat you. No two maps come out the same.", "Wybierz miejsce, a potem kliknij, jak potraktuje Cię świat na powierzchni. Żadna mapa się nie powtarza."), 25f, new Vector2(0f, -8f), UiKit.Ash);
             // Named in the language it leads to, for whoever cannot read this one.
-            Choice(T("Polski", "English"), -215f, () =>
+            Choice(T("Polski", "English"), -285f, () =>
             {
                 RunSettings.ChooseLanguage(!Polish);
                 ToTitle();
             });
-            Controls(-300f);
+            Controls(-370f);
         }
 
-        public void Pause()
+        public void Pause() => Pause(null);
+
+        void Pause(string note)
         {
             if (_game.Director.Finished) return;
 
             Open(0.62f);
             GameClock.Stopped = true;
-            Heading(T("Paused", "Pauza"), 92f, new Vector2(0f, 330f), UiKit.Gold);
-            Line(RunSettings.Current.Name + T(", map ", ", mapa ") + _game.Seed, 28f, new Vector2(0f, 262f), UiKit.Ash);
-            Choice(T("Back to the dungeon", "Wróć do lochu"), 180f, Close);
-            Choice(T("Dig a new map", "Nowa mapa"), 100f, () => Begin(true));
-            Choice(T("Start this map again", "Ta sama mapa od nowa"), 20f, () => Begin(false));
-            Choice(T("Title screen", "Ekran tytułowy"), -60f, ToTitle);
-            Choice(Tutorial.Wanted ? T("Guidance: on", "Podpowiedzi: tak") : T("Guidance: off", "Podpowiedzi: nie"), -140f, () =>
+            Heading(T("Paused", "Pauza"), 92f, new Vector2(0f, 420f), UiKit.Gold);
+            Line(MapCatalog.NameOf(_game.Plan.Kind) + ", " + Challenge.Get(_game.Plan.Difficulty).Name + T(", map ", ", mapa ") + _game.Seed + ", " + Clock(_game.Director.Elapsed),
+                 27f, new Vector2(0f, 352f), UiKit.Ash);
+            Line(_game.Plan.GoalText, 27f, new Vector2(0f, 312f), UiKit.Bone);
+            Choice(T("Back to the dungeon", "Wróć do lochu"), 240f, Close);
+            Choice(note ?? T("Save the game", "Zapisz grę"), 164f, () => Pause(_game.Save(SaveSlot.Manual) ? T("Saved", "Zapisano") : T("Could not be saved", "Nie udało się zapisać")));
+            var saved = SaveGame.Load(SaveSlot.Manual);
+            if (saved != null) Choice(T("Load: ", "Wczytaj: ") + Clock(saved.Elapsed), 88f, () => _game.Load(saved));
+            else Line(T("Nothing saved yet", "Brak zapisanej gry"), 26f, new Vector2(0f, 88f), UiKit.Ash);
+            Choice(T("Dig a new map", "Nowa mapa"), 12f, () => Begin(true));
+            Choice(T("Start this map again", "Ta sama mapa od nowa"), -64f, () => Begin(false));
+            Choice(T("Title screen", "Ekran tytułowy"), -140f, ToTitle);
+            Choice(Tutorial.Wanted ? T("Guidance: on", "Podpowiedzi: tak") : T("Guidance: off", "Podpowiedzi: nie"), -216f, () =>
             {
                 Tutorial.Wanted = !Tutorial.Wanted;
                 Pause();
             });
-            Volume(-225f);
-            Controls(-330f);
+            Volume(-296f);
+            Controls(-385f);
         }
 
         void ShowEnd(Outcome outcome)
@@ -115,15 +153,16 @@ namespace DK
             Open(0.62f);
             bool won = outcome == Outcome.Won;
             Heading(won ? T("The dungeon is yours", "Loch należy do Ciebie") : T("The heart is broken", "Serce pękło"), 104f, new Vector2(0f, 300f), won ? UiKit.Gold : UiKit.Blood);
-            Line(won ? T("The High Marshal lies dead in your halls, and nobody is left to send another.", "Wielki Marszałek poległ w Twoich komnatach i nie ma już kto przysłać następnego.") : T("The High Marshal will sleep well tonight.", "Wielki Marszałek będzie dziś spał spokojnie."),
+            Line(won && !_game.Heroes.LordDefeated ? T("The vault is full, and nobody up there can afford another raid.", "Skarbiec pęka w szwach, a na powierzchni nikogo już nie stać na kolejny najazd.")
+                 : won ? T("The High Marshal lies dead in your halls, and nobody is left to send another.", "Wielki Marszałek poległ w Twoich komnatach i nie ma już kto przysłać następnego.") : T("The High Marshal will sleep well tonight.", "Wielki Marszałek będzie dziś spał spokojnie."),
                  34f, new Vector2(0f, 212f), UiKit.Bone);
 
             var heroes = _game.Heroes;
-            int seconds = (int)Time.timeSinceLevelLoad;
+
             string[] names = { T("Time", "Czas"), T("Gold banked", "Zebrane złoto"), T("Heroes slain", "Zabici wrogowie"), T("Gold stolen", "Skradzione złoto"), T("Creatures lost", "Stracone stwory") };
             string[] values =
             {
-                $"{seconds / 60}:{seconds % 60:00}", _game.Economy.TotalBanked.ToString(), heroes.Repelled.ToString(),
+                Clock(_game.Director.Elapsed), _game.Economy.TotalBanked.ToString(), heroes.Repelled.ToString(),
                 heroes.GoldStolen.ToString(), (_game.Creatures.Fallen + _game.Creatures.Departed).ToString(),
             };
 
@@ -174,6 +213,7 @@ namespace DK
 
         void ToTitle()
         {
+            if (!_title) _game.Save(SaveSlot.Auto);
             RunSettings.Started = false;
             RunSettings.Seed = RunSettings.ClassicSeed;
             _game.Director.Restart();

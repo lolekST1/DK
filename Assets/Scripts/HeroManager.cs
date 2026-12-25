@@ -147,8 +147,14 @@ namespace DK
             {
                 // The clock does not run on a gate nobody has opened yet.
                 _data.RaidTimer = _data.GateOpened ? _data.RaidTimer : FirstRaidDelay;
+
+                // But they know the way once they have walked it, and bring shovels.
+                _data.Digging = _data.GateOpened ? _data.Digging + dt : 0f;
+                if (_data.Digging >= SecondsToDigThrough) DigThrough();
                 return;
             }
+
+            _data.Digging = 0f;
 
             if (!_data.GateOpened)
             {
@@ -159,17 +165,58 @@ namespace DK
             if (_heroes.Count >= MaxHeroes) return;
 
             _data.RaidTimer -= dt;
-            if (NextWave == null && _data.RaidTimer <= ScoutSeconds)
-            {
-                _data.NextWave = PlanWave();
-                _data.HasNextWave = true;
-            }
-
+            if (NextWave == null && _data.RaidTimer <= ScoutSeconds) Scout();
             if (_data.RaidTimer > 0f) return;
 
             _data.RaidTimer = RaidInterval;
             Raid();
         }
+
+        /// <summary>What shutting the gate in buys: this long, and not the rest of the game.</summary>
+        public const float SecondsToDigThrough = 45f;
+
+        /// <summary>Raised when they have, with the tile furthest in.</summary>
+        public event Action<Vector2Int> DugThrough;
+
+        /// <summary>Opens the way from the gate that takes the least digging.</summary>
+        void DigThrough()
+        {
+            _data.Digging = 0f;
+            var gate = _rooms.HeroGateCell;
+            var from = new Dictionary<Vector2Int, Vector2Int> { [gate] = gate };
+            var cost = new Dictionary<Vector2Int, int> { [gate] = 0 };
+            var queue = new LinkedList<Vector2Int>();
+            queue.AddFirst(gate);
+
+            while (queue.Count > 0)
+            {
+                var at = queue.First.Value;
+                queue.RemoveFirst();
+                if (_grid.IsConnectedToBase(at))
+                {
+                    for (var cell = at; cell != gate; cell = from[cell]) _grid.DigOut(cell.x, cell.y);
+                    DugThrough?.Invoke(at);
+                    return;
+                }
+
+                foreach (var side in Sides)
+                {
+                    var next = at + side;
+                    bool floor = _grid.IsWalkable(next);
+                    if (!floor && (!_grid.IsDiggable(next.x, next.y) || _grid.GetTileState(next.x, next.y) == TileState.GemSeam)) continue;
+
+                    int price = cost[at] + (floor ? 0 : 1);
+                    if (cost.TryGetValue(next, out int known) && known <= price) continue;
+                    cost[next] = price;
+                    from[next] = at;
+                    if (floor) queue.AddFirst(next);
+                    else queue.AddLast(next);
+                }
+            }
+        }
+
+        static readonly Vector2Int[] Sides =
+            { new Vector2Int(1, 0), new Vector2Int(-1, 0), new Vector2Int(0, 1), new Vector2Int(0, -1) };
 
         bool IsGateReachable() =>
             _rooms != null && _rooms.HasHeroGate && _grid.IsConnectedToBase(_rooms.HeroGateCell);
@@ -202,6 +249,49 @@ namespace DK
         /// goes for the heart — while whoever came with him keeps the garrison busy.
         /// </summary>
         WavePlan PlanWave() => _planner.Plan(WavesSent, !LordSent && WavesSent >= WavesBeforeLord);
+
+        /// <summary>Whether a raid is being got ready that somebody could be bought out of.</summary>
+        public bool CanBeBetrayed =>
+            GateReachable && _heroes.Count == 0 && WavesSent >= 2 && WavesSent < WavesBeforeLord &&
+            (NextWave == null || NextWave.Members.Count > 1);
+
+        /// <summary>
+        /// The toughest of the next raid stays at home, or, when he was lying, comes the better
+        /// for it. Either way it is now known who is coming. Returns his name.
+        /// </summary>
+        public string Betray(bool honest)
+        {
+            if (NextWave == null) Scout();
+
+            HeroRecord toughest = null;
+            foreach (var member in NextWave.Members)
+                if (toughest == null || HeroCatalog.Get(member.Kind).Health > HeroCatalog.Get(toughest.Kind).Health) toughest = member;
+
+            if (honest) NextWave.Members.Remove(toughest);
+            else toughest.Level = Mathf.Min(HeroChronicle.MaxLevel, toughest.Level + 1);
+            return toughest.Name;
+        }
+
+        void Scout()
+        {
+            _data.NextWave = PlanWave();
+            _data.HasNextWave = true;
+        }
+
+        /// <summary>Heroes who were in the dungeon before the keeper was. They do not run, but they are out of practice.</summary>
+        public void Wake(Vector2Int cell, params HeroKind[] kinds)
+        {
+            foreach (var kind in kinds)
+            {
+                var who = Chronicle.Recruit(kind);
+                who.Stubborn = true;
+                var hero = Embody(null, kind, Strength * (1f + GrowthPerWave * WavesSent) * Mathf.Min(1f, 0.5f + 0.1f * WavesSent));
+                hero.Enlist(who, cell, 1000f, 0f);
+                _heroes.Add(hero);
+                _data.All.Add(hero.Store());
+                RaidArrived?.Invoke(hero);
+            }
+        }
 
         /// <summary>One off a save, or somebody new when there is none.</summary>
         HeroAI Embody(HeroData saved, HeroKind kind = default, float strength = 1f)

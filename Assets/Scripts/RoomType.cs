@@ -18,5 +18,8 @@ namespace DK
         Library,
         Workshop,
         GuardPost,
+
+        /// <summary>Planks over water. The one thing built where there is no floor yet.</summary>
+        Bridge,
     }
 }

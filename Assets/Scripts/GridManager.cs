@@ -120,6 +120,30 @@ namespace DK
             }
         }
 
+        /// <summary>Lays terrain while the map is being made. Nobody is told, because nobody is there yet.</summary>
+        public void Reshape(Vector2Int cell, TileState what) => _data.Tiles[Index(cell)] = what;
+
+        /// <summary>Turns water into something that can be walked on.</summary>
+        public void Bridge(int x, int z)
+        {
+            if (GetTileState(x, z) != TileState.Water) return;
+
+            _data.Tiles[Index(x, z)] = TileState.Dug;
+            DugVersion++;
+            TileChanged?.Invoke(x, z);
+            TileDug?.Invoke(x, z, TileState.Water);
+        }
+
+        /// <summary>The roof comes down, and the tile is rock again.</summary>
+        public void Collapse(Vector2Int cell)
+        {
+            if (!IsWalkable(cell)) return;
+
+            _data.Tiles[Index(cell)] = TileState.Rock;
+            DugVersion++;
+            TileChanged?.Invoke(cell.x, cell.y);
+        }
+
         void Unqueue(int x, int z)
         {
             int index = Index(x, z);
@@ -150,7 +174,22 @@ namespace DK
 
         public bool IsWalkable(Vector2Int cell) => IsWalkable(cell.x, cell.y);
 
-        public bool IsDiggable(int x, int z) => InBounds(x, z) && _data.Tiles[Index(x, z)] != TileState.Dug;
+        public bool IsDiggable(int x, int z)
+        {
+            if (!InBounds(x, z)) return false;
+            var tile = _data.Tiles[Index(x, z)];
+            return tile == TileState.Rock || tile == TileState.GoldSeam || tile == TileState.GemSeam;
+        }
+
+        public bool IsLiquid(int x, int z)
+        {
+            if (!InBounds(x, z)) return false;
+            var tile = _data.Tiles[Index(x, z)];
+            return tile == TileState.Water || tile == TileState.Lava;
+        }
+
+        /// <summary>No rock in the way: floor, and what lies level with it.</summary>
+        public bool IsOpen(int x, int z) => IsWalkable(x, z) || IsLiquid(x, z);
 
         public bool IsMarkedForDigging(int x, int z) => InBounds(x, z) && _data.Marked[Index(x, z)];
 

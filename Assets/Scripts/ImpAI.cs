@@ -199,6 +199,14 @@ namespace DK
 
             if (FollowPath(dt)) return;
 
+            var reach = _data.DigTarget - CurrentCell;
+            if (Mathf.Abs(reach.x) + Mathf.Abs(reach.y) != 1)
+            {
+                ReleaseTarget();
+                State = ImpState.Idle;
+                return;
+            }
+
             State = ImpState.Digging;
             _data.DigTimer = 0f;
         }
@@ -272,7 +280,7 @@ namespace DK
 
                 // Arrived. Whatever does not fit stays on our back — another imp may have
                 // topped the tile up while we were walking.
-                int banked = _resources != null ? _resources.Bank(_data.HaulTarget, CarriedGold) : 0;
+                int banked = _resources != null && CurrentCell == _data.HaulTarget ? _resources.Bank(_data.HaulTarget, CarriedGold) : 0;
                 CarriedGold -= banked;
 
                 _data.HasHaulTarget = false;
@@ -333,7 +341,7 @@ namespace DK
 
             if (FollowPath(dt)) return;
 
-            int picked = _loose.Take(_data.FetchTarget);
+            int picked = CurrentCell == _data.FetchTarget ? _loose.Take(_data.FetchTarget) : 0;
             ReleaseFetchTarget();
 
             if (picked <= 0)
@@ -508,6 +516,14 @@ namespace DK
         {
             while (_data.PathIndex < _data.Path.Count)
             {
+                // The roof has come down since the route was laid.
+                if (!_grid.IsWalkable(_data.Path[_data.PathIndex]))
+                {
+                    _data.Path.Clear();
+                    _data.PathIndex = 0;
+                    return false;
+                }
+
                 var waypoint = _grid.CellToWorld(_data.Path[_data.PathIndex]);
                 var position = transform.position;
                 var flatDelta = new Vector3(waypoint.x - position.x, 0f, waypoint.z - position.z);

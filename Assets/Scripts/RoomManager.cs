@@ -10,8 +10,8 @@ namespace DK
     /// rooms, how much gold each storage tile holds, and which imp sleeps where.
     ///
     /// Terrain stays <see cref="GridManager"/>'s job. A room only ever exists on a tile that
-    /// is already <see cref="TileState.Dug"/>, and dug tiles never revert, so the two layers
-    /// never have to reconcile.
+    /// is already <see cref="TileState.Dug"/>, and a roof never comes down on a room, so the two
+    /// layers never have to reconcile.
     ///
     /// Gold does not teleport into a counter any more: an imp carries what it mined here and
     /// drops it on a storage tile, so the vault is a physical place with a physical limit.
@@ -124,16 +124,17 @@ namespace DK
             }
         }
 
+        /// <summary>A room nobody paid for: what the map comes with, and what somebody left behind.</summary>
+        public void Inherit(Vector2Int centre, int radius, RoomType type)
+        {
+            for (int x = centre.x - radius; x <= centre.x + radius; x++)
+            for (int z = centre.y - radius; z <= centre.y + radius; z++)
+                if (_grid.IsWalkable(x, z) && GetRoom(x, z) == RoomType.None) SetRoom(x, z, type);
+        }
+
         void BuildHeart()
         {
-            var centre = _grid.BaseCell;
-
-            for (int x = centre.x - HeartRadius; x <= centre.x + HeartRadius; x++)
-            for (int z = centre.y - HeartRadius; z <= centre.y + HeartRadius; z++)
-            {
-                if (!_grid.IsWalkable(x, z)) continue;
-                SetRoom(x, z, RoomType.DungeonHeart);
-            }
+            Inherit(_grid.BaseCell, HeartRadius, RoomType.DungeonHeart);
 
             // Seed capital lives in the heart like everything else, so the HUD reads honestly
             // from the very first frame.
@@ -146,13 +147,7 @@ namespace DK
         /// </summary>
         public void BuildPortal(Vector2Int centre, int radius)
         {
-            for (int x = centre.x - radius; x <= centre.x + radius; x++)
-            for (int z = centre.y - radius; z <= centre.y + radius; z++)
-            {
-                if (!_grid.IsWalkable(x, z)) continue;
-                SetRoom(x, z, RoomType.Portal);
-            }
-
+            Inherit(centre, radius, RoomType.Portal);
             if (!HasPortal) return;
 
             PortalCell = _grid.IsWalkable(centre.x, centre.y) ? centre : TilesOf(RoomType.Portal)[0];
@@ -164,13 +159,7 @@ namespace DK
         /// </summary>
         public void BuildHeroGate(Vector2Int centre, int radius)
         {
-            for (int x = centre.x - radius; x <= centre.x + radius; x++)
-            for (int z = centre.y - radius; z <= centre.y + radius; z++)
-            {
-                if (!_grid.IsWalkable(x, z)) continue;
-                SetRoom(x, z, RoomType.HeroGate);
-            }
-
+            Inherit(centre, radius, RoomType.HeroGate);
             if (!HasHeroGate) return;
 
             HeroGateCell = _grid.IsWalkable(centre.x, centre.y) ? centre : TilesOf(RoomType.HeroGate)[0];
@@ -212,9 +201,10 @@ namespace DK
                 return false;
             }
 
-            if (!_grid.IsWalkable(x, z))
+            if (type == RoomType.Bridge ? !CanBridge(x, z) : !_grid.IsWalkable(x, z))
             {
-                reason = T("needs dug-out floor", "tu trzeba najpierw wykopać podłogę");
+                reason = type == RoomType.Bridge ? T("a bridge goes over water, starting from the bank", "most stawia się na wodzie, zaczynając od brzegu")
+                                                 : T("needs dug-out floor", "tu trzeba najpierw wykopać podłogę");
                 return false;
             }
 
@@ -242,11 +232,18 @@ namespace DK
 
         public bool CanBuild(int x, int z, RoomType type) => CanBuild(x, z, type, out _);
 
-        /// <summary>Whether this tile holds a room the player is allowed to tear out.</summary>
+        bool CanBridge(int x, int z) => _grid.GetTileState(x, z) == TileState.Water &&
+            (_grid.IsConnectedToBase(x + 1, z) || _grid.IsConnectedToBase(x - 1, z) ||
+             _grid.IsConnectedToBase(x, z + 1) || _grid.IsConnectedToBase(x, z - 1));
+
+        /// <summary>
+        /// Whether this tile holds a room the player is allowed to tear out. A bridge stays: it
+        /// would drop whoever is on it, and the way it opened is meant to be a decision.
+        /// </summary>
         public bool CanSell(int x, int z)
         {
             var type = GetRoom(x, z);
-            return type != RoomType.None && RoomCatalog.Get(type).PlayerBuildable;
+            return type != RoomType.None && type != RoomType.Bridge && RoomCatalog.Get(type).PlayerBuildable;
         }
 
         // ---------------------------------------------------------------- building
@@ -257,6 +254,7 @@ namespace DK
             if (!CanBuild(x, z, type, out _)) return false;
             if (!TryWithdraw(RoomCatalog.CostOf(type))) return false;
 
+            if (type == RoomType.Bridge) _grid.Bridge(x, z);
             SetRoom(x, z, type);
             return true;
         }

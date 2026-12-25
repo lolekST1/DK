@@ -236,6 +236,9 @@ namespace DK
             PartMade?.Invoke();
         }
 
+        /// <summary>Crates from somewhere else, for as many as there is floor.</summary>
+        public void Deliver(int parts) => Parts = Mathf.Min(Capacity, Parts + parts);
+
         public bool TryUse(int parts)
         {
             if (Parts < parts) return false;

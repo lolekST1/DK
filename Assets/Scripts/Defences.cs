@@ -256,8 +256,16 @@ namespace DK
 
         void Rearm(Defence trap)
         {
-            if (trap.Cooldown > 0f || !_workshop.TryUse(1)) return;
+            if (trap.Cooldown > 0f || !(trap.Kind == DefenceKind.FireTrap && ByLava(trap.Cell)) && !_workshop.TryUse(1)) return;
             trap.Charges = Get(trap.Kind).Charges;
+        }
+
+        bool ByLava(Vector2Int cell)
+        {
+            foreach (var side in Sides)
+                if (_grid.GetTileState(cell.x + side.x, cell.y + side.y) == TileState.Lava) return true;
+
+            return false;
         }
 
         void Trigger(Defence trap)
@@ -310,7 +318,7 @@ namespace DK
                 float t = i / (float)steps;
                 var cell = new Vector2Int(Mathf.FloorToInt(from.x + (to.x - from.x) * t + 0.5f),
                                           Mathf.FloorToInt(from.y + (to.y - from.y) * t + 0.5f));
-                if (!grid.IsWalkable(cell)) return false;
+                if (!grid.IsOpen(cell.x, cell.y)) return false;
                 if (defences != null && defences.At(cell) is Defence piece && piece.IsDoor) return false;
             }
 

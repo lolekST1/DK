@@ -30,37 +30,33 @@ public class RobotPlayer
     }
 
     const float Step = 1f / 20f;
-    const int Size = 32;
-
-    // Kept in step with the middle difficulty in RunSettings by hand: that file needs Unity.
-    public static float RaidInterval = 120f, FirstRaidDelay = 60f, Strength = 1f, GoldChance = 0.10f;
-    public static int Waves = 10;
+    static Difficulty _difficulty = Difficulty.Keeper;
 
     /// <summary>The top difficulty.</summary>
-    public static void Merciless() => (RaidInterval, FirstRaidDelay, Strength, GoldChance) = (100f, 45f, 1.25f, 0.085f);
+    public static void Merciless() => _difficulty = Difficulty.Overlord;
 
     readonly Plan _plan;
     readonly System.Random _random;
-    readonly List<(MonoBehaviour who, Action tick)> _managers = new List<(MonoBehaviour, Action)>();
-    readonly List<Action> _imps = new List<Action>();
     readonly Dictionary<MonoBehaviour, Action> _actors = new Dictionary<MonoBehaviour, Action>();
     readonly List<Vector2Int> _corridor = new List<Vector2Int>();
-
-    readonly GridManager _grid;
-    readonly RoomManager _rooms;
-    readonly LooseGold _loose;
-    readonly ResourceManager _economy;
-    readonly Battlefield _field;
-    readonly Research _research = new Research();
-    readonly Workshop _workshop;
-    readonly Defences _defences;
-    readonly Spellbook _spells;
-    readonly GameDirector _director;
+    readonly Dungeon _dungeon;
     readonly Vector2Int _portal, _gate, _gems;
 
-    public readonly CreatureManager Creatures;
-    public readonly HeroManager Heroes;
-    public readonly DungeonHeart Heart;
+    GridManager _grid => _dungeon.Grid;
+    RoomManager _rooms => _dungeon.Rooms;
+    ResourceManager _economy => _dungeon.Economy;
+    LooseGold _loose => _dungeon.Spillage;
+    Research _research => _dungeon.Research;
+    Workshop _workshop => _dungeon.Workshop;
+    Defences _defences => _dungeon.Defences;
+    Spellbook _spells => _dungeon.Spells;
+    GameDirector _director => _dungeon.Director;
+
+    public ResourceManager Economy => _dungeon.Economy;
+    public Dungeon Dungeon => _dungeon;
+    public CreatureManager Creatures => _dungeon.Creatures;
+    public HeroManager Heroes => _dungeon.Heroes;
+    public DungeonHeart Heart => _dungeon.Heart;
 
     readonly SortedDictionary<string, int> _reasons = new SortedDictionary<string, int>();
     int _order;
@@ -70,97 +66,38 @@ public class RobotPlayer
     public float Minutes { get; private set; }
     public Outcome Result => _director.Result;
 
-    public RobotPlayer(Plan plan, int seed)
+    public RobotPlayer(Plan plan, int seed, MapKind map = MapKind.Hollow)
+        : this(plan, new GameState(MapCatalog.Make(map, _difficulty, seed))) { }
+
+    public RobotPlayer(Plan plan, GameState state)
     {
         _plan = plan;
-        _random = new System.Random(seed);
-        bool east = _random.Next(2) == 0, north = _random.Next(2) == 0;
+        _random = new System.Random(state.Map.Seed);
+        _dungeon = new Dungeon(state, null);
+        _portal = _rooms.PortalCell;
+        _gate = _rooms.HeroGateCell;
+        for (int x = 0; x < _grid.Width - 1; x++)
+        for (int z = 0; z < _grid.Depth - 1; z++)
+            if (IsGem(x, z) && IsGem(x + 1, z) && IsGem(x, z + 1)) _gems = new Vector2Int(x, z);
 
-        Vector2Int Corner(bool e, bool n) =>
-            new Vector2Int(Size * (e ? 3 : 1) / 4 + _random.Next(-2, 3), Size * (n ? 3 : 1) / 4 + _random.Next(-2, 3));
-
-        _grid = Make<GridManager>();
-        _grid.Configure(Size, Size, seed, GoldChance, 2);
-        _rooms = Make<RoomManager>();
-        _rooms.Configure(_grid);
-        _rooms.Vetoes.Add(_research.Veto);
-        _loose = Make<LooseGold>();
-        _loose.Configure(_grid);
-        _portal = Corner(east, north);
-        _grid.CarveChamber(_portal, 1);
-        _rooms.BuildPortal(_portal, 1);
-        _gate = Corner(!east, !north);
-        _grid.CarveChamber(_gate, 1);
-        _rooms.BuildHeroGate(_gate, 1);
-        _gems = new Vector2Int(east ? 3 : Size - 4, north ? Size - 4 : 3);
-        _grid.PlaceGems(_gems);
-        _grid.PlaceGems(new Vector2Int(_gems.x + 1, _gems.y));
-        _grid.PlaceGems(new Vector2Int(_gems.x, _gems.y + 1));
-
-        _economy = Make<ResourceManager>();
-        _economy.Configure(_rooms, _loose);
-        _field = Make<Battlefield>();
-        Heart = Make<DungeonHeart>();
-        Heart.transform.position = _grid.CellToWorld(_rooms.HeartCell);
-        Heart.Configure(_field, _rooms.HeartCell, DungeonHeart.DefaultHealth);
-
-        _workshop = new Workshop(_rooms);
-        var larder = Make<Larder>();
-        larder.Configure(_rooms);
-        _defences = Make<Defences>();
-        _defences.Configure(_grid, _rooms, _economy, _field, _workshop, _research);
-
-        Creatures = Make<CreatureManager>();
-        Creatures.MaxCreatures = 12;
-        Creatures.Configure(_grid, _rooms, _economy, _field, new JobBoard(_rooms, _economy, _research, _workshop), larder,
-                            _defences, new CreaturesData { Souls = new Dice(seed) });
-        Heroes = Make<HeroManager>();
-        Heroes.RaidInterval = RaidInterval;
-        Heroes.FirstRaidDelay = FirstRaidDelay;
-        Heroes.WavesBeforeLord = Waves;
-        Heroes.Strength = Strength;
-        Heroes.Configure(_grid, _rooms, _economy, _loose, _field, Heart, _defences, seed);
         Creatures.CreatureLeft += (_, why) =>
         {
             _reasons.TryGetValue(why, out int n);
             _reasons[why] = n + 1;
         };
-        Creatures.HeroesSlain = () => Heroes.Repelled;
-        _director = Make<GameDirector>();
-        _director.Configure(Heart, Heroes);
-
-        for (int i = 0; i < 6; i++) AddImp(_grid.BaseCell);
-        _spells = Make<Spellbook>();
-        _spells.Configure(_grid, _economy, Heroes, Creatures, null, () => _imps.Count, AddImp, _research);
     }
 
-    T Make<T>() where T : MonoBehaviour
-    {
-        var made = new GameObject(typeof(T).Name).AddComponent<T>();
-        var tick = TickOf(made);
-        if (tick != null) _managers.Add((made, tick));
-        return made;
-    }
+    bool IsGem(int x, int z) => _grid.GetTileState(x, z) == TileState.GemSeam;
 
     static Action TickOf(MonoBehaviour who)
     {
         var update = who.GetType().GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic);
-        return update == null ? null : (Action)Delegate.CreateDelegate(typeof(Action), who, update);
-    }
-
-    void AddImp(Vector2Int at)
-    {
-        var imp = new GameObject("Imp").AddComponent<ImpAI>();
-        imp.MoveSpeed = 3f;
-        imp.DigDuration = 1.2f;
-        imp.Configure(_grid, _economy, _rooms, _loose, _grid.BaseCell);
-        imp.transform.position = _grid.CellToWorld(at);
-        _imps.Add(TickOf(imp));
+        return update == null ? () => { } : (Action)Delegate.CreateDelegate(typeof(Action), who, update);
     }
 
     // ---------------------------------------------------------------- the run
 
-    public void Play(float limitMinutes = 60f, Action<RobotPlayer> everyMinute = null)
+    public void Play(float limitMinutes = 60f, Action<RobotPlayer> everyMinute = null, Func<bool> until = null)
     {
         float before = Time.deltaTime;
         Time.deltaTime = Step;
@@ -168,18 +105,25 @@ public class RobotPlayer
 
         for (float t = 0f; t < limitMinutes * 60f && !_director.Finished; t += Step)
         {
+            if (until != null && until()) break;
             Minutes = t / 60f;
             if (think++ % 20 == 0) Think();
             if (everyMinute != null && think % (20 * 60) == 0) everyMinute(this);
 
-            foreach (var imp in _imps.ToArray()) imp();
-            for (int i = Creatures.Creatures.Count - 1; i >= 0; i--) Tick(Creatures.Creatures[i]);
-            for (int i = Heroes.Heroes.Count - 1; i >= 0; i--) Tick(Heroes.Heroes[i]);
-            foreach (var manager in _managers) manager.tick();
+            Advance();
         }
 
         Time.deltaTime = before;
         GameClock.Stopped = false;
+    }
+
+    /// <summary>One step of the rules, with nobody playing.</summary>
+    public void Advance()
+    {
+        for (int i = _dungeon.Imps.Count - 1; i >= 0; i--) Tick(_dungeon.Imps[i]);
+        for (int i = Creatures.Creatures.Count - 1; i >= 0; i--) Tick(Creatures.Creatures[i]);
+        for (int i = Heroes.Heroes.Count - 1; i >= 0; i--) Tick(Heroes.Heroes[i]);
+        foreach (var manager in _dungeon.Managers) Tick(manager);
     }
 
     void Tick(MonoBehaviour actor)
@@ -241,8 +185,8 @@ public class RobotPlayer
 
         int best = int.MaxValue;
         var seam = default(Vector2Int);
-        for (int x = 0; x < Size; x++)
-        for (int z = 0; z < Size; z++)
+        for (int x = 0; x < _grid.Width; x++)
+        for (int z = 0; z < _grid.Depth; z++)
         {
             if (_grid.GetTileState(x, z) != TileState.GoldSeam || _grid.IsMarkedForDigging(x, z)) continue;
 
@@ -259,16 +203,39 @@ public class RobotPlayer
         if (best != int.MaxValue) Corridor(seam, null);
     }
 
+    /// <summary>Straight there where there is only rock, and round whatever will not be dug.</summary>
     void Corridor(Vector2Int to, List<Vector2Int> route)
     {
+        var way = new List<Vector2Int>();
         var at = _grid.BaseCell;
         while (at != to)
         {
             if (at.x != to.x) at = new Vector2Int(at.x + Math.Sign(to.x - at.x), at.y);
             else at = new Vector2Int(at.x, at.y + Math.Sign(to.y - at.y));
-            _grid.MarkForDigging(at.x, at.y);
-            route?.Add(at);
+            way.Add(at);
         }
+
+        if (!way.TrueForAll(Passable)) way = Round(to);
+        foreach (var cell in way) _grid.MarkForDigging(cell.x, cell.y);
+        route?.AddRange(way);
+    }
+
+    bool Passable(Vector2Int c) => _grid.IsWalkable(c) || _grid.IsDiggable(c.x, c.y);
+
+    List<Vector2Int> Round(Vector2Int to)
+    {
+        var from = new Dictionary<Vector2Int, Vector2Int> { [_grid.BaseCell] = _grid.BaseCell };
+        var queue = new Queue<Vector2Int>(from.Keys);
+        while (queue.Count > 0 && !from.ContainsKey(to))
+        {
+            var at = queue.Dequeue();
+            foreach (var side in new[] { new Vector2Int(1, 0), new Vector2Int(-1, 0), new Vector2Int(0, 1), new Vector2Int(0, -1) })
+                if (Passable(at + side) && from.TryAdd(at + side, at)) queue.Enqueue(at + side);
+        }
+
+        var way = new List<Vector2Int>();
+        for (var at = to; from.ContainsKey(at) && at != _grid.BaseCell; at = from[at]) way.Insert(0, at);
+        return way;
     }
 
     void Build()
@@ -373,6 +340,16 @@ public class RobotPlayer
         },
         new Plan
         {
+            // Made for the map that wants a full vault; elsewhere it is a horde with more to lose.
+            Name = "hoarder",
+            Rooms = new[]
+            {
+                (RoomType.Treasury, 2), (RoomType.Lair, 3), (RoomType.Hatchery, 2), (RoomType.Treasury, 6), (RoomType.Lair, 6),
+                (RoomType.Treasury, 14),
+            },
+        },
+        new Plan
+        {
             Name = "barracks",
             Rooms = new[]
             {
@@ -457,7 +434,7 @@ public static partial class TestHarness
     }
 
     /// <summary>The whole table: pwsh -File Tools/HeadlessTests/run.ps1 -Robots 5</summary>
-    public static int Robots(int seeds, string only, bool verbose)
+    public static int Robots(int seeds, string only, bool verbose, string map)
     {
         foreach (var name in RobotPlayer.Plans().ConvertAll(p => p.Name))
         {
@@ -465,7 +442,7 @@ public static partial class TestHarness
             int won = 0;
             for (int seed = 1; seed <= seeds; seed++)
             {
-                var robot = new RobotPlayer(RobotPlayer.Plans().Find(p => p.Name == name), seed * 101);
+                var robot = new RobotPlayer(RobotPlayer.Plans().Find(p => p.Name == name), seed * 101, Enum.Parse<MapKind>(map));
                 robot.Play(60f, verbose ? r => Console.WriteLine(r.Describe()) : (Action<RobotPlayer>)null);
                 if (robot.Result == Outcome.Won) won++;
                 Console.WriteLine(robot.Describe());

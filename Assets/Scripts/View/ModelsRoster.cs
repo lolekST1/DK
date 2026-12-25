@@ -426,6 +426,13 @@ namespace DK
             .Paint(0.42f, 0.25f, 0.12f).Limb(-0.17f, 0.02f, 0.10f, -0.115f, 0.25f, 0.075f, 0.014f, 0.014f)
             .Paint(0.52f, 0.54f, 0.60f, 1.85f).Box(-0.110f, 0.275f, 0.073f, 0.058f, 0.030f, 0.030f, 0.008f, 0f, 0f, -12f));
 
+        public static Mesh IconBridge => Prop("IconBridge", 0.022f, c =>
+        {
+            c.Soft(0.006f).Paint(0.10f, 0.30f, 0.42f, 1.9f).Box(0f, -0.10f, 0f, 0.42f, 0.03f, 0.34f, 0.02f).Paint(0.62f, 0.40f, 0.20f, 0.3f);
+            for (int i = -3; i <= 3; i++) c.Box(i * 0.115f, 0.06f, 0f, 0.046f, 0.03f, 0.21f, 0.008f);
+            return c.Paint(0.36f, 0.21f, 0.10f, 0.35f).Box(0f, 0.02f, 0.17f, 0.42f, 0.03f, 0.03f, 0.008f).Box(0f, 0.02f, -0.17f, 0.42f, 0.03f, 0.03f, 0.008f);
+        });
+
         public static Mesh Crate => Prop("Crate", 0.017f, c =>
         {
             c.Soft(0.004f).Paint(0.66f, 0.43f, 0.21f, 0.3f).Box(0f, 0.085f, 0f, 0.081f, 0.081f, 0.081f, 0.006f).Paint(0.36f, 0.21f, 0.10f, 0.35f);

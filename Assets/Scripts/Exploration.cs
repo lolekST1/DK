@@ -29,6 +29,7 @@ namespace DK
                 _data.Fooled = new bool[grid.Width * grid.Depth];
             }
 
+            _looked = new bool[grid.Width * grid.Depth];
             grid.TileDug += (x, z, was) => Refresh();
             Refresh();
         }
@@ -44,13 +45,13 @@ namespace DK
         public event Action<int, int> FalseMarkChanged;
 
         /// <summary>
-        /// A cavern nobody has seen takes a mark like any rock would. Refusing one would draw
+        /// A cavern or a lake nobody has seen takes a mark like any rock would. Refusing one would draw
         /// the portal, the gate and every cache on the map for whoever drags across the dark.
         /// Nothing is queued: there is nothing to dig, and the mark goes once the place is seen.
         /// </summary>
         public void SetFalseMark(Vector2Int cell, bool on)
         {
-            if (IsExplored(cell) || !_grid.IsWalkable(cell.x, cell.y)) return;
+            if (IsExplored(cell) || !_grid.InBounds(cell.x, cell.y) || _grid.IsDiggable(cell.x, cell.y)) return;
             if (_data.Fooled[_grid.Index(cell)] == on) return;
 
             _data.Fooled[_grid.Index(cell)] = on;
@@ -61,11 +62,20 @@ namespace DK
         public bool LooksMarked(int x, int z) =>
             _grid.IsMarkedForDigging(x, z) || _grid.InBounds(x, z) && !_data.Seen[_grid.Index(x, z)] && _data.Fooled[_grid.Index(x, z)];
 
+        // Tiles already looked round from, so a dig only costs what it opened.
+        readonly bool[] _looked;
+
         void Refresh()
         {
             for (int x = 0; x < _grid.Width; x++)
             for (int z = 0; z < _grid.Depth; z++)
-                if (_grid.IsConnectedToBase(x, z)) LookAround(x, z);
+            {
+                int i = _grid.Index(x, z);
+                if (_looked[i] || !_grid.IsConnectedToBase(x, z)) continue;
+
+                _looked[i] = true;
+                LookAround(x, z);
+            }
         }
 
         void LookAround(int cx, int cz)

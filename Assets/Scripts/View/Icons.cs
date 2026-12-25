@@ -30,6 +30,7 @@ namespace DK
                 case PlayerTool.BuildLibrary: return Shoot("library", 24f, 200f, Models.Lectern);
                 case PlayerTool.BuildWorkshop: return Shoot("workshop", 18f, 205f, Models.Anvil);
                 case PlayerTool.BuildGuardPost: return Shoot("guard", 6f, 196f, Models.IconGuard);
+                case PlayerTool.BuildBridge: return Shoot("bridge", 40f, 30f, Models.IconBridge);
                 case PlayerTool.WoodDoor: return Shoot("wood", 8f, 200f, Models.Leaf(DefenceKind.WoodDoor));
                 case PlayerTool.IronDoor: return Shoot("iron", 8f, 200f, Models.Leaf(DefenceKind.IronDoor));
                 case PlayerTool.SpikeTrap: return Shoot("spikes", 0f, 0f, Models.IconTrap(DefenceKind.SpikeTrap));

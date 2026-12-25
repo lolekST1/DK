@@ -22,9 +22,20 @@ namespace DK
 
         public int Version = CurrentVersion;
 
+        /// <summary>When it was written down, in a form that sorts. Empty until then.</summary>
+        public string SavedAt = "";
+
+        public MapPlan Map = new MapPlan();
+        public List<Find> Finds = new List<Find>();
+        public IncidentData Incident = new IncidentData();
+
         /// <summary>Seconds played, at whatever speed they were played.</summary>
         public float Elapsed;
         public Outcome Result;
+
+        public GameState() { }
+
+        public GameState(MapPlan map) => Map = map;
 
         public GridData Grid = new GridData();
         public ExplorationData Fog = new ExplorationData();
@@ -262,6 +273,9 @@ namespace DK
         public List<Wound> Wounds = new List<Wound>();
         public Vector2Int Gate, Goal;
         public float Pace = 1000f, Prayer, SwingTimer, DecisionCooldown;
+
+        /// <summary>No way out, so it goes for the heart instead.</summary>
+        public bool Cornered;
     }
 
     [Serializable]
@@ -270,6 +284,8 @@ namespace DK
         public bool Running;
         public List<HeroData> All = new List<HeroData>();
         public float RaidTimer;
+        /// <summary>How long they have been digging at a gate that was shut on them.</summary>
+        public float Digging;
         public bool GateOpened, LordSent, LordDefeated, HasNextWave;
         public int Repelled, Escaped, GoldStolen, GoldRecovered, WavesSent;
         public WavePlan NextWave = new WavePlan();

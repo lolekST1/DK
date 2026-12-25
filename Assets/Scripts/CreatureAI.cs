@@ -430,7 +430,7 @@ namespace DK
             if (_walker.Advance(dt)) return;
 
             // Somebody may have cleaned the tile out while it was on its way.
-            if (_larder.StockAt(_data.Meal) < 1)
+            if (_larder.StockAt(_data.Meal) < 1 || CurrentCell != _data.Meal)
             {
                 Rethink();
                 return;

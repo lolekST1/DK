@@ -265,9 +265,12 @@ namespace DK
         bool IsPortalConnected() => _grid.IsConnectedToBase(_rooms.PortalCell);
 
         /// <summary>Puts one creature on the portal tile. Public so tests do not have to wait.</summary>
-        public CreatureAI Spawn()
+        public CreatureAI Spawn() => Welcome(NextKind, _rooms.PortalCell);
+
+        /// <summary>Takes one in wherever it is, whether there is a bed for it or not.</summary>
+        public CreatureAI Welcome(CreatureKind kind, Vector2Int cell)
         {
-            var creature = Embody(null);
+            var creature = Embody(null, kind, cell);
             _creatures.Add(creature);
             _data.All.Add(creature.Store());
 
@@ -276,13 +279,13 @@ namespace DK
         }
 
         /// <summary>One off a save, or somebody new when there is none.</summary>
-        CreatureAI Embody(CreatureData saved)
+        CreatureAI Embody(CreatureData saved, CreatureKind kind = default, Vector2Int cell = default)
         {
             var root = new GameObject("Creature");
             root.transform.SetParent(_root, false);
 
             var creature = root.AddComponent<CreatureAI>();
-            creature.Configure(_grid, _rooms, _battlefield, NextKind, _rooms.PortalCell, _jobs, _larder, _defences,
+            creature.Configure(_grid, _rooms, _battlefield, kind, cell, _jobs, _larder, _defences,
                                _bare || saved != null ? null : new Soul(_data.Souls), saved);
             root.name = "Creature_" + creature.Id;
             return creature;

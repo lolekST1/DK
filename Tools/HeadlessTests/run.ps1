@@ -2,8 +2,8 @@
 # and Add-Type is a way to reach it.
 #   pwsh -NoProfile -File Tools/HeadlessTests/run.ps1
 # With -Robots N it plays N whole runs with every strategy instead, and prints how they went;
-# -Plan picks one strategy and -Minutes prints every minute of it; -Merciless is the top difficulty.
-param([int]$Robots = 0, [string]$Plan = '', [switch]$Minutes, [switch]$Merciless)
+# -Plan picks one strategy, -Map one of MapKind and -Minutes prints every minute of it; -Merciless is the top difficulty.
+param([int]$Robots = 0, [string]$Plan = '', [string]$Map = 'Hollow', [switch]$Minutes, [switch]$Merciless)
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path "$PSScriptRoot/../.."
 
@@ -15,5 +15,5 @@ $files = (Get-ChildItem "$PSScriptRoot/*.cs").FullName +
 
 Add-Type -Path $files -IgnoreWarnings -WarningAction SilentlyContinue
 if ($Merciless) { [RobotPlayer]::Merciless() }
-if ($Robots) { exit [TestHarness]::Robots($Robots, $Plan, $Minutes) }
+if ($Robots) { exit [TestHarness]::Robots($Robots, $Plan, $Minutes, $Map) }
 exit [TestHarness]::Main()

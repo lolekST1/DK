@@ -69,6 +69,13 @@ namespace DK
         {
             while (_data.PathIndex < _data.Path.Count)
             {
+                // The roof has come down since the route was laid.
+                if (!_grid.IsWalkable(_data.Path[_data.PathIndex]))
+                {
+                    Stop();
+                    return false;
+                }
+
                 var waypoint = _grid.CellToWorld(_data.Path[_data.PathIndex]);
                 var position = _transform.position;
                 var flatDelta = new Vector3(waypoint.x - position.x, 0f, waypoint.z - position.z);

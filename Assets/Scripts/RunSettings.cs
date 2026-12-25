@@ -1,82 +1,38 @@
 using UnityEngine;
-using static DK.Lang;
 
 namespace DK
 {
-    public enum Difficulty
-    {
-        Lazy,
-        Keeper,
-        Overlord,
-    }
-
     /// <summary>
     /// What the next run is played on. Static because a run starts by reloading the scene, and
     /// this is the one thing that has to survive that.
     /// </summary>
     public static class RunSettings
     {
-        public struct Entry
-        {
-            public string Name;
-            public string Blurb;
-            public float FirstRaidDelay;
-            public float RaidInterval;
-
-            /// <summary>Multiplies the health of everything that comes through the gate.</summary>
-            public float HeroStrength;
-            public float GoldChance;
-        }
-
         /// <summary>The map every run used before maps were random. Kept as the title backdrop.</summary>
         public const int ClassicSeed = 1337;
 
         public static Difficulty Difficulty = Difficulty.Keeper;
+        public static MapKind Map = MapKind.Hollow;
         public static int Seed = ClassicSeed;
 
         /// <summary>False on the first load, when the title screen should be up.</summary>
         public static bool Started;
 
-        public static Entry Current => Get(Difficulty);
+        /// <summary>A run to go on with, taken once by whoever builds the next scene.</summary>
+        public static GameState Loaded;
 
-        public static Entry Get(Difficulty difficulty)
+        public static GameState TakeState()
         {
-            switch (difficulty)
-            {
-                case Difficulty.Lazy:
-                    return new Entry
-                    {
-                        Name = T("Slothful", "Leniwy"),
-                        Blurb = T("Rich seams, late raids, frail heroes", "Bogate żyły, późne najazdy i wątli bohaterowie"),
-                        FirstRaidDelay = 90f,
-                        RaidInterval = 150f,
-                        HeroStrength = 0.75f,
-                        GoldChance = 0.13f,
-                    };
+            var state = Loaded;
+            Loaded = null;
+            if (state == null)
+                // Behind the title it is always the same quiet corner of the smallest map.
+                return new GameState(Started ? MapCatalog.Make(Map, Difficulty, Seed) : MapCatalog.Make(MapKind.Hollow, Difficulty.Keeper, ClassicSeed));
 
-                case Difficulty.Overlord:
-                    return new Entry
-                    {
-                        Name = T("Merciless", "Bezlitosny"),
-                        Blurb = T("Thin seams, and heroes who do not wait", "Ubogie żyły i bohaterowie, którzy nie każą na siebie czekać"),
-                        FirstRaidDelay = 45f,
-                        RaidInterval = 100f,
-                        HeroStrength = 1.25f,
-                        GoldChance = 0.085f,
-                    };
-
-                default:
-                    // The figures the game was balanced on.
-                    return new Entry
-                    {
-                        Name = T("Wicked", "Nikczemny"),
-                        Blurb = T("The dungeon as it was meant to be run", "Loch taki, jaki powinien być"),
-                        FirstRaidDelay = 60f,
-                        RaidInterval = 120f,
-                        HeroStrength = 1f,
-                        GoldChance = 0.10f,
-                    };
-            }
+            // So that playing it again means this one.
+            (Map, Difficulty, Seed) = (state.Map.Kind, state.Map.Difficulty, state.Map.Seed);
+            Started = true;
+            return state;
         }
 
         const string LanguageKey = "dk.polish";

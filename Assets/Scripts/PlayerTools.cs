@@ -25,6 +25,9 @@ namespace DK
         Heal,
         Rally,
         SummonImp,
+
+        /// <summary>After the spells only by number; the tool bar has it with the rooms.</summary>
+        BuildBridge,
     }
 
     /// <summary>
@@ -74,6 +77,7 @@ namespace DK
         {
             KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Alpha6, KeyCode.Alpha7,
             KeyCode.Alpha8, KeyCode.Alpha9, KeyCode.T, KeyCode.Y, KeyCode.G, KeyCode.H, KeyCode.Z, KeyCode.X, KeyCode.C, KeyCode.V,
+            KeyCode.B,
         };
 
         public event Action<PlayerTool> ToolChanged;
@@ -164,6 +168,7 @@ namespace DK
                 case PlayerTool.BuildLibrary: return RoomType.Library;
                 case PlayerTool.BuildWorkshop: return RoomType.Workshop;
                 case PlayerTool.BuildGuardPost: return RoomType.GuardPost;
+                case PlayerTool.BuildBridge: return RoomType.Bridge;
                 default: return RoomType.None;
             }
         }
@@ -173,7 +178,7 @@ namespace DK
             spell = tool == PlayerTool.Lightning ? Spell.Lightning
                   : tool == PlayerTool.Heal ? Spell.Heal
                   : tool == PlayerTool.Rally ? Spell.Rally : Spell.SummonImp;
-            return tool >= PlayerTool.Lightning;
+            return tool >= PlayerTool.Lightning && tool <= PlayerTool.SummonImp;
         }
 
         public static bool IsDefence(PlayerTool tool, out DefenceKind kind)
