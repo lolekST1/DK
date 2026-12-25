@@ -20,6 +20,6 @@ całe złoto ze swojej połowy (ok. 6. minuty) i staje. Test sprawdza teraz chwi
 Nieruszone: sprzedaż ostatniego wolnego pola więzienia zostawia strażnika bez miejsca; stwór zabity w chwili
 wcielenia może zadać jeszcze jeden cios; na części ziaren rywalowi przed końcem rozejmu brakuje złota na wypłatę.
 
-Sprawdzone: testy bez Unity razem z wojną, roboty na Dwóch Tronach (bierny 0 z 4, rozsądne plany po 3 z 4),
+Sprawdzone: testy bez Unity razem z wojną, roboty na Dwóch Tronach (bierny 0 z 4, rozsądne plany po 3 z 4, na Bezlitosnym 9 z 12),
 obie drogi kampanii, w buildzie WebGL ekran tytułowy, więzienie, wcielenie, rywal, mgła i oba zakończenia.
-Niesprawdzone: rywal na poziomach Leniwy i Bezlitosny, dźwięki, płynność na zwykłym laptopie, próba z żywymi graczami.
+Niesprawdzone: rywal na poziomie Leniwy, dźwięki, płynność na zwykłym laptopie, próba z żywymi graczami.
