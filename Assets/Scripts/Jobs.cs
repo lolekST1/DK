@@ -52,13 +52,14 @@ namespace DK
         {
             if (who.Level >= CreatureCatalog.MaxLevel) return false;
             if (!who.Train(dt)) return true;
+            if (!Wants(who)) return false;
 
             // A dungeon that cannot afford the level keeps the progress and the creature goes
             // off to do something else, so training stalls rather than being lost.
             if (_economy != null && !_economy.TrySpend(CreatureCatalog.GoldPerLevel)) return false;
 
             who.LevelUp();
-            return true;
+            return Wants(who);
         }
     }
 
@@ -199,7 +200,12 @@ namespace DK
         readonly RoomManager _rooms;
         float _work;
 
-        public Workshop(RoomManager rooms) => _rooms = rooms;
+        public Workshop(RoomManager rooms)
+        {
+            _rooms = rooms;
+            // Crates go with the floor they stood on.
+            rooms.RoomChanged += (_, _) => Parts = Mathf.Min(Parts, Capacity);
+        }
 
         public int Parts { get; private set; }
 

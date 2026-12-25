@@ -152,6 +152,10 @@ public static partial class TestHarness
         for (int i = 0; i < 100; i++) workshop.Craft(Workshop.SecondsPerPart);
         Check(workshop.Parts == Workshop.PartsPerTile && workshop.IsFull, "it stops when there is no floor left for crates");
         Check(workshop.TryUse(2) && !workshop.TryUse(2) && workshop.Parts == 1, "crates are used up");
+
+        var floor = world.Rooms.TilesOf(RoomType.Workshop)[0];
+        world.Rooms.Sell(floor.x, floor.y, out _);
+        Check(workshop.Parts == 0, "and go with the room when it is sold");
     }
 
     static void JobChecks()
@@ -191,6 +195,24 @@ public static partial class TestHarness
         Check(RunAll(20f, () => other.CurrentCell == new Vector2Int(15, 15), other) && other.State == CreatureState.Rallying,
             "a rallied creature comes and stays");
         Check(RunAll(CreatureAI.RallySeconds + 2f, () => other.State != CreatureState.Rallying, other), "for a while");
+
+        RunAll(20f, () => bones.CurrentJob == JobKind.Guard, bones);
+        Check(!bones.HasLair, "the boneguard has nowhere to sleep");
+        var bed = Furnish(world, RoomType.Lair, 1)[0];
+        RunAll(3f, () => false, bones);
+        Check(bones.HasLair && bones.HomeCell == bed && bones.CurrentJob == JobKind.Guard, "and takes a new lair without leaving the post");
+
+        // Enough for one level on top of the wages and not for two.
+        var gym = OpenWorld("Gym");
+        var ring = new GameObject("GymField").AddComponent<Battlefield>();
+        var board = new JobBoard(gym.Rooms, gym.Economy, new Research(), new Workshop(gym.Rooms));
+        Furnish(gym, RoomType.TrainingRoom, 1);
+        gym.Economy.TrySpend(gym.Economy.Gold);
+        board.WageBill = 60;
+        gym.Rooms.DepositAnywhere(60 + CreatureCatalog.GoldPerLevel + 10);
+        var brute = NewCreature(gym, ring, CreatureKind.Troll, gym.Grid.BaseCell, board);
+        RunAll(90f, () => false, brute);
+        Check(brute.Level == 1 && gym.Economy.Gold == 70, $"training leaves the wages alone (level {brute.Level}, {gym.Economy.Gold} gold)");
     }
 
     static void FeudChecks()

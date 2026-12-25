@@ -217,18 +217,19 @@ namespace DK
             float step = Mathf.Sin(_phase);
             float breathe = Mathf.Sin(DungeonLight.Clock * 2.1f + GetInstanceSeed());
 
+            // Remembered, because a blow that kills leaves nobody to have been aiming at.
+            var enemy = _creature != null ? _creature.Enemy : _hero != null ? _hero.Enemy : null;
+            if (enemy != null) _aim = enemy;
+
             int swings = _creature != null ? _creature.Swings : _hero != null ? _hero.Swings : 0;
             if (swings != _seenSwings)
             {
                 _seenSwings = swings;
                 _swing = 0f;
                 int reach = _creature != null ? _creature.Reach : _hero != null ? _hero.Reach : 1;
-                if (reach > 1 && _aim != null) Loosed?.Invoke(this, _aim.Position + Vector3.up * (_aim.IsStructure ? 0.8f : 0.4f));
+                // The cast is what lets Unity say that the body is gone.
+                if (reach > 1 && _aim as Object != null) Loosed?.Invoke(this, _aim.Position + Vector3.up * (_aim.IsStructure ? 0.8f : 0.4f));
             }
-
-            // Remembered, because a blow that kills leaves nobody to have been aiming at.
-            var enemy = _creature != null ? _creature.Enemy : _hero != null ? _hero.Enemy : null;
-            if (enemy != null) _aim = enemy;
 
             _swing = Mathf.Min(1f, _swing + dt * 2.6f);
             // Wind up for a third of it, then come down fast.

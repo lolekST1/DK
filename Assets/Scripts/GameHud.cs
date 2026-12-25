@@ -23,7 +23,7 @@ namespace DK
         static readonly ToolSpec[] Toolbar =
         {
             new ToolSpec { Tool = PlayerTool.Dig, Name = "Dig", Blurb = "Mark rock for the imps. Also your hand: left click lifts a creature, right click drops it or slaps it." },
-            new ToolSpec { Tool = PlayerTool.BuildTreasury, Name = "Treasury", Blurb = "Gold needs somewhere to lie." },
+            new ToolSpec { Tool = PlayerTool.BuildTreasury, Name = "Treasury", Blurb = "Gold needs somewhere to lie. Every four tiles draw a Drakeling." },
             new ToolSpec { Tool = PlayerTool.BuildLair, Name = "Lair", Blurb = "One creature moves in per tile, and mends its wounds there." },
             new ToolSpec { Tool = PlayerTool.BuildHatchery, Name = "Hatchery", Blurb = "Grubs to eat. Hungry creatures turn sour. Draws Shellbacks." },
             new ToolSpec { Tool = PlayerTool.BuildTrainingRoom, Name = "Training room", Blurb = "Creatures spend your gold here and come out stronger. Draws Brutes." },
@@ -32,7 +32,7 @@ namespace DK
             new ToolSpec { Tool = PlayerTool.BuildGuardPost, Name = "Guard post", Blurb = "Creatures stand watch here, so put it where heroes have to pass. Draws Boneguards." },
             new ToolSpec { Tool = PlayerTool.Sell, Name = "Sell", Blurb = "Tears out a room tile, a door or a trap for half of what it cost." },
             new ToolSpec { Tool = PlayerTool.WoodDoor, Name = "Wooden door", Blurb = "Holds heroes up in a corridor. Thieves pick the lock." },
-            new ToolSpec { Tool = PlayerTool.IronDoor, Name = "Iron door", Blurb = "Three times as stubborn, and no thief can open it. A sapper can." },
+            new ToolSpec { Tool = PlayerTool.IronDoor, Name = "Iron door", Blurb = "Three times as stubborn, with no lock to pick. Only a sapper gets through quickly." },
             new ToolSpec { Tool = PlayerTool.SpikeTrap, Name = "Spike trap", Blurb = "Hurts whoever steps on it, five times over, and then wants a fresh crate." },
             new ToolSpec { Tool = PlayerTool.FireTrap, Name = "Fire trap", Blurb = "Burns everybody close by at once. Best where they bunch up behind a door." },
             new ToolSpec { Tool = PlayerTool.Lightning, Name = "Lightning", Blurb = "Burns every hero near the spot." },
@@ -660,7 +660,7 @@ namespace DK
         {
             switch (kind)
             {
-                case HeroKind.Thief: return "After the vault. Picks wooden locks, and does not fight back.";
+                case HeroKind.Thief: return "After the vault. Picks wooden locks, and only fights whoever blocks the way out.";
                 case HeroKind.Lord: return "After the heart, and nothing else.";
                 case HeroKind.Archer: return "Shoots from afar. Get somebody close.";
                 case HeroKind.Priest: return "Heals the others. Kill first.";

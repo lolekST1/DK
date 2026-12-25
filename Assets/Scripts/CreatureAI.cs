@@ -277,7 +277,9 @@ namespace DK
             if (_feudTimer <= 0f)
             {
                 _feudTimer = 2f;
-                _feuding = HasLair && Near(HomeCell, other => other.Kind == _stats.Dislikes);
+                // Asking is what claims a free lair, and a creature at work never gets round to it.
+                var home = HomeCell;
+                _feuding = HasLair && Near(home, other => other.Kind == _stats.Dislikes);
 
                 // It moves out by itself if there is anywhere better. Whether there is comes
                 // down to the player having put lairs in more than one place.
@@ -529,7 +531,7 @@ namespace DK
         public void Rally(Vector2Int cell)
         {
             if (!IsAlive || State == CreatureState.Leaving || State == CreatureState.Held) return;
-            if (State == CreatureState.Fighting && _enemy != null && CanHit(_enemy)) return;
+            if (State == CreatureState.Fighting && _enemy != null && _enemy.IsAlive && CanHit(_enemy)) return;
             if (!_walker.SetPath(cell)) return;
 
             LeaveWork();

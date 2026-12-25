@@ -281,7 +281,7 @@ namespace DK
             var hud = Make<GameHud>("HUD");
             hud.Configure(this);
             Make<GameMenu>("Menu").Configure(this, hud);
-            if (RunSettings.Started && Tutorial.Wanted) Make<Tutorial>("Tutorial").Configure(this, hud);
+            if (RunSettings.Started) Make<Tutorial>("Tutorial").Configure(this, hud);
             StartCoroutine(WarmUp());
 
             // Behind the title the imps are already at work.

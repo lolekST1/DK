@@ -119,6 +119,11 @@ namespace DK
             HoverTarget = null;
             HoverActor = null;
 
+            // Ahead of the pointer check: the keys work with the cursor resting on the tool bar.
+            if (!GameHud.MenuOpen)
+                for (int i = 0; i < Keys.Length; i++)
+                    if (Input.GetKeyDown(Keys[i]) && !IsLocked((PlayerTool)i, out _)) SelectTool((PlayerTool)i);
+
             if (PointerOverUi != null && PointerOverUi())
             {
                 _dragPrimary = _dragSecondary = false;
@@ -130,9 +135,6 @@ namespace DK
             // and the tool would go on painting by itself.
             if (!Input.GetMouseButton(0)) _dragPrimary = false;
             if (!Input.GetMouseButton(1)) _dragSecondary = false;
-
-            for (int i = 0; i < Keys.Length; i++)
-                if (Input.GetKeyDown(Keys[i]) && !IsLocked((PlayerTool)i, out _)) SelectTool((PlayerTool)i);
 
             FindHover();
             ShowHover();
@@ -379,6 +381,7 @@ namespace DK
         /// <summary>Right-drag undoes the left: unmark while digging, tear out while building.</summary>
         void PaintSecondary()
         {
+            if (IsDefence(CurrentTool, out _) && _defences.At(_cell) == null) return;
             if (CurrentTool != PlayerTool.Dig) Sell();
             else if (!_grid.UnmarkForDigging(_cell.x, _cell.y)) _fog.SetFalseMark(_cell, false);
         }

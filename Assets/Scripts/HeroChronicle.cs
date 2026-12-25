@@ -69,7 +69,7 @@ namespace DK
             Name = kind == HeroKind.Lord ? HeroCatalog.NameOf(kind)
                  : Given[_random.Next(Given.Length)] + " " + Homes[_random.Next(Homes.Length)],
             Kind = kind,
-            Stubborn = _random.Next(3) == 0,
+            Stubborn = _random.Next(3) == 0 || kind == HeroKind.Lord,
         };
 
         /// <summary>Takes the next veteran off the list, or null.</summary>
