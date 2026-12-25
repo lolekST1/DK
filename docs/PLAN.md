@@ -1,6 +1,6 @@
 # Plan rozwoju gry
 
-Stan na 25.12.2026. Plan jest propozycją, żaden etap nie jest jeszcze zaczęty.
+Stan na 25.12.2026. Etap 1 jest zbudowany razem z obiema przebudowami i czeka na próbę z żywymi graczami. Pozostałe etapy nie są zaczęte.
 
 ## Cel
 

@@ -1,12 +1,14 @@
-# Dungeon Keeper–style Prototype
+# Grimburrow
 
-A vertical slice of the core Dungeon Keeper loop: mark rock for digging, imps path to it and
-dig it out, then haul what they mine back to a vault you had to build and pay for. A dungeon
-heart sits at the centre, lairs give your creatures somewhere to sleep and mend, and a portal sealed in the
-rock sends creatures once you dig your way to it — creatures that expect wages every payday and
-earn them by fighting off the heroes who come for your vault. Hold out through the raids and
-the Lord of the Land comes for the heart itself: kill him and the dungeon is yours, lose the
-heart and the run is over.
+A dungeon to run from the other side: mark rock for digging, imps dig it out and haul what they
+mine to a vault you had to build. Creatures come through a portal for a bed, a meal, a wage and
+the room they like best, and earn it by fighting off the heroes who come for your gold. A library
+works out what you cannot build yet, a workshop turns out doors and traps, and after ten raids
+the High Marshal comes for the heart itself: kill him and the dungeon is yours, lose the heart
+and the run is over. A map takes about half an hour.
+
+The game is inspired by the dungeon management games of the nineties. It uses none of their
+names, texts, pictures or sounds. The longer plan is in `docs/PLAN.md` (in Polish).
 
 ## Running it
 
@@ -31,11 +33,21 @@ the vault cannot cover it.
 | `1` | Dig tool (default). It is also the Hand of Evil: left click lifts a creature or an imp, right click drops it, or slaps it to make it hurry |
 | `2` | Build treasury — 50 gold a tile, holds 250 |
 | `3` | Build lair — 100 gold a tile, houses one creature |
-| `4` | Build training room — 120 gold a tile, plus 40 per level taken |
-| `5` | Sell tool — tears a room out for half its cost |
-| `6` | Lightning — burns heroes near the spot |
-| `7` | Heal — mends creatures near the spot |
-| `8` | Summon imp — each one costs more than the last |
+| `4` | Build hatchery — 60 gold a tile, grows three grubs |
+| `5` | Build training room — 120 gold a tile, plus 40 per level taken |
+| `6` | Build library — 90 gold a tile, one creature studies per tile |
+| `7` | Build workshop — 100 gold a tile, keeps three crates |
+| `8` | Build guard post — 40 gold a tile |
+| `9` | Sell tool — tears out a room, a door or a trap for half its cost |
+| `T` `Y` | Wooden door, iron door — in a corridor, for gold and crates |
+| `G` `H` | Spike trap, fire trap — for gold and crates |
+| `Z` | Lightning — burns heroes near the spot |
+| `X` | Heal — mends creatures near the spot |
+| `C` | Rally — creatures drop everything and gather at a banner |
+| `V` | Summon imp — each one costs more than the last |
+| Click a dark button | Have the library study that tool next |
+| Rest the cursor on anybody | Who they are, what they are doing and what bothers them |
+| `Tab` | Speed: one, two, three |
 | Left mouse (hold to paint) | Apply the selected tool |
 | Right mouse (hold to paint) | Undo it: unmark while digging, sell while building |
 | WASD, arrow keys, or screen edge | Pan the camera |
@@ -60,11 +72,16 @@ so the heart fills up fast and you have to spend your opening 100 gold on a trea
 have nowhere to store just stay on the floor until you build one. Build a lair and the portal can
 send another creature to fill it; imps do not sleep and never take one.
 
-The portal works through its roster in turn — a fly, a beetle, a troll, and round again. A fly
-is cheap and reaches a fight while the others are still crossing the map; a troll costs three
-times as much, holds a corridor, and sleeps through a good deal of the run. The rotation is
-fixed rather than random, so a garrison is something you can plan and a raid is something you
-can reproduce.
+The portal does not send whoever is next in a list. Each kind comes for a room, and the more of
+it there is the more of them it draws: grubs bring Shellbacks, a training room Brutes, a library
+Scribes, a workshop Tinkers, a guard post Boneguards and a big treasury a Drakeling. Wraiths come
+for the heroes you have already killed. Gnats need only a bed and fill whatever is left. So the
+garrison is something you lay out on the floor. Each kind also has another it cannot sleep next
+to, and looks for a quieter lair before it loses its temper.
+
+Every creature has a name, one quirk that pulls both ways, and a memory of what it has fought.
+
+A seam of gems never runs out, but it lies in the far corner of the map.
 
 The portal sits in a sealed cavern three quarters of the way across the map. Dig a route to it
 and creatures start arriving — but only while a lair is standing empty, so housing is a real
@@ -74,7 +91,7 @@ back out through the portal. The HUD says what the portal is waiting for and wha
 
 ## WebGL build
 
-Menu: **Dungeon Keeper Prototype → Build WebGL**, which writes to `Builds/WebGL/`.
+Menu: **Grimburrow → Build WebGL**, which writes to `Builds/WebGL/`.
 
 Headless equivalent:
 
@@ -101,41 +118,51 @@ Assets/Scripts/
   RoomManager.cs      Rooms on top of terrain: heart, vault gold, lair ownership
   RoomCatalog.cs      Cost / capacity / colour per room type — the whole economy balance
   LooseGold.cs        Gold dropped on the floor: piles, per-pile claims, pickup
-  RoomType.cs         None / DungeonHeart / Treasury / Lair / TrainingRoom / Portal / HeroGate
+  RoomType.cs         Every room there is; the shaders and the map use the numbers
   DungeonHeart.cs     The thing there is to lose: health and destruction
   GameDirector.cs     Watches for the two endings and stops the world
   Battlefield.cs      Combatant roster and "who is near enough to hit"
   HeroManager.cs      Hero gate: raid clock, roster, loot stolen and recovered
+  HeroChronicle.cs    Who got away, what they learned, and who is in the next raid
   HeroAI.cs           Advancing → Fighting → Escaping, and robbing a vault tile
-  HeroCatalog.cs      Health, damage, loot and intent per hero kind — knight and Lord
+  HeroCatalog.cs      Health, damage, loot and intent per hero kind
   CreatureManager.cs  Portal roster: arrivals, payday, departures
-  CreatureAI.cs       Idle → GoingToLair → Sleeping / Wandering / Fighting / Leaving
+  CreatureAI.cs       What a creature needs and when it stops: sleep, food, fights, leaving
+  Jobs.cs             What it does otherwise: train, study, build crates, stand watch
+  Soul.cs             Name, quirk and memories of one creature
+  Larder.cs           Grubs per hatchery tile
+  Research.cs         What the library knows, and what is locked behind what
+  Defences.cs         Doors and traps: price, placing, what they do to heroes
   CreatureCatalog.cs  Wage, fatigue, patience and healing per creature — the creature balance
   Pathfinder.cs       4-directional A* over the tile array
   GridWalker.cs       Path following and turning, shared by everything that walks
   ImpAI.cs            Idle → MoveToTarget → Digging → HaulGold → ReturnToBase, one per imp
   EvilHand.cs         What the player is holding, and what a slap or a drop does
   Exploration.cs      Which tiles have been seen
-  Spellbook.cs        Lightning, heal, summon imp: price, cooldown, effect
+  Spellbook.cs        Lightning, heal, rally, summon imp: price, cooldown, effect
+  GameClock.cs        The one place that sets the timescale: speed, pause, end
   RunSettings.cs      Seed and difficulty, kept across the scene reload that starts a run
-  PlayerTools.cs      Mouse picking and the eight tools
+  PlayerTools.cs      Mouse picking and the tools
   CameraRig.cs        45° rig: pan, zoom, free rotation, clamped to the grid
   ResourceManager.cs  Economy facade over the vaults: spend, bank, lifetime tallies
   GameHud.cs          Runtime-built Canvas: purse, tool bar, map, status line, messages
-  TileState.cs        Rock / Dug / GoldSeam
+  TileState.cs        Rock / Dug / GoldSeam / GemSeam
 Assets/Scripts/View/  Everything seen and heard. Reads the rules above, never the reverse
   RockView.cs         The rock as a few dozen chunk meshes, rebuilt where somebody dug
   DungeonLight.cs     Map, room and torch-light textures every shader reads; moving lights
   DetailTextures.cs   Stone height, cracks and grain, generated once
   Sculpt.cs           Turns balls, limbs and boxes into one smooth mesh
-  Models.cs           Every creature, prop and icon, described with Sculpt
+  Models.cs, ModelsRoster.cs  Every creature, prop and icon, described with Sculpt
   ActorView.cs        A body for an imp, creature or hero: walk, swing, die
   RoomView.cs         Torches, room furniture, gold piles, the portal and the gate
+  DefenceView.cs      Doors that sink for those who live here, traps that go off
+  Missile.cs          Arrows and fire in flight
   HandView.cs         The Hand itself
   Stagehand.cs        Turns game events into sparks, sounds, shakes and health bars
   Fx.cs               Pooled particles
   Soundscape.cs       Every sound, synthesised at startup
   GameMenu.cs         Title, pause and end of run
+  Tutorial.cs         Advice on the first map, one step at a time
   MiniMap.cs, Icons.cs, UiKit.cs
 Assets/Resources/     Shaders and the two fonts (SIL Open Font License)
 Assets/WebGLTemplates/DK/  The page around the WebGL build
@@ -143,7 +170,7 @@ Assets/Editor/
   ProjectAutoSetup.cs Text serialization, URP asset, scene in build settings
   BuildWebGL.cs       WebGL build entry point
 Assets/Settings/      URP pipeline and renderer assets, created on first Editor load
-Tools/HeadlessTests/  Unity-free smoke test of the dig loop
+Tools/HeadlessTests/  Unity-free checks of the rules, and robots that play whole maps
 ```
 
 ### Training
@@ -163,26 +190,37 @@ larger one.
 A hero gate sits sealed in the opposite corner from the portal. Dig through to it and raids
 start after a grace period, alternating between two problems. A **knight** walks in, makes for
 the nearest vault tile with gold on it, takes what it can carry and fights whatever meets him.
-A **thief** is quicker than anything you can house except a fly, carries far more, and will not
+A **thief** is quicker than anything you can house except a Gnat, carries far more, and will not
 turn and fight even when hit — it has to be cut off rather than answered. A dungeon that only
 solves one of them loses to the other.
 
 Creatures answer a raid from anywhere in the dungeon, breaking off whatever they were doing and
-waking up for it if they were asleep. One beetle loses to a knight but leaves it under half
+waking up for it if they were asleep. One Shellback loses to a knight but leaves it under half
 health, so the second one there finishes it. Kill a knight before it reaches the gate and the
 loot falls on the floor for the imps to carry home; let it out and the gold is gone.
 
-Survive five of those and the sixth wave is the **Lord of the Land**, who walks past the vault
-and swings at the dungeon heart instead. Kill him and you have won; let the heart fall and the
-run ends there. He is balanced against the whole garrison, because that is who turns up: what
-a crowd of *N* can land on him before he kills them all goes up with *N* squared, so the fight
-is decided by how many creatures the dungeon housed and paid for. Four or five lose the heart.
-Six or seven hold it and bury two to four of their own. A full roster of ten walks away without
-a loss. The HUD counts his health down while he is on the map.
+The first two raids teach one of those each. After that they come as companies: archers have to be
+reached, a priest has to die first, a wizard punishes a crowd, and a sapper takes traps apart and
+walks through doors. The faces over the map show who is next once the scouts have seen them.
+
+Heroes remember. Whoever gets out comes back stronger and armed against the kind of creature that
+hurt them most, so a garrison of one kind gets worse at its job with every survivor. Gold carried
+home is talked about, and every 200 brings another thief along.
+
+After ten raids comes the **High Marshal** with a bodyguard. He walks past the vault and swings at
+the heart. Kill him and you have won; let the heart fall and the run ends there. The HUD counts
+his health down while he is on the map.
+
+### Robots
+
+`Tools/HeadlessTests/run.ps1` runs the checks and then lets a robot play whole maps with several
+plans. A dungeon that does nothing has to lose, so does a crowd with nothing behind it, and at
+least two of three sensible plans have to win. `-Robots 3 -Plan turtle` plays one plan on three maps
+and prints how it went; add `-Merciless` for the hard setting.
 
 Wounds only close in a lair. A creature that comes out of a fight badly hurt goes to bed
 unprompted and sleeps itself whole, which is what the quiet between raids is for — and a
-dungeon with no lairs keeps every scratch it takes until the Lord arrives to collect.
+dungeon with no lairs keeps every scratch it takes until the High Marshal arrives to collect.
 
 ## Design notes
 
@@ -236,11 +274,18 @@ you can build on it. Here every dug tile is immediately yours. That drops a whol
 a second ownership overlay for something the prototype does not yet use — worth revisiting if
 enemy keepers ever turn up, because contested ground is the only thing claiming is really for.
 
-**Creatures are a cost, not a reward.** A portal creature does no work: it sleeps, wanders and
-takes wages. That is deliberate — the dig loop already produces gold, and what the game was
-missing was somewhere for that gold to have to go. Arrivals are gated on a dug route to the
-portal and on a free lair, so every creature is something the dungeon earned and then has to
-keep affording.
+**Creatures cost first and pay later.** Each wants a bed, a meal and a wage before it does
+anything, and what it does depends on the rooms: with no library a Scribe is a mouth to feed.
+Arrivals are gated on a dug route to the portal and on a free lair, so every creature is something
+the dungeon earned and then has to keep affording.
+
+**Work is not a state of the creature.** `CreatureAI` knows how to walk to a room, stand in it and
+stop for heroes, food and sleep. What happens there is a `Job`. A new kind of work is a new one of
+those, and the creature never hears about it.
+
+**Everything has somebody it does not work on.** A thief picks a wooden lock, a sapper takes traps
+apart, a wizard makes a crowd the wrong answer. There is one library and a list longer than a map
+has time for, so what to read first is a real question.
 
 **Lairs are for creatures only.** They used to be shared with the imps, on the theory that
 housing should be a budget spent between faster digging and more tenants. In practice a crew of
@@ -256,10 +301,10 @@ defenders a keeper housed, the faster he killed them. Switching targets inside a
 carries the clock over; only stepping into a fight restarts it. Dead creatures also kept
 swinging until the manager cleared the body a frame later — long enough not to matter in play,
 but every last-stand figure in the test harness had been measured against defenders that fought
-on after they died, which is why the shipped Lord read as unbeatable and tested as trivial.
+on after they died, which is why the first Lord read as unbeatable and tested as trivial.
 
 **Wounds close in a lair, and nowhere else.** Nothing healed before, so damage was permanent
-and a garrison was ground down over the five knight waves with no way back — the last stand was
+and a garrison was ground down over the raids with no way back — the last stand was
 fought by whatever was left rather than by what the player had paid for. A creature below half
 health now goes to bed unprompted and sleeps until it is whole. It is the lair's second job,
 and it gives the gap between raids something to be for.
