@@ -60,6 +60,9 @@ namespace DK
             foreach (var creature in game.Creatures.Creatures) Embody(creature);
             foreach (var hero in game.Heroes.Heroes) Embody(hero);
 
+            foreach (var captive in game.Dungeon.Prison.Captives) Embody(captive);
+            game.Dungeon.Prison.Changed += OnCaptive;
+
             BuildBars();
         }
 
@@ -69,6 +72,7 @@ namespace DK
             ActorView.Loosed -= OnLoosed;
             Destroy(_bars);
             Destroy(_barMaterial);
+            Destroy(_iron);
         }
 
         Vector3 At(int x, int z) => _game.Grid.CellToWorld(x, z);
@@ -163,7 +167,40 @@ namespace DK
 
         ActorView Embody(HeroAI hero) => ActorView.Create(hero, Models.Of(hero.Kind), transform, _fx, Color.clear);
 
-        ActorView Embody(CreatureAI creature) => ActorView.Create(creature, Models.Of(creature.Kind), transform, _fx, Color.clear);
+        ActorView Embody(CreatureAI creature) => ActorView.Create(creature, Models.Of(creature.Kind, creature.Was), transform, _fx,
+            creature.Kind == CreatureKind.Turncoat ? new Color(1.3f, 0.16f, 0.12f, 0.38f) : Color.clear);
+
+        readonly Dictionary<Captive, CaptiveBody> _captives = new Dictionary<Captive, CaptiveBody>();
+
+        void Embody(Captive captive)
+        {
+            var body = new GameObject("Captive").AddComponent<CaptiveBody>();
+            body.transform.SetParent(transform, false);
+            body.transform.SetPositionAndRotation(At(captive.Cell.x, captive.Cell.y), Quaternion.Euler(0f, 180f, 0f));
+            body.Captive = captive;
+            _captives[captive] = body;
+            ActorView.Create(body, Models.Of(captive.Who.Kind), transform, _fx, new Color(0.35f, 0.36f, 0.45f, 0.35f));
+
+            var cage = body.gameObject;
+            cage.AddComponent<MeshFilter>().sharedMesh = Models.Cage;
+            cage.AddComponent<MeshRenderer>().sharedMaterial = _iron != null ? _iron : _iron = new Material(Resources.Load<Shader>("Shaders/DKEntity"));
+        }
+
+        Material _iron;
+
+        void OnCaptive(Captive captive, Fate fate)
+        {
+            var at = At(captive.Cell.x, captive.Cell.y);
+            if (fate == Fate.Taken) Embody(captive);
+            else if (_captives.TryGetValue(captive, out var body))
+            {
+                _captives.Remove(captive);
+                Destroy(body.gameObject);
+            }
+
+            _fx.Burst(FxKind.Dust, at, 7, new Color(0.34f, 0.31f, 0.30f, 0.5f), 1.1f, 0.3f, 0.8f, 0.05f, 0.3f);
+            _sound.Play(fate == Fate.Ransomed ? Sfx.Coins : Sfx.Clash, at, 0.8f);
+        }
 
         void OnRaid(HeroAI hero)
         {
@@ -367,6 +404,12 @@ namespace DK
             _t.Add(n); _t.Add(n + 1); _t.Add(n + 2);
             _t.Add(n); _t.Add(n + 2); _t.Add(n + 3);
         }
+    }
+
+    /// <summary>Somebody in a cell, for the body to follow: there is no AI in there, only a line on a list.</summary>
+    public class CaptiveBody : MonoBehaviour
+    {
+        public Captive Captive;
     }
 
     /// <summary>The standard creatures are called to. Stands as long as they will.</summary>

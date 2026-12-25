@@ -9,6 +9,7 @@ public static partial class TestHarness
     static void StageFourChecks()
     {
         PrisonChecks();
+        PossessionChecks();
     }
 
     /// <summary>A quiet dungeon with a prison of this many tiles beside the heart, and nobody coming.</summary>
@@ -113,6 +114,50 @@ public static partial class TestHarness
         var cell = robot.Dungeon.Prison.Captives[0].Cell;
         robot.Dungeon.Rooms.Sell(cell.x, cell.y);
         Check(robot.Dungeon.Prison.Captives.Count == 0 && robot.Heroes.HeroCount == 1, "a prison sold with somebody in it lets them go");
+    }
+
+    static void PossessionChecks()
+    {
+        var robot = WithPrison(1, out _);
+        var dungeon = robot.Dungeon;
+        var inside = dungeon.Possession;
+        var beetle = robot.Creatures.Welcome(CreatureKind.Beetle, dungeon.Grid.BaseCell);
+        int gold = robot.Economy.Gold;
+        Check(inside.Enter(beetle) && beetle.State == CreatureState.Possessed, "the player climbs into a creature");
+        RunFor(robot, 10f);
+        Check(Mathf.Abs(gold - robot.Economy.Gold - 10f * Possession.GoldPerSecond) <= 1f, "and pays for every second of it");
+        Check(!beetle.CanBeGrabbed && beetle.CurrentCell == dungeon.Grid.BaseCell, "it does nothing by itself meanwhile");
+        beetle.Rally(dungeon.Grid.BaseCell + new Vector2Int(2, 0));
+        Check(beetle.State == CreatureState.Possessed, "and hears no orders");
+
+        for (int i = 0; i < 400; i++) beetle.Steer(new Vector2(0.3f, 1f), 40f, 0.1f);
+        Check(dungeon.Grid.IsWalkable(beetle.CurrentCell) && beetle.CurrentCell != dungeon.Grid.BaseCell, "it walks where it is steered, and not through walls");
+
+        // Its own blow against the player's, on two heroes just alike.
+        var hero = Raider(robot, beetle.CurrentCell);
+        int before = hero.Health;
+        Check(beetle.StrikeAhead(Possession.Force) && before - hero.Health == Mathf.RoundToInt(beetle.Damage * Possession.Force), "a blow with the player behind it lands harder");
+        Check(!beetle.StrikeAhead(Possession.Force), "but no more often");
+
+        var twin = Reloaded(robot);
+        Check(!twin.Dungeon.Possession.IsActive && twin.Creatures.Creatures[0].State == CreatureState.Idle, "a loaded game starts outside");
+
+        beetle.TakeDamage(10000, hero);
+        RunFor(robot, 0.2f);
+        Check(!inside.IsActive, "the player is thrown out when it dies");
+
+        var fly = robot.Creatures.Welcome(CreatureKind.Fly, dungeon.Grid.BaseCell);
+        inside.Enter(fly);
+        robot.Economy.TrySpend(robot.Economy.Gold - 5);
+        RunFor(robot, 4f);
+        Check(!inside.IsActive && fly.State != CreatureState.Possessed, "or when the gold runs out");
+        Check(!inside.Enter(fly), "and does not get in without any");
+    }
+
+    static HeroAI Raider(RobotPlayer robot, Vector2Int cell)
+    {
+        robot.Heroes.Wake(cell, HeroKind.Knight);
+        return robot.Heroes.Heroes[robot.Heroes.HeroCount - 1];
     }
 
     static bool Exists(this IReadOnlyList<HeroRecord> list, string name)

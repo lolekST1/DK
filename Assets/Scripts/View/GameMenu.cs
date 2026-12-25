@@ -48,6 +48,7 @@ namespace DK
 
             // Escape backs out of one thing at a time: the tool first, then the game.
             if (_page != null) Close();
+            else if (_game.Dungeon.Possession.IsActive) _game.Dungeon.Possession.Leave();
             else if (_game.Tools.CurrentTool != PlayerTool.Dig) _game.Tools.SelectTool(PlayerTool.Dig);
             else Pause();
         }

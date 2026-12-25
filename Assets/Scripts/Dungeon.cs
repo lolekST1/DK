@@ -31,6 +31,7 @@ namespace DK
         public readonly GameDirector Director;
         public readonly EvilHand Hand;
         public readonly Spellbook Spells;
+        public readonly Possession Possession;
 
         readonly Transform _root;
         readonly List<ImpAI> _imps = new List<ImpAI>();
@@ -134,6 +135,8 @@ namespace DK
             Hand = new EvilHand(Grid, state.Held);
             Spells = Make<Spellbook>("Spellbook");
             Spells.Configure(Grid, Economy, Heroes, Creatures, Fog, () => _imps.Count, SummonImp, Research, state.Spells);
+            Possession = Make<Possession>("Possession");
+            Possession.Configure(Economy);
             Incidents = Make<Incidents>("Incidents");
             if (plan.Incidents)
                 Incidents.Configure(Grid, Rooms, Spillage, Economy, Creatures, Heroes, Research, Workshop, Defences, IsOccupied, plan.Seed, state.Incident);

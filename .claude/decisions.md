@@ -41,3 +41,10 @@ data | decyzja | uzasadnienie | jak cofnąć
 2026-12-25 | Dowódcy nie da się przekupić listem z powierzchni | 120 sztuk złota zastępowało walkę z nim | `CanBeBetrayed` i `Betray` w `HeroManager.cs`
 2026-12-25 | Na ekranie zdobyczy widać 12 najlepszych stworów | więcej się nie mieści, a słabszych i tak nikt nie zabiera | `shown` w `CampaignPages.cs`
 2026-12-25 | W Bezsłonecznej Sztolni odkopanie komnaty ściąga szturm | samo kopanie w ciemności nie stawiało przed wyborem | `Loud` w `Lands.cs`
+2026-12-25 | Gra jest publikowana na GitHub Pages z gałęzi `gh-pages` | gotowy build nie musi leżeć w historii `main` | wyłączyć Pages w ustawieniach repo i usunąć gałąź
+2026-12-25 | Więzienie mieści o jednego jeńca mniej, niż ma pól | strażnik musi mieć gdzie stanąć, inaczej nikt by jeńców nie przekonywał | `Capacity` w `Prison.cs`
+2026-12-25 | Przeciągnięcie jeńca wymaga wolnego legowiska, a nie miejsca w limicie portalu | przy pełnym limicie nikt nigdy nie zmieniał strony | `HasWork` w `Prison.cs`
+2026-12-25 | Okup to 60 szt. złota za poziom, a sprzedany bohater wraca z najazdem | szybkie złoto ma mieć cenę | `RansomPerLevel` w `Prison.cs`
+2026-12-25 | Więzienie nie wymaga badań, a dowódców nie da się uwięzić | pierwszy najazd ma już stawiać przed wyborem, a finał nie może skończyć się w celi | `RoomCatalog.cs`, `TryTake` w `Prison.cs`
+2026-12-25 | Wcielenie to narzędzie, a nie zaklęcie z biblioteki | ma być dostępne od pierwszego stwora, a ceną jest 2 szt. złota na sekundę i brak rozkazów | `Possession.cs`
+2026-12-25 | Cios zadany z wnętrza stwora jest mocniejszy o połowę | bez premii wcielenie byłoby samą stratą złota i czasu | `Force` w `Possession.cs`

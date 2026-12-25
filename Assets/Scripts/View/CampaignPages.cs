@@ -140,8 +140,8 @@ namespace DK
             var friend = campaign.Companion;
             if (friend != null)
             {
-                Picture(panel, Icons.Of(Models.Of(friend.Kind)), TopLeft, new Vector2(20f, -52f), 84f);
-                Say(friend.Soul.Name + "\n<color=#bdab99>" + CreatureCatalog.NameOf(friend.Kind) + LevelOf(friend.Level) + "</color>", 112f, 60f, 260f, 70f, 23f, UiKit.Bone);
+                Picture(panel, Icons.Of(Models.Of(friend.Kind, friend.Was)), TopLeft, new Vector2(20f, -52f), 84f);
+                Say(friend.Soul.Name + "\n<color=#bdab99>" + CreatureCatalog.NameOf(friend.Kind, friend.Was) + LevelOf(friend.Level) + "</color>", 112f, 60f, 260f, 70f, 23f, UiKit.Bone);
             }
             else Say(T("Only your imps", "Tylko chochliki"), 26f, 60f, 330f, 34f, 23f, UiKit.Ash);
 
@@ -217,12 +217,12 @@ namespace DK
                 int row = i / PerRow, inRow = Mathf.Min(PerRow, shown - row * PerRow);
                 var rect = UiKit.Rect(_page, who.Soul.Name, Middle, new Vector2((i % PerRow - (inRow - 1) * 0.5f) * 262f, 240f - row * 178f), new Vector2(250f, 166f));
                 UiKit.Button(rect, null, 0f, () => ShowSpoils(index, upgrade)).Tint = i == creature ? Chosen : Color.white;
-                Picture(rect, Icons.Of(Models.Of(who.Kind)), new Vector2(0.5f, 1f), new Vector2(0f, -8f), 88f);
+                Picture(rect, Icons.Of(Models.Of(who.Kind, who.Was)), new Vector2(0.5f, 1f), new Vector2(0f, -8f), 88f);
                 var name = UiKit.Label(UiKit.Rect(rect, "Name", new Vector2(0.5f, 0f), new Vector2(0f, 38f), new Vector2(230f, 32f)), who.Soul.Name, 23f, UiKit.Gold, TextAlignmentOptions.Center, true);
                 name.textWrappingMode = TextWrappingModes.NoWrap;
                 name.overflowMode = TextOverflowModes.Ellipsis;
                 UiKit.Label(UiKit.Rect(rect, "What", new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(230f, 28f)),
-                            CreatureCatalog.NameOf(who.Kind) + LevelOf(who.Level), 20f, UiKit.Bone, TextAlignmentOptions.Center);
+                            CreatureCatalog.NameOf(who.Kind, who.Was) + LevelOf(who.Level), 20f, UiKit.Bone, TextAlignmentOptions.Center);
             }
 
             if (shown == 0) Line(T("Nobody is left to come along.", "Nie ma już nikogo, kto mógłby wyruszyć w drogę."), 28f, new Vector2(0f, 200f), UiKit.Ash);

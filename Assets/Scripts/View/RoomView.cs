@@ -236,6 +236,9 @@ namespace DK
                 case RoomType.GuardPost:
                     _props[x, z] = Put(Models.Banner, _material, at + new Vector3(0.30f, 0f, 0.30f), 200f);
                     break;
+                case RoomType.Prison:
+                    _props[x, z] = Put(Models.Shackles, _material, at + new Vector3(0.36f, 0f, 0.36f), 225f);
+                    break;
                 default:
                     return;
             }

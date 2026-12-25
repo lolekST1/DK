@@ -375,6 +375,8 @@ namespace DK
 
         public static string NameOf(CreatureKind kind) => Get(kind).Name;
 
+        public static string NameOf(CreatureKind kind, HeroKind was) => (kind == CreatureKind.Turncoat ? Turned(was) : Get(kind)).Name;
+
         public static int WageOf(CreatureKind kind) => Get(kind).Wage;
     }
 }

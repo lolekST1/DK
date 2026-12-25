@@ -113,7 +113,7 @@ namespace DK
 
             foreach (var view in ActorView.All)
             {
-                if (view.Source == null) continue;
+                if (view.Source == null || view.Source is CaptiveBody) continue;
                 bool hero = view.Source is HeroAI, imp = view.Source is ImpAI;
                 if (hero && !blink) continue;
 
@@ -154,6 +154,7 @@ namespace DK
                 case RoomType.Portal: return new Color32(168, 78, 240, 255);
                 case RoomType.HeroGate: return new Color32(90, 160, 240, 255);
                 case RoomType.Bridge: return new Color32(150, 104, 62, 255);
+                case RoomType.Prison: return new Color32(104, 88, 128, 255);
                 default: return Floor;
             }
         }

@@ -28,6 +28,8 @@ namespace DK
 
         /// <summary>After the spells only by number; the tool bar has it with the rooms.</summary>
         BuildBridge,
+        BuildPrison,
+        Possess,
     }
 
     /// <summary>
@@ -77,10 +79,14 @@ namespace DK
         {
             KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Alpha6, KeyCode.Alpha7,
             KeyCode.Alpha8, KeyCode.Alpha9, KeyCode.T, KeyCode.Y, KeyCode.G, KeyCode.H, KeyCode.Z, KeyCode.X, KeyCode.C, KeyCode.V,
-            KeyCode.B,
+            KeyCode.B, KeyCode.N, KeyCode.F,
         };
 
         public MapPlan Plan { private get; set; }
+
+        public Prison Prison { private get; set; }
+
+        public Possession Possession { private get; set; }
 
         public event Action<PlayerTool> ToolChanged;
 
@@ -125,6 +131,14 @@ namespace DK
             HoverRefusal = null;
             HoverTarget = null;
             HoverActor = null;
+
+            // From inside there is nothing to point at.
+            if (Possession.IsActive)
+            {
+                _dragPrimary = _dragSecondary = false;
+                _light.SetHover(default, 0f, false, Color.clear);
+                return;
+            }
 
             // Ahead of the pointer check: the keys work with the cursor resting on the tool bar.
             if (!GameHud.MenuOpen)
@@ -171,6 +185,7 @@ namespace DK
                 case PlayerTool.BuildWorkshop: return RoomType.Workshop;
                 case PlayerTool.BuildGuardPost: return RoomType.GuardPost;
                 case PlayerTool.BuildBridge: return RoomType.Bridge;
+                case PlayerTool.BuildPrison: return RoomType.Prison;
                 default: return RoomType.None;
             }
         }
@@ -227,7 +242,7 @@ namespace DK
             if (!HasHover) return;
 
             HoverActor = ActorUnder(ray, false);
-            if (CurrentTool == PlayerTool.Dig || !Hand.IsEmpty) HoverTarget = ActorUnder(ray, true)?.Source as IGrabbable;
+            if (CurrentTool == PlayerTool.Dig || CurrentTool == PlayerTool.Possess || !Hand.IsEmpty) HoverTarget = ActorUnder(ray, true)?.Source as IGrabbable;
         }
 
         bool TryPick(Ray ray, Plane plane, out Vector2Int cell, out Vector3 point)
@@ -279,6 +294,17 @@ namespace DK
                 return;
             }
 
+            if (CurrentTool == PlayerTool.Possess)
+            {
+                bool willing = Possession.CanEnter(HoverTarget as CreatureAI);
+                if (!willing)
+                    HoverRefusal = HoverTarget is CreatureAI
+                        ? T("it takes " + Possession.LeastGold + " gold to begin with", "na początek potrzeba " + Possession.LeastGold + " szt. złota")
+                        : T("point at one of your creatures", "wskaż jednego ze swoich stworów");
+                _light.SetHover(willing ? ((Component)HoverTarget).transform.position : centre, 0.42f, true, willing ? SummonColour : BlockedColour);
+                return;
+            }
+
             if (HoverTarget != null)
             {
                 _light.SetHover(((Component)HoverTarget).transform.position, 0.40f, true, BuildColour);
@@ -307,7 +333,7 @@ namespace DK
                     return _light.LooksSolid(_cell.x, _cell.y) ? DigColour : FloorColour;
 
                 case PlayerTool.Sell:
-                    if (_defences.At(_cell) != null || _rooms.CanSell(_cell.x, _cell.y)) return SellColour;
+                    if (Prison.CaptiveAt(_cell) != null || _defences.At(_cell) != null || _rooms.CanSell(_cell.x, _cell.y)) return SellColour;
                     HoverRefusal = T("nothing to sell here", "nie ma tu nic na sprzedaż");
                     return BlockedColour;
 
@@ -339,6 +365,12 @@ namespace DK
         /// <summary>One-shot uses of the left button. False when it should paint instead.</summary>
         bool PressPrimary()
         {
+            if (CurrentTool == PlayerTool.Possess && Hand.IsEmpty)
+            {
+                if (Possession.Enter(HoverTarget as CreatureAI)) SelectTool(PlayerTool.Dig);
+                return true;
+            }
+
             // Another one first, if there is room in the fist; otherwise let go.
             if (HoverTarget != null && Hand.TryGrab(HoverTarget)) return true;
 
@@ -347,6 +379,9 @@ namespace DK
                 Hand.TryDrop(_cell);
                 return true;
             }
+
+            // One to a click, or a drag would ransom them and then sell the floor they sat on.
+            if (CurrentTool == PlayerTool.Sell && Prison.Ransom(_cell)) return true;
 
             if (!IsSpell(CurrentTool, out var spell)) return false;
 
@@ -362,9 +397,9 @@ namespace DK
                 return true;
             }
 
-            if (HoverTarget != null) return Hand.TrySlap(HoverTarget);
+            if (HoverTarget != null && CurrentTool != PlayerTool.Possess) return Hand.TrySlap(HoverTarget);
 
-            if (!IsSpell(CurrentTool, out _)) return false;
+            if (!IsSpell(CurrentTool, out _) && CurrentTool != PlayerTool.Possess) return false;
 
             SelectTool(PlayerTool.Dig);
             return true;
@@ -400,6 +435,8 @@ namespace DK
 
         void Sell()
         {
+            if (Prison.CaptiveAt(_cell) != null) return;
+
             // What stands on the floor goes before the floor does.
             int lost;
             bool sold = _defences.At(_cell) != null ? _defences.Sell(_cell, out lost) : _rooms.Sell(_cell.x, _cell.y, out lost);

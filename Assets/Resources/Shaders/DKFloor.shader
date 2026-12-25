@@ -181,6 +181,16 @@ Shader "DK/Floor"
                     bump = 0.3;
                     trimColor = half3(0.16, 0.09, 0.05);
                 }
+                else if (room == 12)    // prison: wet flags, with a grate let into every one
+                {
+                    slab = Slabs(p.xz, 0.5, 0.5);
+                    half2 g = abs(frac(p.xz) - 0.5);
+                    half hole = step(max(g.x, g.y), 0.17) * step(0.35, abs(frac(p.x * 12) - 0.5) * 2);
+                    albedo = lerp(half3(0.115, 0.120, 0.150) * (0.55 + slab.y * 0.5 + d.r * 0.5), half3(0.008, 0.008, 0.012), hole);
+                    smooth = lerp(0.68, 0.1, hole);
+                    bump = 0.4;
+                    trimColor = half3(0.20, 0.17, 0.16); trimMetal = 1;
+                }
                 else if (room == 20)    // water: black and restless, muddy where it is shallow
                 {
                     slab = float2(1, 0);

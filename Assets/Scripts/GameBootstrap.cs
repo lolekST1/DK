@@ -133,12 +133,15 @@ namespace DK
 
             Tools = Make<PlayerTools>("PlayerTools");
             Tools.Plan = Plan;
+            Tools.Prison = Dungeon.Prison;
+            Tools.Possession = Dungeon.Possession;
             Tools.Configure(Grid, Rooms, Economy, Hand, Spells, Defences, Research, Fog, light, camera);
             Make<HandView>("Hand").Configure(Tools, Hand, Rig);
 
             var hud = Make<GameHud>("HUD");
             hud.Configure(this);
             Make<GameMenu>("Menu").Configure(this, hud);
+            Make<PossessionView>("Possession view").Configure(this, hud);
             Make<IncidentPanel>("Incidents view").Configure(this, hud);
             if (RunSettings.Started) Make<Tutorial>("Tutorial").Configure(this, hud);
             if (RunSettings.Started) Make<Autosave>("Autosave").Configure(this, hud);

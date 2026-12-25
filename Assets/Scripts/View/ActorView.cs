@@ -48,6 +48,22 @@ namespace DK
 
         ICombatant _aim;
 
+        /// <summary>Not drawn: the camera is behind its eyes.</summary>
+        public bool Hidden
+        {
+            get => _hidden;
+            set
+            {
+                _hidden = value;
+                foreach (var part in GetComponentsInChildren<MeshRenderer>(true)) part.enabled = !value;
+            }
+        }
+
+        bool _hidden;
+
+        /// <summary>Off the ground, for whoever looks out of it.</summary>
+        public float EyeHeight => _height * _baseScale * 0.86f;
+
         public static ActorView Create(Component source, ModelKind kind, Transform parent, Fx fx, Color tint)
         {
             var go = new GameObject(kind + " body");
@@ -147,7 +163,7 @@ namespace DK
             health = 1f;
             level = 0;
             hostile = _hero != null;
-            if (_dead || _gone || Source == null) return false;
+            if (_dead || _gone || _hidden || Source == null) return false;
 
             if (_hero != null)
             {
