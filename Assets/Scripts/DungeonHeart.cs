@@ -51,6 +51,70 @@ namespace DK
         /// <summary>Raised on every hit. Carries (health, maxHealth).</summary>
         public event Action<int, int> Damaged;
 
+        // ---------------------------------------------------------------- moving house
+
+        /// <summary>Tiles a second, on the backs of whoever can be spared.</summary>
+        public const float CarryingSpeed = 0.4f;
+
+        /// <summary>Nobody carries it past a hero this near.</summary>
+        const int Fright = 2;
+
+        public bool IsMoving => _data.Moving;
+
+        /// <summary>Held up by a hero, or by the way being shut.</summary>
+        public bool IsHeldUp { get; private set; }
+
+        /// <summary>How much of the way is behind it, in hundredths.</summary>
+        public int WayDone => _data.Steps == 0 ? 0 : _data.Cell == _data.Destination ? 100
+            : Mathf.Min(99, Mathf.Max(0, 100 - 100 * (_data.Path.Count - _data.PathIndex) / _data.Steps));
+
+        /// <summary>Raised when it sets out.</summary>
+        public event Action SetOut;
+
+        GridManager _grid;
+        GridWalker _walker;
+
+        /// <summary>Gives it somewhere to go. Without this it stays where it is, as in most of the game.</summary>
+        public void AllowMoving(GridManager grid, Vector2Int destination)
+        {
+            _grid = grid;
+            _data.Destination = destination;
+            _walker = new GridWalker(grid, transform, _data) { MoveSpeed = CarryingSpeed };
+            if (_data.Steps > 0) _data.Place(transform);
+        }
+
+        public bool CanMove => _walker != null && IsAlive && !_data.Moving && _data.Cell != _data.Destination &&
+                               _grid.IsConnectedToBase(_data.Destination);
+
+        /// <summary>There is no putting it down again on the way.</summary>
+        public bool Move()
+        {
+            if (!CanMove || !_walker.SetPath(_data.Destination)) return false;
+
+            _data.Moving = true;
+            _data.Steps = Mathf.Max(1, _data.Path.Count);
+            SetOut?.Invoke();
+            return true;
+        }
+
+        public void Store()
+        {
+            if (_data.Steps > 0) _data.Store(transform);
+        }
+
+        void Update()
+        {
+            if (_walker == null || !_data.Moving || !IsAlive) return;
+
+            IsHeldUp = _battlefield != null && _battlefield.TryFindNearestEnemy(this, Fright, out _) ||
+                       !_walker.HasPath && !_walker.SetPath(_data.Destination);
+            if (IsHeldUp) return;
+
+            _walker.Advance(Time.deltaTime);
+            _data.Cell = _walker.CurrentCell;
+            if (_data.Cell == _data.Destination && !_walker.HasPath) _data.Moving = false;
+        }
+
         Battlefield _battlefield;
         HeartData _data = new HeartData { Health = DefaultHealth, MaxHealth = DefaultHealth };
 

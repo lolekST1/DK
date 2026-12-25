@@ -79,6 +79,9 @@ namespace DK
             return count;
         }
 
+        /// <summary>The rules of the map, for whoever comes to live on it.</summary>
+        public MapPlan Plan = new MapPlan();
+
         GridManager _grid;
         RoomManager _rooms;
         ResourceManager _economy;
@@ -268,9 +271,10 @@ namespace DK
         public CreatureAI Spawn() => Welcome(NextKind, _rooms.PortalCell);
 
         /// <summary>Takes one in wherever it is, whether there is a bed for it or not.</summary>
-        public CreatureAI Welcome(CreatureKind kind, Vector2Int cell)
+        public CreatureAI Welcome(CreatureKind kind, Vector2Int cell, Follower known = null)
         {
-            var creature = Embody(null, kind, cell);
+            var creature = Embody(null, kind, cell, known?.Soul);
+            for (int i = 0; known != null && i < known.Level; i++) creature.LevelUp();
             _creatures.Add(creature);
             _data.All.Add(creature.Store());
 
@@ -279,14 +283,15 @@ namespace DK
         }
 
         /// <summary>One off a save, or somebody new when there is none.</summary>
-        CreatureAI Embody(CreatureData saved, CreatureKind kind = default, Vector2Int cell = default)
+        CreatureAI Embody(CreatureData saved, CreatureKind kind = default, Vector2Int cell = default, Soul soul = null)
         {
             var root = new GameObject("Creature");
             root.transform.SetParent(_root, false);
 
             var creature = root.AddComponent<CreatureAI>();
+            creature.Plan = Plan;
             creature.Configure(_grid, _rooms, _battlefield, kind, cell, _jobs, _larder, _defences,
-                               _bare || saved != null ? null : new Soul(_data.Souls), saved);
+                               _bare || saved != null ? null : soul ?? new Soul(_data.Souls), saved);
             root.name = "Creature_" + creature.Id;
             return creature;
         }

@@ -84,7 +84,7 @@ namespace DK
 
         public int Damage => Mathf.RoundToInt(_stats.Damage * LevelMultiplier * (Soul != null ? Soul.Damage : 1f));
 
-        public int Wage => Mathf.RoundToInt(_stats.Wage * (Soul != null ? Soul.Wage : 1f));
+        public int Wage => Mathf.RoundToInt(_stats.Wage * Plan.WageFactor * (Soul != null ? Soul.Wage : 1f));
 
         public JobKind Favourite => _stats.Favourite;
 
@@ -109,6 +109,10 @@ namespace DK
         public int Id => _data.Id;
 
         CreatureData _data = new CreatureData();
+
+        /// <summary>The rules of the map it lives on. Set before <see cref="Configure"/>.</summary>
+        public MapPlan Plan = new MapPlan();
+
         GridManager _grid;
         GridWalker _walker;
         Battlefield _battlefield;
@@ -321,6 +325,18 @@ namespace DK
             return false;
         }
 
+        /// <summary>Only a grudge is for sale: whoever is paid, fed and housed is not listening.</summary>
+        public bool TakeBribe()
+        {
+            const float Tempted = 0.25f;
+            if (!IsAlive || State == CreatureState.Leaving) return false;
+            if (MissedPaydays == 0 && Anger < Tempted && (Soul == null || Soul.Trait != Trait.Greedy)) return false;
+
+            BeginLeaving();
+            LeaveReason = T("bought by the Crown", "przekupstwo Korony");
+            return true;
+        }
+
         void BeginLeaving()
         {
             LeaveReason = Complaint ?? T("had enough", "wyczerpana cierpliwość");
@@ -415,7 +431,7 @@ namespace DK
         {
             if (Health >= MaxHealth) return;
 
-            _data.MendPool += _stats.HealPerSecond * (Soul != null ? Soul.Mending : 1f) * dt;
+            _data.MendPool += _stats.HealPerSecond * Plan.MendFactor * (Soul != null ? Soul.Mending : 1f) * dt;
 
             int whole = Mathf.FloorToInt(_data.MendPool);
             if (whole <= 0) return;
@@ -628,8 +644,22 @@ namespace DK
             if (_battlefield.CountOf(Side.Hero) == 0) return false;
 
             bool holding = State == CreatureState.Rallying || _job != null && _job.Kind == JobKind.Guard;
-            int range = holding ? CreatureCatalog.GuardRange : CreatureCatalog.AlertRange;
-            return _battlefield.TryFindNearestEnemy(this, range, out var enemy) && Engage(enemy);
+            int range = holding ? CreatureCatalog.GuardRange : Plan.Dark ? CreatureCatalog.DarkRange : CreatureCatalog.AlertRange;
+            if (_battlefield.TryFindNearestEnemy(this, range, out var enemy)) return Engage(enemy);
+
+            return Plan.Dark && !holding && TryFindLit(out enemy) && Engage(enemy);
+        }
+
+        /// <summary>In the dark everybody still sees whoever walks into the light of a guard post or of the heart.</summary>
+        bool TryFindLit(out ICombatant enemy)
+        {
+            enemy = null;
+            if (_rooms == null) return false;
+
+            foreach (var other in _battlefield.Combatants)
+                if (other.Side == Side.Hero && other.IsAlive && _rooms.IsLit(other.Cell)) enemy = other;
+
+            return enemy != null;
         }
 
         bool Engage(ICombatant enemy)

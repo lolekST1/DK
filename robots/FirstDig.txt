@@ -1,0 +1,20 @@
+FirstDig 0/7 passive   Lost      18min wave  7 heart   0 gold 1725/1725 floor 3425 mined  2225 slain  0 away 20 stolen  700 dead  0 left  0 unpaid  0 topics 0 lv  0 | lost to
+  -> FirstDig passive: 0 of 1
+FirstDig 7/7 horde     Won        3min wave  0 heart 400 gold  278/1475 floor  120 mined  1900 slain  0 away  0 stolen    0 dead  0 left  0 unpaid  0 topics 0 lv  0 | 4 Shellback, 1 Drakeling, 2 Gnat, lost to
+  -> FirstDig horde: 1 of 1
+FirstDig 1/7 hoarder   Lost      19min wave  7 heart   0 gold 3725/3725 floor  776 mined  7835 slain  6 away 14 stolen 1334 dead 19 left  0 unpaid  0 topics 0 lv  0 | 1 Shellback, lost to, 19 killed
+  -> FirstDig hoarder: 0 of 1
+FirstDig 7/7 barracks  Won        3min wave  0 heart 400 gold  273/2225 floor  120 mined  1900 slain  0 away  0 stolen    0 dead  0 left  0 unpaid  0 topics 0 lv  0 | 3 Shellback, 2 Drakeling, 2 Gnat, lost to
+  -> FirstDig barracks: 1 of 1
+FirstDig 7/7 turtle    Won        3min wave  0 heart 400 gold  523/2225 floor  120 mined  1850 slain  0 away  0 stolen    0 dead  0 left  0 unpaid  0 topics 0 lv  0 | 3 Shellback, 2 Drakeling, 2 Gnat, lost to
+  -> FirstDig turtle: 1 of 1
+FirstDig 7/7 sorcerer  Won        3min wave  0 heart 400 gold  418/3225 floor  120 mined  1900 slain  0 away  0 stolen    0 dead  0 left  0 unpaid  0 topics 0 lv  0 | 2 Shellback, 3 Drakeling, 2 Gnat, lost to
+  -> FirstDig sorcerer: 1 of 1
+FirstDig 7/7 balanced  Won        3min wave  0 heart 400 gold  213/2225 floor  120 mined  1900 slain  0 away  0 stolen    0 dead  0 left  0 unpaid  0 topics 0 lv  0 | 4 Shellback, 2 Drakeling, 1 Gnat, lost to
+  -> FirstDig balanced: 1 of 1
+FirstDig 7/7 scholar   Won        3min wave  0 heart 400 gold  148/1975 floor  120 mined  1900 slain  0 away  0 stolen    0 dead  0 left  0 unpaid  0 topics 0 lv  0 | 3 Shellback, 1 Drakeling, 3 Gnat, lost to
+  -> FirstDig scholar: 1 of 1
+FirstDig 7/7 drill     Won        3min wave  0 heart 400 gold  573/2475 floor  120 mined  2050 slain  0 away  0 stolen    0 dead  0 left  0 unpaid  0 topics 0 lv  0 | 3 Shellback, 2 Drakeling, 2 Gnat, lost to
+  -> FirstDig drill: 1 of 1
+FirstDig 7/7 sentry    Won        3min wave  0 heart 400 gold  148/1725 floor  120 mined  1850 slain  0 away  0 stolen    0 dead  0 left  0 unpaid  0 topics 0 lv  0 | 3 Shellback, 1 Drakeling, 3 Gnat, lost to
+  -> FirstDig sentry: 1 of 1

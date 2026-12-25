@@ -91,10 +91,10 @@ namespace DK
 
         public HeroRecord Recruit(HeroKind kind) => new HeroRecord
         {
-            Name = kind == HeroKind.Lord ? HeroCatalog.NameOf(kind)
+            Name = HeroCatalog.Commands(kind) ? HeroCatalog.NameOf(kind)
                  : Given[_data.Dice.Next(Given.Length)] + " " + Homes[_data.Dice.Next(Homes.Length)],
             Kind = kind,
-            Stubborn = _data.Dice.Next(3) == 0 || kind == HeroKind.Lord,
+            Stubborn = _data.Dice.Next(3) == 0 || HeroCatalog.Commands(kind),
         };
 
         /// <summary>Takes the next veteran off the list, or null.</summary>
@@ -134,6 +134,9 @@ namespace DK
     public class WavePlan
     {
         public bool Lord;
+
+        /// <summary>All of them are after the heart.</summary>
+        public bool Storm;
         public List<HeroRecord> Members = new List<HeroRecord>();
     }
 
@@ -163,8 +166,6 @@ namespace DK
             new[] { HeroKind.Knight, HeroKind.Knight, HeroKind.Priest, HeroKind.Wizard, HeroKind.Archer },
         };
 
-        static readonly HeroKind[] Bodyguard = { HeroKind.Knight, HeroKind.Knight, HeroKind.Priest, HeroKind.Archer };
-
         readonly HeroChronicle _chronicle;
         readonly int[] _order;
 
@@ -181,17 +182,18 @@ namespace DK
                 if (random.Next(2) == 0) (_order[i], _order[i + 1]) = (_order[i + 1], _order[i]);
         }
 
-        public WavePlan Plan(int wave, bool lord)
+        public WavePlan Plan(int wave, bool lord, HeroKind boss = HeroKind.Lord)
         {
             var plan = new WavePlan { Lord = lord };
 
             if (lord)
             {
-                plan.Members.Add(_chronicle.Recruit(HeroKind.Lord));
+                plan.Members.Add(_chronicle.Recruit(boss));
 
                 // A dungeon that has seen the whole war gets what is left of the army with him.
-                if (wave >= Companies.Length)
-                    foreach (var kind in Bodyguard) plan.Members.Add(_chronicle.Recruit(kind));
+                // The other commanders never go anywhere alone.
+                if (wave >= Companies.Length || boss != HeroKind.Lord)
+                    foreach (var kind in HeroCatalog.BodyguardOf(boss)) plan.Members.Add(_chronicle.Recruit(kind));
             }
             else
                 foreach (var kind in Companies[_order[Mathf.Min(wave, _order.Length - 1)]])

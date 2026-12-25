@@ -136,6 +136,9 @@ namespace DK
 
         // ---------------------------------------------------------------- queries
 
+        /// <summary>Multiplies what a trap does.</summary>
+        public float TrapFactor = 1f;
+
         public Defence At(Vector2Int cell) => _at.TryGetValue(cell, out var piece) ? piece : null;
 
         /// <summary>The door standing in this hero's way, or null when they can walk on.</summary>
@@ -281,7 +284,7 @@ namespace DK
             {
                 var hero = _battlefield.Combatants[i];
                 if (hero.Side == Side.Hero && hero.IsAlive && Distance(hero.Cell, trap.Cell) <= entry.Radius)
-                    hero.TakeDamage(entry.Damage, null);
+                    hero.TakeDamage(Mathf.RoundToInt(entry.Damage * TrapFactor), null);
             }
         }
 

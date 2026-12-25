@@ -79,6 +79,8 @@ public class RobotPlayer
         for (int x = 0; x < _grid.Width - 1; x++)
         for (int z = 0; z < _grid.Depth - 1; z++)
             if (IsGem(x, z) && IsGem(x + 1, z) && IsGem(x, z + 1)) _gems = new Vector2Int(x, z);
+        _portalMarked = !_rooms.HasPortal;
+        _gemsMarked = _gems == default;
 
         Creatures.CreatureLeft += (_, why) =>
         {
@@ -137,6 +139,7 @@ public class RobotPlayer
     void Think()
     {
         Dig();
+        Explore();
         Build();
 
         foreach (var topic in _plan.Topics)
@@ -150,6 +153,39 @@ public class RobotPlayer
         if (_plan.Casts) Cast();
     }
 
+    /// <summary>Goes where a land wants it to go, one place after another and as soon as somebody is there to defend it.</summary>
+    void Explore()
+    {
+        var plan = _dungeon.Plan;
+        var refuge = _dungeon.State.Finds.Find(f => f.Kind == FindKind.Refuge);
+        if (refuge != null && Minutes > 4f && _wayTo != refuge)
+        {
+            _wayTo = refuge;
+            Corridor(refuge.Cell, null);
+        }
+
+        if (Heart.CanMove && (Creatures.CreatureCount >= 7 || Minutes > 13f) && Heroes.HeroCount == 0) Heart.Move();
+
+        if (plan.Goal != Goal.Unearth && !plan.Prisoners && !plan.NoGems) return;
+        if (Minutes < 2f || _wayTo != null && !_wayTo.Opened && _grid.QueuedCount > 0) return;
+        if (Heroes.HeroCount > 0 || plan.Loud && Creatures.CreatureCount < Math.Min(8, _dungeon.Discoveries.ChambersOpened * 2 + 3) && Minutes < 30f) return;
+
+        Find nearest = null;
+        int best = int.MaxValue;
+        foreach (var find in _dungeon.State.Finds)
+        {
+            int distance = Math.Abs(find.Cell.x - _grid.BaseCell.x) + Math.Abs(find.Cell.y - _grid.BaseCell.y);
+            if (find.Opened || find.Radius == 0 && !plan.NoGems || distance >= best) continue;
+            best = distance;
+            nearest = find;
+        }
+
+        if (nearest == null) return;
+        _wayTo = nearest;
+        Corridor(nearest.Cell, null);
+    }
+
+    Find _wayTo;
     bool _portalReached;
 
     void Dig()
@@ -162,7 +198,7 @@ public class RobotPlayer
 
         // The roof may have come down on it since.
         _portalReached |= Dungeon.Creatures.PortalConnected;
-        if (_portalReached && !Dungeon.Creatures.PortalConnected && _grid.QueuedCount < 4) Corridor(_portal, null);
+        if (_portalReached && _rooms.HasPortal && !Dungeon.Creatures.PortalConnected && _grid.QueuedCount < 4) Corridor(_portal, null);
 
         if (!_gateMarked && Minutes > _plan.OpensGate)
         {
@@ -249,7 +285,7 @@ public class RobotPlayer
         if (_order >= _plan.Rooms.Length) return;
 
         var (room, tiles) = _plan.Rooms[_order];
-        if (tiles <= _rooms.CountOf(room))
+        if (tiles <= _rooms.CountOf(room) || _dungeon.Plan.Banned.Contains(room))
         {
             _order++;
             return;
@@ -405,6 +441,45 @@ public class RobotPlayer
             Separates = true,
             Casts = true,
         },
+        new Plan
+        {
+            // Puts everything into books. For the land that is won with them.
+            Name = "scholar",
+            Rooms = new[]
+            {
+                (RoomType.Treasury, 2), (RoomType.Lair, 3), (RoomType.Library, 3), (RoomType.Hatchery, 2), (RoomType.Lair, 6),
+                (RoomType.Library, 5), (RoomType.Treasury, 5), (RoomType.Lair, 9), (RoomType.TrainingRoom, 2), (RoomType.Hatchery, 3),
+                (RoomType.Lair, 12), (RoomType.Treasury, 9),
+            },
+            Topics = new[] { Topic.Lightning, Topic.TrainingRoom, Topic.Heal },
+            Casts = true,
+        },
+        new Plan
+        {
+            // Few beds and a lot of drill.
+            Name = "drill",
+            Rooms = new[]
+            {
+                (RoomType.Treasury, 2), (RoomType.Lair, 3), (RoomType.TrainingRoom, 2), (RoomType.Hatchery, 2), (RoomType.Lair, 5),
+                (RoomType.TrainingRoom, 4), (RoomType.Library, 1), (RoomType.Treasury, 5), (RoomType.Hatchery, 3), (RoomType.Lair, 8),
+                (RoomType.Treasury, 9),
+            },
+            Topics = new[] { Topic.TrainingRoom, Topic.Heal, Topic.Lightning },
+            Casts = true,
+        },
+        new Plan
+        {
+            // Lights the way as well.
+            Name = "sentry",
+            Rooms = new[]
+            {
+                (RoomType.Treasury, 2), (RoomType.Lair, 3), (RoomType.Hatchery, 2), (RoomType.GuardPost, 2), (RoomType.Lair, 6),
+                (RoomType.Library, 1), (RoomType.Treasury, 5), (RoomType.GuardPost, 4), (RoomType.Lair, 9), (RoomType.TrainingRoom, 2),
+                (RoomType.Hatchery, 3), (RoomType.Lair, 12), (RoomType.Treasury, 9),
+            },
+            Topics = new[] { Topic.Lightning, Topic.Heal },
+            Casts = true,
+        },
     };
 }
 
@@ -437,6 +512,46 @@ public static partial class TestHarness
         foreach (var name in new[] { "barracks", "turtle", "balanced" })
             if (Run(name) == Outcome.Won) won++;
         Check(won >= 2, $"there is more than one way to win ({won} of 3 tried)");
+    }
+
+    /// <summary>
+    /// The campaign as it stands on the way into a land: something learned at every step, and
+    /// somebody brought along who has seen a few of them.
+    /// </summary>
+    static Campaign OnTheWayTo(LandId land, int seed, Difficulty difficulty = Difficulty.Keeper)
+    {
+        var campaign = new Campaign(difficulty, seed);
+        for (int step = 0; step < Lands.StepOf(land); step++)
+        {
+            campaign.Data.Won.Add(Lands.OnStep(step)[0]);
+            campaign.Data.Upgrades.Add(Campaign.AllUpgrades[(seed + step * 3) % Campaign.AllUpgrades.Length]);
+            campaign.Data.HasCompanion = true;
+            campaign.Data.Companion = new Follower { Kind = CreatureKind.Troll, Level = Math.Min(3, step), Soul = new Soul(new Dice(seed)) };
+        }
+
+        return campaign;
+    }
+
+    /// <summary>The same table for a land: pwsh -File Tools/HeadlessTests/run.ps1 -Robots 3 -Land PaleFen</summary>
+    public static int RobotsIn(string where, int seeds, string only, bool verbose)
+    {
+        var land = Enum.Parse<LandId>(where);
+        foreach (var plan in RobotPlayer.Plans())
+        {
+            if (only != "" && only != plan.Name) continue;
+            int won = 0;
+            for (int seed = 1; seed <= seeds; seed++)
+            {
+                var robot = new RobotPlayer(plan, OnTheWayTo(land, seed * 101).Enter(land));
+                robot.Play(45f, verbose ? r => Console.WriteLine(r.Describe()) : (Action<RobotPlayer>)null);
+                if (robot.Result == Outcome.Won) won++;
+                Console.WriteLine($"{land} {robot.Dungeon.Director.Progress}/{robot.Dungeon.Plan.GoalAmount} " + robot.Describe());
+            }
+
+            Console.WriteLine($"  -> {land} {plan.Name}: {won} of {seeds}");
+        }
+
+        return 0;
     }
 
     /// <summary>The whole table: pwsh -File Tools/HeadlessTests/run.ps1 -Robots 5</summary>
