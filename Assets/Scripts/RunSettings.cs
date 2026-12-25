@@ -27,6 +27,11 @@ namespace DK
         /// <summary>Set to have the map of the world up as soon as the scene is.</summary>
         public static bool OpenWorld;
 
+        /// <summary>Whether a save still leads anywhere: a land that is won, or of another campaign, does not.</summary>
+        public static bool Counts(GameState state) =>
+            state.Map.Land == LandId.None ||
+            Campaign != null && Campaign.Data.Seed == state.Map.Campaign && Campaign.CanEnter(state.Map.Land);
+
         static Campaign _campaign;
 
         /// <summary>The one campaign there is, or null. Kept here too, for a browser that keeps nothing.</summary>

@@ -331,17 +331,17 @@ namespace DK
             // Whatever the cursor is refusing right now is the most useful thing to say.
             if (tools.HoverRefusal != null) return T("Not here: ", "Nie tutaj: ") + tools.HoverRefusal;
 
-            if (_game.Heart.CanMove)
-                return T("The way to the new chamber is open. Once the heart sets out, they will all come for it.", "Droga do nowej komnaty stoi otworem. Gdy serce wyruszy, przybiegną po nie wszyscy.");
-
             // A raid outranks every slow problem: it is the only one with a clock on it.
             if (heroes.HeroCount > 0)
             {
                 if (heroes.LordSent)
-                    return Boss + T(" is here, and not for the gold. ", " przychodzi po serce, a nie po złoto. ") + Lands.WeaknessOf(_game.Plan.Boss);
+                    return Boss + T(" is in the dungeon. ", " jest już w lochu. ") + Lands.WeaknessOf(_game.Plan.Boss);
 
                 if (_game.Heart.IsHeldUp)
                     return T("Nobody will carry the heart past a hero. Clear the way.", "Nikt nie przeniesie serca obok bohatera. Trzeba oczyścić drogę.");
+
+                if (_game.Heart.IsMoving || _game.Plan.Storms && heroes.WavesUntilLord == 0)
+                    return T("They are after the heart and not the gold. Put creatures between them and it.", "Idą prosto po serce i nie obchodzi ich złoto. Zagródź im drogę stworami.");
 
                 int loot = 0;
                 for (int i = 0; i < heroes.Heroes.Count; i++)
@@ -356,6 +356,9 @@ namespace DK
             if (creatures.CreatureCount > 0 && economy.Gold < creatures.WageBill)
                 return T("Payday needs " + creatures.WageBill + " gold and you have " + economy.Gold + ". Creatures leave after three missed paydays.",
                          "Wypłata pochłonie " + creatures.WageBill + " szt. złota, a masz " + economy.Gold + ". Po trzech zaległych stwory odejdą.");
+
+            if (_game.Heart.CanMove)
+                return T("The way to the new chamber is open. Once the heart sets out, they will all come for it.", "Droga do nowej komnaty stoi otworem. Gdy serce wyruszy, przybiegną po nie wszyscy.");
 
             // A full vault does not stall anything, it just quietly wastes every seam the imps
             // break, so nothing on screen would say so unless this does.
@@ -815,7 +818,7 @@ namespace DK
 
         void BuildLines()
         {
-            _status = UiKit.Shadowed(UiKit.Label(UiKit.Rect(_root, "Status", new Vector2(0.5f, 0f), new Vector2(76f, ToolSize + 50f), new Vector2(1150f, 40f)),
+            _status = UiKit.Shadowed(UiKit.Label(UiKit.Rect(_root, "Status", new Vector2(0.5f, 0f), new Vector2(76f, ToolSize + 50f), new Vector2(1400f, 40f)),
                                                  "", 27f, UiKit.Bone, TextAlignmentOptions.Center));
             _toastRoot = UiKit.Rect(_root, "Toasts", new Vector2(0.5f, 1f), new Vector2(0f, -150f), new Vector2(900f, 160f));
             _diagnostics = UiKit.Shadowed(UiKit.Label(UiKit.Rect(_root, "Diagnostics", Vector2.one, new Vector2(-20f, -90f), new Vector2(900f, 30f)),

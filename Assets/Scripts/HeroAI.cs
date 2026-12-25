@@ -384,12 +384,12 @@ namespace DK
 
         /// <summary>
         /// One stretch of the straightest way to the heart: along the floor as far as it goes,
-        /// or through one tile of rock. Worked out afresh every time, so what the keeper builds
+        /// or through one tile of rock, which he likes better. Worked out afresh every time, so what the keeper builds
         /// or floods on the way is taken into account.
         /// </summary>
         bool TryTunnel()
         {
-            const int Floor = 1, Rock = 3;
+            const int Floor = 3, Rock = 2;
             var way = Tunnel.Route(_grid, CurrentCell, cell => cell == _heart.Cell, Floor, Rock);
             if (way == null || way.Count == 0) return false;
 
@@ -707,6 +707,7 @@ namespace DK
             // stronger. The Lord could clear a full garrison on his own that way.
             if (State != HeroState.Fighting) _data.SwingTimer = 0f;
 
+            _data.DigTimer = 0f;
             _enemy = enemy;
             State = HeroState.Fighting;
             return true;

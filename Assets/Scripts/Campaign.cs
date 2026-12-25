@@ -108,6 +108,10 @@ namespace DK
 
             Data.Veterans.Clear();
             foreach (var hero in state.Heroes.Chronicle.Waiting) Data.Veterans.Add(Copy(hero));
+            // Whoever has been announced for the next raid is no longer waiting, and no less alive.
+            if (state.Heroes.HasNextWave)
+                foreach (var hero in state.Heroes.NextWave.Members)
+                    if (hero.Level > 0 && !HeroCatalog.Commands(hero.Kind)) Data.Veterans.Add(Copy(hero));
             foreach (var hero in state.Heroes.All)
                 if (hero.HasRecord && hero.Health > 0 && !HeroCatalog.Commands(hero.Kind)) Data.Veterans.Add(Copy(hero.Record));
             if (Data.Veterans.Count > LongestMemory) Data.Veterans.RemoveRange(0, Data.Veterans.Count - LongestMemory);
@@ -173,7 +177,7 @@ namespace DK
             foreach (var topic in Research.All)
             {
                 if (count == 0) return;
-                if (plan.Known.Contains(topic)) continue;
+                if (plan.Known.Contains(topic) || Research.IsUseless(topic, plan.Banned)) continue;
                 plan.Known.Add(topic);
                 count--;
             }

@@ -67,7 +67,7 @@ namespace DK
             Heading(GameTitle, 120f, new Vector2(0f, 425f), UiKit.Gold);
             Line(T("Dig deep. Pay well. Leave nobody to tell the tale", "Kop głęboko, płać uczciwie i nie zostawiaj świadków"), 32f, new Vector2(0f, 342f), UiKit.Bone);
 
-            var last = SaveGame.Latest();
+            var last = SaveGame.Latest(RunSettings.Counts);
             if (last != null)
                 UiKit.Button(UiKit.Rect(_page, "Continue", middle, new Vector2(-296f, 262f), new Vector2(576f, 72f)),
                              T("Go on: ", "Kontynuuj: ") + last.Map.Name + ", " + Clock(last.Elapsed), 28f, () => _game.Load(last));
@@ -142,7 +142,7 @@ namespace DK
             Choice(T("Back to the dungeon", "Wróć do lochu"), 240f, Close);
             Choice(note ?? T("Save the game", "Zapisz grę"), 164f, () => Pause(_game.Save(SaveSlot.Manual) ? T("Saved", "Zapisano") : T("Could not be saved", "Nie udało się zapisać")));
             var saved = SaveGame.Load(SaveSlot.Manual);
-            if (saved != null) Choice(T("Load: ", "Wczytaj: ") + Clock(saved.Elapsed), 88f, () => _game.Load(saved));
+            if (saved != null && RunSettings.Counts(saved)) Choice(T("Load: ", "Wczytaj: ") + saved.Map.Name + ", " + Clock(saved.Elapsed), 88f, () => _game.Load(saved));
             else Line(T("Nothing saved yet", "Brak zapisanej gry"), 26f, new Vector2(0f, 88f), UiKit.Ash);
             if (_game.Plan.Land != LandId.None) Choice(T("Map of the world", "Mapa świata"), 12f, ToWorld);
             else Choice(T("Dig a new map", "Nowa mapa"), 12f, () => Begin(true));
@@ -166,7 +166,8 @@ namespace DK
             bool crowned = won && campaign != null && campaign.IsOver;
             Heading(crowned ? T("The world above is yours", "Powierzchnia należy do Ciebie") : won ? T("The dungeon is yours", "Loch należy do Ciebie") : T("The heart is broken", "Serce pękło"), 104f, new Vector2(0f, 300f), won ? UiKit.Gold : UiKit.Blood);
             Line(crowned ? T("Seven lands, four commanders, and nobody left up there who would dare to come down.", "Siedem krain i czworo dowódców za Tobą, a na górze nie ma już nikogo, kto odważyłby się zejść pod ziemię.")
-                 : plan.Land != LandId.None ? (won ? T("Done here: ", "Zadanie wykonane. ") : T("Not this time. It was: ", "Tym razem się nie udało. ")) + plan.GoalText + "."
+                 : won && plan.Land != LandId.None ? T("Another land is yours: ", "Zdobyta kraina: ") + plan.Name + "."
+                 : plan.Land != LandId.None ? T("Not this time. What it takes: ", "Tym razem się nie udało. Zadanie w tej krainie: ") + plan.GoalText + "."
                  : won && !_game.Heroes.LordDefeated ? T("The vault is full, and nobody up there can afford another raid.", "Skarbiec pęka w szwach, a na powierzchni nikogo już nie stać na kolejny najazd.")
                  : won ? T("The High Marshal lies dead in your halls, and nobody is left to send another.", "Wielki Marszałek poległ w Twoich komnatach i nie ma już kto przysłać następnego.") : T("The High Marshal will sleep well tonight.", "Wielki Marszałek będzie dziś spał spokojnie."),
                  34f, new Vector2(0f, 212f), UiKit.Bone);
@@ -245,7 +246,7 @@ namespace DK
 
         void ToTitle()
         {
-            if (!_title) _game.Save(SaveSlot.Auto);
+            if (!_title) _game.Save(SaveGame.AutoSlot(_game.Plan));
             RunSettings.Started = false;
             RunSettings.Seed = RunSettings.ClassicSeed;
             _game.Director.Restart();

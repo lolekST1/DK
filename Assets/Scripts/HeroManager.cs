@@ -282,7 +282,7 @@ namespace DK
         /// <summary>Whether a raid is being got ready that somebody could be bought out of.</summary>
         public bool CanBeBetrayed =>
             GateReachable && _heroes.Count == 0 && WavesSent >= 2 && WavesSent < WavesBeforeLord &&
-            (NextWave == null || NextWave.Members.Count > 1);
+            (NextWave == null || NextWave.Members.Count > 1 && NextWave.Members.Exists(m => !HeroCatalog.Commands(m.Kind)));
 
         /// <summary>
         /// The toughest of the next raid stays at home, or, when he was lying, comes the better
@@ -292,9 +292,10 @@ namespace DK
         {
             if (NextWave == null) Scout();
 
+            // No commander can be bought, unless the letter came before anybody knew there was nobody else.
             HeroRecord toughest = null;
             foreach (var member in NextWave.Members)
-                if (toughest == null || HeroCatalog.Get(member.Kind).Health > HeroCatalog.Get(toughest.Kind).Health) toughest = member;
+                if (toughest == null || HeroCatalog.Commands(toughest.Kind) || !HeroCatalog.Commands(member.Kind) && HeroCatalog.Get(member.Kind).Health > HeroCatalog.Get(toughest.Kind).Health) toughest = member;
 
             // A new plan, because whoever shows the old one goes by the object.
             if (honest) _data.NextWave = new WavePlan { Lord = NextWave.Lord, Storm = NextWave.Storm, Members = NextWave.Members.FindAll(m => m != toughest) };

@@ -43,8 +43,8 @@ namespace DK
         {
             Open(0.72f);
             Heading(T("The campaign", "Kampania"), 92f, new Vector2(0f, 330f), UiKit.Gold);
-            Line(T("Seven lands lie between you and the Marshal's hill. The road forks on the way, so nobody sees all twelve at one go.",
-                   "Od Wzgórza Marszałka dzieli Cię siedem krain. Droga po wielekroć się rozwidla, więc za jednym razem nikt nie zobaczy wszystkich dwunastu."), 29f, new Vector2(0f, 215f), UiKit.Bone);
+            Line(T("It is seven lands to the end of the road, and the last is the Marshal's hill. The road forks as it goes, so nobody sees all twelve at one go.",
+                   "Przed Tobą siedem krain, a ostatnią z nich jest Wzgórze Marszałka. Droga po wielekroć się rozwidla, więc za jednym razem nikt nie zobaczy wszystkich dwunastu."), 29f, new Vector2(0f, 215f), UiKit.Bone);
             Line(T("Out of every land you take one creature and one lasting improvement. Heroes who get away will find you again further on.",
                    "Z każdej zabierzesz jednego stwora i jedno trwałe ulepszenie, a bohaterowie, którzy zdołają uciec, odnajdą Cię w następnych."), 29f, new Vector2(0f, 168f), UiKit.Bone);
 
@@ -104,9 +104,9 @@ namespace DK
             button.Tint = shown ? Chosen : won ? new Color(1.7f, 0.65f, 0.5f) : open ? new Color(1.35f, 1.2f, 1f) : new Color(0.75f, 0.72f, 0.70f);
             Picture(rect, SignOf(land), Middle, Vector2.zero, shown ? 98f : 82f).color = open || won ? Color.white : new Color(0.42f, 0.38f, 0.36f);
 
-            var name = UiKit.Label(UiKit.Rect(rect, "Name", new Vector2(0.5f, 0f), new Vector2(0f, -40f), new Vector2(236f, 40f)),
-                                   Lands.Get(land).Name, 25f, open || won ? new Color(0.17f, 0.07f, 0.03f) : new Color(0.32f, 0.21f, 0.13f), TextAlignmentOptions.Center, true);
-            name.textWrappingMode = TextWrappingModes.NoWrap;
+            var name = UiKit.Label(UiKit.Rect(rect, "Name", new Vector2(0.5f, 0f), new Vector2(0f, -62f), new Vector2(196f, 62f)),
+                                   Lands.Get(land).Name, 25f, open || won ? new Color(0.17f, 0.07f, 0.03f) : new Color(0.28f, 0.17f, 0.10f), TextAlignmentOptions.Top, true);
+            name.lineSpacing = -22f;
         }
 
         static Texture SignOf(LandId land)
@@ -164,8 +164,8 @@ namespace DK
                 if (first) button.Tint = Chosen;
             }
 
-            var saved = SaveGame.Latest();
-            bool halfway = campaign.CanEnter(land) && saved != null && saved.Map.Land == land && saved.Map.Campaign == campaign.Data.Seed;
+            var saved = SaveGame.Latest(s => s.Map.Land == land && RunSettings.Counts(s));
+            bool halfway = saved != null;
             if (halfway) Do(T("Go on, ", "Kontynuuj, ") + Clock(saved.Elapsed), 24f, () => _game.Load(saved), true);
             if (campaign.CanEnter(land)) Do(halfway ? T("Start it afresh", "Zacznij od nowa") : T("March", "Wyrusz"), halfway ? 92f : 24f, () => March(land), !halfway);
             else

@@ -150,14 +150,14 @@ public static partial class TestHarness
 
         SaveGame.Forget(SaveSlot.Auto);
         SaveGame.Forget(SaveSlot.Manual);
-        Check(SaveGame.Latest() == null, "with nothing saved there is nothing to go on with");
+        Check(SaveGame.Latest(_ => true) == null, "with nothing saved there is nothing to go on with");
         dungeon.State.SavedAt = "2026-01-01T10:00:00";
         SaveGame.Save(SaveSlot.Manual, dungeon.State);
         dungeon.State.SavedAt = "2026-01-01T11:00:00";
         SaveGame.Save(SaveSlot.Auto, dungeon.State);
-        Check(SaveGame.Latest().SavedAt.Contains("T11"), "the later of the two is gone on with");
+        Check(SaveGame.Latest(_ => true).SavedAt.Contains("T11"), "the later of the two is gone on with");
         SaveGame.Forget(SaveSlot.Auto);
-        Check(SaveGame.Latest().SavedAt.Contains("T10"), "and the other when that is gone");
+        Check(SaveGame.Latest(_ => true).SavedAt.Contains("T10"), "and the other when that is gone");
         SaveGame.Forget(SaveSlot.Manual);
     }
 

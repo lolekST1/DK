@@ -330,6 +330,7 @@ public static partial class TestHarness
         Check(!campaign.Conclude(stray), "a land of another campaign does not count here");
 
         UpgradeChecks();
+        LandReviewChecks();
 
         // Both sides of every fork, to the end.
         for (int side = 0; side < 2; side++)
@@ -361,6 +362,41 @@ public static partial class TestHarness
         }
 
         Check(Campaign.Read("") == null && Campaign.Read("{\"Version\":") == null, "so is half of one, or none");
+    }
+
+    /// <summary>What the review of this stage found.</summary>
+    static void LandReviewChecks()
+    {
+        var campaign = new Campaign(Difficulty.Keeper, 11);
+        var state = campaign.Enter(LandId.FirstDig);
+        state.Heroes.HasNextWave = true;
+        state.Heroes.NextWave.Members.Add(new HeroRecord { Name = "Edda", Level = 1 });
+        state.Heroes.NextWave.Members.Add(new HeroRecord { Name = "Nobody yet", Level = 0 });
+        state.Result = Outcome.Won;
+        Check(campaign.Conclude(state) && campaign.Data.Veterans.Count == 1 && campaign.Data.Veterans[0].Name == "Edda", "a hero already announced for the next raid is not forgotten");
+
+        campaign = new Campaign(Difficulty.Keeper, 11);
+        campaign.Data.Won.Add(LandId.FirstDig);
+        campaign.Data.Upgrades.Add(Upgrade.OldBooks);
+        var land = campaign.Enter(LandId.LightlessShaft).Map;
+        Check(!land.Known.Exists(t => Research.IsUseless(t, land.Banned)), "old books are about something of use");
+
+        Check(InLand(LandId.DrownedStair, null, 77).Dungeon.State.Finds.Exists(f => f.Room == RoomType.Library), "the drowned stair has a library in its ruins");
+
+        var robot = InLand(LandId.AshArena, p => p.Incidents = true, 77);
+        var arena = robot.Dungeon;
+        foreach (var cell in Tunnel.Route(arena.Grid, arena.Grid.BaseCell, c => c == arena.Rooms.PortalCell, 1, 1))
+            if (arena.Grid.IsDiggable(cell.x, cell.y)) arena.Grid.DigOut(cell.x, cell.y);
+        Check(RunUntil(robot, 3f, () => arena.Creatures.PortalConnected), "the portal of the arena is open");
+        while (!arena.Creatures.IsFull) arena.Creatures.Welcome(CreatureKind.Beetle, arena.Grid.BaseCell);
+        Check(!arena.Incidents.Begin(IncidentKind.Wanderer), "nobody asks for work where there is no room");
+
+        var hill = InLand(LandId.MarshalsHill, null, 77).Dungeon;
+        hill.State.Heroes.HasNextWave = true;
+        hill.State.Heroes.NextWave.Members.Add(new HeroRecord { Name = "Huntress", Kind = HeroKind.Huntress });
+        hill.State.Heroes.NextWave.Members.Add(new HeroRecord { Name = "Thief", Kind = HeroKind.Thief });
+        hill.Heroes.Betray(true);
+        Check(hill.Heroes.NextWave.Members.Count == 1 && hill.Heroes.NextWave.Members[0].Kind == HeroKind.Huntress, "a commander cannot be bought");
     }
 
     static void UpgradeChecks()

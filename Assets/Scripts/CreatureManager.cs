@@ -31,6 +31,8 @@ namespace DK
         /// </summary>
         public int MaxCreatures = 10;
 
+        public bool IsFull => _creatures.Count >= MaxCreatures;
+
         /// <summary>Heroes killed so far, or null where nobody is counting.</summary>
         public Func<int> HeroesSlain;
 
@@ -258,7 +260,7 @@ namespace DK
             PortalConnected = IsPortalConnected();
             if (!PortalConnected) return T("portal is still sealed in rock — dig your way to it", "nadal tkwi w skale, trzeba się do niego dokopać");
 
-            if (_creatures.Count >= MaxCreatures) return T("the dungeon is full", "w lochu nie ma już miejsca");
+            if (IsFull) return T("the dungeon is full", "w lochu nie ma już miejsca");
 
             if (_rooms.FreeLairCount <= 0) return T("no free lair for anyone to move into", "brakuje wolnego legowiska dla kolejnego stwora");
 

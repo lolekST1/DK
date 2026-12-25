@@ -58,8 +58,8 @@ namespace DK
                     return new Entry
                     {
                         Name = T("The Barren Vein", "Jałowa Żyła"),
-                        Blurb = T("Somebody has already had everything out of this rock. The only gold left comes in through the gate, in the pockets of heroes.",
-                                  "Z tej skały ktoś wybrał już wszystko, co miało wartość. Jedyne złoto, jakie tu jeszcze trafia, przynoszą w kieszeniach bohaterowie, którzy zapuszczają się pod ziemię."),
+                        Blurb = T("Somebody has already had everything out of this rock. What gold there is lies in a few forgotten hoards, and the rest comes in through the gate, in the pockets of heroes.",
+                                  "Z tej skały ktoś wybrał już wszystko, co miało wartość. Zostało kilka zapomnianych schowków, a resztę złota przynoszą w kieszeniach bohaterowie, którzy zapuszczają się pod ziemię."),
                         News = T("the library", "biblioteka"),
                         Rule = T("no gold in the rock, a purse on every hero", "skała bez złota, za to każdy bohater nosi sakiewkę"),
                     };
@@ -290,7 +290,8 @@ namespace DK
                     plan.Width = plan.Depth = 44;
                     plan.Goal = Goal.Scholar;
                     plan.GoalAmount = Research.All.Length;
-                    plan.BookFactor = 0.4f;
+                    plan.BookFactor = 0.35f;
+                    plan.WarBehind = 1;
                     plan.Lakes = 9;
                     plan.Ruins = 4;
                     plan.DigInAfter = 420f;

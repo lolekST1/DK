@@ -21,7 +21,7 @@ namespace DK
             _next = game.Director.Elapsed + SaveGame.SecondsBetweenAutosaves;
 
             // There is nothing to go back to, and going back a minute to undo it would be cheating.
-            game.Director.Ended += _ => SaveGame.Forget(SaveSlot.Auto);
+            game.Director.Ended += _ => SaveGame.Forget(SaveGame.AutoSlot(game.Plan));
         }
 
         void Update()
@@ -39,7 +39,7 @@ namespace DK
             if (_game.Director.Finished) return;
 
             _next = _game.Director.Elapsed + SaveGame.SecondsBetweenAutosaves;
-            if (_game.Save(SaveSlot.Auto) || _complained) return;
+            if (_game.Save(SaveGame.AutoSlot(_game.Plan)) || _complained) return;
 
             _complained = true;
             _hud.Say(T("This browser will not keep saved games", "Ta przeglądarka nie pozwala zapisywać gry"), UiKit.Blood);

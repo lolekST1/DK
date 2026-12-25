@@ -100,7 +100,7 @@ namespace DK
                 case 0:
                     var left = new List<RoomType> { RoomType.Library, RoomType.Hatchery, RoomType.TrainingRoom, RoomType.GuardPost };
                     left.RemoveAll(_plan.Banned.Contains);
-                    return new Find { Kind = FindKind.OldRoom, Room = left[random.Next(left.Count)] };
+                    return new Find { Kind = FindKind.OldRoom, Room = _plan.Goal == Goal.Scholar ? RoomType.Library : left[random.Next(left.Count)] };
                 case 1:
                     return new Find { Kind = FindKind.Tomb, Gold = 250 };
                 default:

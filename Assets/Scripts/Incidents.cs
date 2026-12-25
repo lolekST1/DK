@@ -131,7 +131,7 @@ namespace DK
             if (kind == IncidentKind.CaveIn && !TryFindWeakRoof()) return false;
             if (kind == IncidentKind.Wanderer)
             {
-                if (!_creatures.PortalConnected) return false;
+                if (!_creatures.PortalConnected || _creatures.IsFull) return false;
                 _data.Who = CreatureCatalog.All[_data.Dice.Next(CreatureCatalog.All.Length)];
             }
 
@@ -147,7 +147,7 @@ namespace DK
             {
                 switch (Current)
                 {
-                    case IncidentKind.Merchant: return T("A merchant at the portal", "Kupiec przy portalu");
+                    case IncidentKind.Merchant: return T("A travelling merchant", "Wędrowny kupiec");
                     case IncidentKind.Traitor: return T("A letter from the surface", "List z powierzchni");
                     case IncidentKind.CaveIn: return T("The roof is groaning", "Strop trzeszczy");
                     case IncidentKind.Wanderer: return T("Somebody is looking for work", "Ktoś szuka zajęcia");
@@ -220,6 +220,7 @@ namespace DK
             else if (_economy.Gold < PriceOf(option)) reason = T($"needs {PriceOf(option)} gold", $"potrzeba {PriceOf(option)} sztuk złota");
             else if (Current == IncidentKind.Merchant && option == 0 && !TakesCrates) reason = T("no room for them in the workshop", "w warsztacie nie ma na nie miejsca");
             else if (Current == IncidentKind.Merchant && option == 1 && _research.Complete) reason = T("the library knows it all", "biblioteka wie już wszystko");
+            else if (Current == IncidentKind.Wanderer && option == 0 && _creatures.IsFull) reason = T("the dungeon is full", "w lochu nie ma już miejsca");
             else if (Current == IncidentKind.Traitor && option == 0 && !_heroes.CanBeBetrayed) reason = T("they have already set out", "już wyruszyli");
 
             return reason == null;
