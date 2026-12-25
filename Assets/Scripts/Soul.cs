@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using static DK.Lang;
 
@@ -18,6 +19,7 @@ namespace DK
     /// both ways, and what it has lived through. It remembers heroes by name and hits the ones
     /// it has met before harder, which is the other half of what heroes do to it.
     /// </summary>
+    [Serializable]
     public class Soul
     {
         public const float OldFoeBonus = 1.25f;
@@ -28,17 +30,17 @@ namespace DK
 
         static readonly string[] Last = { "nak", "bit", "gut", "wick", "tooth", "ble", "rot", "zik", "maw", "ling", "ash", "ur" };
 
-        readonly HashSet<string> _foes = new HashSet<string>();
-        readonly List<string> _memories = new List<string>();
+        public string Name = "";
+        public Trait Trait;
+        public int Kills;
 
-        public string Name { get; }
-        public Trait Trait { get; }
-        public int Kills { get; private set; }
+        /// <summary>Newest last. Written down in whatever language they happened in.</summary>
+        public List<string> Memories = new List<string>();
+        public List<string> Foes = new List<string>();
 
-        /// <summary>Newest last.</summary>
-        public IReadOnlyList<string> Memories => _memories;
+        public Soul() { }
 
-        public Soul(System.Random random)
+        public Soul(Dice random)
         {
             Name = First[random.Next(First.Length)] + Last[random.Next(Last.Length)];
             Trait = (Trait)random.Next(6);
@@ -46,16 +48,19 @@ namespace DK
 
         public void Remember(string what)
         {
-            _memories.Add(what);
-            if (_memories.Count > LongestMemory) _memories.RemoveAt(0);
+            Memories.Add(what);
+            if (Memories.Count > LongestMemory) Memories.RemoveAt(0);
         }
 
         public void Met(HeroRecord hero)
         {
-            if (hero != null && _foes.Add(hero.Name)) Remember(T("Fought ", "Stare porachunki: ") + hero.Name);
+            if (hero == null || Knows(hero)) return;
+
+            Foes.Add(hero.Name);
+            Remember(T("Fought ", "Stare porachunki: ") + hero.Name);
         }
 
-        public bool Knows(HeroRecord hero) => hero != null && _foes.Contains(hero.Name);
+        public bool Knows(HeroRecord hero) => hero != null && Foes.Contains(hero.Name);
 
         public void Slew(HeroRecord hero)
         {

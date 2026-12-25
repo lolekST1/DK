@@ -22,11 +22,11 @@ namespace DK
     /// </summary>
     public class HeroAI : MonoBehaviour, ICombatant
     {
-        public HeroState State { get; private set; } = HeroState.Advancing;
+        public HeroState State { get => _data.State; private set => _data.State = value; }
 
-        public int Health { get; private set; }
+        public int Health { get => _data.Health; private set => _data.Health = value; }
 
-        public int MaxHealth => _stats.Health;
+        public int MaxHealth => _data.MaxHealth;
 
         /// <summary>
         /// Alive *and* still in the dungeon. A hero that made it back through the gate stops
@@ -37,21 +37,21 @@ namespace DK
         public bool IsAlive => Health > 0 && !HasEscaped;
 
         /// <summary>Gold lifted from the vault and not yet carried out.</summary>
-        public int CarriedGold { get; private set; }
+        public int CarriedGold { get => _data.CarriedGold; private set => _data.CarriedGold = value; }
 
         /// <summary>Set once it is back at the gate with the loot. The manager cleans it up.</summary>
-        public bool HasEscaped { get; private set; }
+        public bool HasEscaped { get => _data.HasEscaped; private set => _data.HasEscaped = value; }
 
-        public HeroKind Kind { get; private set; } = HeroKind.Knight;
+        public HeroKind Kind { get => _data.Kind; private set => _data.Kind = value; }
 
         /// <summary>Who this is, for as long as they live. Null for one nobody sent.</summary>
-        public HeroRecord Record { get; private set; }
+        public HeroRecord Record => _data.HasRecord ? _data.Record : null;
 
         /// <summary>Hurt badly enough to give the whole thing up.</summary>
-        public bool IsFleeing { get; private set; }
+        public bool IsFleeing { get => _data.IsFleeing; private set => _data.IsFleeing = value; }
 
         /// <summary>Who has hurt it and by how much, which is what it will remember.</summary>
-        public IReadOnlyDictionary<CreatureAI, int> Wounds => _wounds;
+        public IReadOnlyList<Wound> Wounds => _data.Wounds;
 
         /// <summary>Where the last blow went, for the view to throw something at.</summary>
         public ICombatant Enemy => _enemy;
@@ -59,7 +59,7 @@ namespace DK
         public int Reach => _stats.Reach;
 
         /// <summary>Counts up with every prayer, and who the last one was for.</summary>
-        public int Prayers { get; private set; }
+        public int Prayers { get => _data.Prayers; private set => _data.Prayers = value; }
         public HeroAI Blessed { get; private set; }
 
         Side ICombatant.Side => Side.Hero;
@@ -70,6 +70,9 @@ namespace DK
 
         bool ICombatant.IsStructure => false;
 
+        public int Id => _data.Id;
+
+        HeroData _data = new HeroData();
         GridManager _grid;
         RoomManager _rooms;
         ResourceManager _economy;
@@ -79,24 +82,16 @@ namespace DK
         Defences _defences;
         GridWalker _walker;
 
-        readonly Dictionary<CreatureAI, int> _wounds = new Dictionary<CreatureAI, int>();
-        float _pace = float.MaxValue;
-        float _prayer;
-
         HeroCatalog.Entry _stats;
         ICombatant _enemy;
-        Vector2Int _gateCell;
-        Vector2Int _goal;
-        bool _hasGoal;
-        float _swingTimer;
-        float _decisionCooldown;
 
         /// <summary>Counts up with every swing, so the view can animate each one.</summary>
-        public int Swings { get; private set; }
+        public int Swings { get => _data.Swings; private set => _data.Swings = value; }
 
         public void Configure(GridManager grid, RoomManager rooms, ResourceManager economy,
                               LooseGold loose, Battlefield battlefield, DungeonHeart heart,
-                              HeroKind kind, Vector2Int gateCell, float strength = 1f)
+                              HeroKind kind, Vector2Int gateCell, float strength = 1f,
+                              Defences defences = null, HeroData saved = null)
         {
             _grid = grid;
             _rooms = rooms;
@@ -104,37 +99,52 @@ namespace DK
             _loose = loose;
             _battlefield = battlefield;
             _heart = heart;
+            _defences = defences;
 
-            Kind = kind;
-            _stats = HeroCatalog.Get(kind);
-            _stats.Health = Mathf.Max(1, Mathf.RoundToInt(_stats.Health * strength));
-            Health = _stats.Health;
-
-            _gateCell = gateCell;
-            transform.position = grid.CellToWorld(gateCell);
-
-            _walker = new GridWalker(grid, transform)
+            _data = saved ?? new HeroData { Id = grid.NewId(), Kind = kind, Gate = gateCell };
+            _stats = HeroCatalog.Get(Kind);
+            _walker = new GridWalker(grid, transform, _data)
             {
                 MoveSpeed = _stats.MoveSpeed,
             };
 
-            if (_battlefield != null) _battlefield.Register(this);
+            if (saved != null) _data.Place(transform);
+            else
+            {
+                _data.MaxHealth = Mathf.Max(1, Mathf.RoundToInt(_stats.Health * strength));
+                _data.Damage = _stats.Damage;
+                Health = MaxHealth;
+                transform.position = grid.CellToWorld(gateCell);
+            }
+
+            if (_battlefield != null && !HasEscaped) _battlefield.Register(this);
+        }
+
+        /// <summary>Finds whoever it was fighting, once everybody is back.</summary>
+        public void Resume() => _enemy = _battlefield.Find(_data.Enemy);
+
+        /// <summary>What it is in the state of the game, with where it stands brought up to date.</summary>
+        public HeroData Store()
+        {
+            _data.Store(transform);
+            _data.Enemy = _enemy != null ? _enemy.Id : 0;
+            return _data;
         }
 
         /// <summary>
         /// Makes it somebody, in a company. The company keeps the pace of its slowest until
         /// there is something to run from, so whoever built it to arrive together gets that.
         /// </summary>
-        public void Enlist(HeroRecord record, Defences defences, Vector2Int start, float pace, float delay)
+        public void Enlist(HeroRecord record, Vector2Int start, float pace, float delay)
         {
-            Record = record;
-            _defences = defences;
-            _pace = pace;
-            _decisionCooldown = delay;
+            _data.Record = record;
+            _data.HasRecord = true;
+            _data.Pace = pace;
+            _data.DecisionCooldown = delay;
 
-            _stats.Health = Mathf.RoundToInt(_stats.Health * (1f + record.Level * HeroChronicle.HealthPerLevel));
-            _stats.Damage = Mathf.RoundToInt(_stats.Damage * (1f + record.Level * HeroChronicle.DamagePerLevel));
-            Health = _stats.Health;
+            _data.MaxHealth = Mathf.RoundToInt(_data.MaxHealth * (1f + record.Level * HeroChronicle.HealthPerLevel));
+            _data.Damage = Mathf.RoundToInt(_data.Damage * (1f + record.Level * HeroChronicle.DamagePerLevel));
+            Health = MaxHealth;
             transform.position = _grid.CellToWorld(start);
         }
 
@@ -154,8 +164,9 @@ namespace DK
 
             if (from is CreatureAI creature)
             {
-                _wounds.TryGetValue(creature, out int before);
-                _wounds[creature] = before + amount;
+                var wound = _data.Wounds.Find(w => w.By == creature.Id);
+                if (wound == null) _data.Wounds.Add(wound = new Wound { By = creature.Id, Kind = creature.Kind });
+                wound.Damage += amount;
             }
 
             // Only somebody with a tale to take home bothers to live to tell it.
@@ -180,10 +191,10 @@ namespace DK
                 var byKind = new int[CreatureCatalog.All.Length];
                 CreatureKind? worst = null;
 
-                foreach (var wound in _wounds)
+                foreach (var wound in _data.Wounds)
                 {
-                    var kind = wound.Key.Kind;
-                    byKind[(int)kind] += wound.Value;
+                    var kind = wound.Kind;
+                    byKind[(int)kind] += wound.Damage;
                     if (worst == null || byKind[(int)kind] > byKind[(int)worst.Value]) worst = kind;
                 }
 
@@ -222,7 +233,7 @@ namespace DK
 
             if (_stats.Healing > 0) TickPrayers(dt);
 
-            _walker.MoveSpeed = State == HeroState.Advancing ? Mathf.Min(_stats.MoveSpeed, _pace) : _stats.MoveSpeed;
+            _walker.MoveSpeed = State == HeroState.Advancing ? Mathf.Min(_stats.MoveSpeed, _data.Pace) : _stats.MoveSpeed;
 
             // Whatever it was on its way to do, it does not get there through a closed door.
             if (_walker.HasPath && DoorAhead() && State != HeroState.Fighting) return;
@@ -256,8 +267,8 @@ namespace DK
             const int Range = 4;
             const float Seconds = 2f;
 
-            _prayer -= dt;
-            if (_prayer > 0f || _battlefield == null) return;
+            _data.Prayer -= dt;
+            if (_data.Prayer > 0f || _battlefield == null) return;
 
             HeroAI worst = null;
             foreach (var other in _battlefield.Combatants)
@@ -269,7 +280,7 @@ namespace DK
 
             if (worst == null) return;
 
-            _prayer = Seconds;
+            _data.Prayer = Seconds;
             worst.Mend(_stats.Healing);
             Blessed = worst;
             Prayers++;
@@ -279,11 +290,11 @@ namespace DK
         {
             if (TryFindFight()) return;
 
-            if (_hasGoal && _walker.Advance(dt)) return;
+            if (_data.HasGoal && _walker.Advance(dt)) return;
 
-            if (_hasGoal)
+            if (_data.HasGoal)
             {
-                _hasGoal = false;
+                _data.HasGoal = false;
 
                 // Arrived. Either at the heart it is besieging, or at the vault tile it came
                 // for — and a tile another hero may have already emptied.
@@ -291,16 +302,16 @@ namespace DK
                 {
                     if (TrySiegeHeart()) return;
                 }
-                else if (Rob(_goal) > 0)
+                else if (Rob(_data.Goal) > 0)
                 {
                     BeginEscape();
                     return;
                 }
             }
 
-            _decisionCooldown -= dt;
-            if (_decisionCooldown > 0f) return;
-            _decisionCooldown = 0.5f;
+            _data.DecisionCooldown -= dt;
+            if (_data.DecisionCooldown > 0f) return;
+            _data.DecisionCooldown = 0.5f;
 
             if (_stats.GoesForTheHeart)
             {
@@ -323,8 +334,8 @@ namespace DK
             {
                 _enemy = null;
                 _walker.Stop();
-                _hasGoal = false;
-                _decisionCooldown = 0f;
+                _data.HasGoal = false;
+                _data.DecisionCooldown = 0f;
                 State = (CarriedGold > 0 || IsFleeing) && !_stats.GoesForTheHeart
                     ? HeroState.Escaping
                     : HeroState.Advancing;
@@ -338,10 +349,10 @@ namespace DK
                 _walker.Stop();
                 _walker.FaceTowards(_enemy.Position, dt);
 
-                _swingTimer -= dt;
-                if (_swingTimer > 0f) return;
+                _data.SwingTimer -= dt;
+                if (_data.SwingTimer > 0f) return;
 
-                _swingTimer = _stats.AttackInterval;
+                _data.SwingTimer = _stats.AttackInterval;
                 Swings++;
                 Strike(_enemy);
                 return;
@@ -354,7 +365,7 @@ namespace DK
             if (!_walker.SetPath(_enemy.Cell))
             {
                 _enemy = null;
-                _decisionCooldown = 0f;
+                _data.DecisionCooldown = 0f;
                 State = HeroState.Advancing;
             }
         }
@@ -374,7 +385,7 @@ namespace DK
             }
 
             var cell = enemy.Cell;
-            Hit(enemy, _stats.Damage);
+            Hit(enemy, _data.Damage);
             if (_stats.Splash <= 0 || _battlefield == null) return;
 
             for (int i = _battlefield.Combatants.Count - 1; i >= 0; i--)
@@ -383,7 +394,7 @@ namespace DK
                 if (other.Side == Side.Hero || other.IsStructure || !other.IsAlive || ReferenceEquals(other, enemy)) continue;
 
                 var at = other.Cell;
-                if (Mathf.Abs(at.x - cell.x) + Mathf.Abs(at.y - cell.y) <= _stats.Splash) Hit(other, _stats.Damage / 2);
+                if (Mathf.Abs(at.x - cell.x) + Mathf.Abs(at.y - cell.y) <= _stats.Splash) Hit(other, _data.Damage / 2);
             }
         }
 
@@ -409,7 +420,7 @@ namespace DK
 
             if (_walker.Advance(dt)) return;
 
-            if (CurrentCell == _gateCell)
+            if (CurrentCell == _data.Gate)
             {
                 HasEscaped = true;
                 if (_battlefield != null) _battlefield.Unregister(this);
@@ -417,7 +428,7 @@ namespace DK
             }
 
             // Could not path home — the dungeon was dug out from under it. Stand and fight.
-            if (!_walker.SetPath(_gateCell) && TryFindFight()) IsFleeing = false;
+            if (!_walker.SetPath(_data.Gate) && TryFindFight()) IsFleeing = false;
         }
 
         // ---------------------------------------------------------------- helpers
@@ -426,8 +437,8 @@ namespace DK
         {
             State = HeroState.Escaping;
             _enemy = null;
-            _hasGoal = false;
-            _walker.SetPath(_gateCell);
+            _data.HasGoal = false;
+            _walker.SetPath(_data.Gate);
         }
 
         /// <summary>
@@ -442,8 +453,8 @@ namespace DK
             if (Battlefield.InReach(this, _heart)) return Engage(_heart);
             if (!_walker.SetPath(_heart.Cell)) return false;
 
-            _goal = _heart.Cell;
-            _hasGoal = true;
+            _data.Goal = _heart.Cell;
+            _data.HasGoal = true;
             return true;
         }
 
@@ -456,22 +467,21 @@ namespace DK
             var best = new Vector2Int(-1, -1);
             int bestDistance = int.MaxValue;
 
-            for (int x = 0; x < _grid.Width; x++)
-            for (int z = 0; z < _grid.Depth; z++)
+            foreach (var tile in _rooms.StorageTiles)
             {
-                if (_rooms.GetStoredGold(x, z) <= 0) continue;
+                if (_rooms.GetStoredGold(tile.x, tile.y) <= 0) continue;
 
-                int distance = Mathf.Abs(x - from.x) + Mathf.Abs(z - from.y);
+                int distance = Mathf.Abs(tile.x - from.x) + Mathf.Abs(tile.y - from.y);
                 if (distance >= bestDistance) continue;
 
                 bestDistance = distance;
-                best = new Vector2Int(x, z);
+                best = tile;
             }
 
             // A thief is not proud: a heap left lying about is easier than a vault.
             if (Kind == HeroKind.Thief && _loose != null)
             {
-                _loose.CollectPiles(from, null, _piles);
+                _loose.CollectPiles(from, 0, _piles);
                 foreach (var pile in _piles)
                 {
                     if (_loose.AmountAt(pile) < WorthStooping) continue;
@@ -490,8 +500,8 @@ namespace DK
             if (bestDistance == int.MaxValue) return false;
             if (!_walker.SetPath(best)) return false;
 
-            _goal = best;
-            _hasGoal = true;
+            _data.Goal = best;
+            _data.HasGoal = true;
             return true;
         }
 
@@ -541,7 +551,7 @@ namespace DK
             // several defenders on him used to get a free swing for every hit he took: his
             // damage output scaled with the size of the crowd, and outnumbering him made him
             // stronger. The Lord could clear a full garrison on his own that way.
-            if (State != HeroState.Fighting) _swingTimer = 0f;
+            if (State != HeroState.Fighting) _data.SwingTimer = 0f;
 
             _enemy = enemy;
             State = HeroState.Fighting;

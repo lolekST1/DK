@@ -20,23 +20,22 @@ namespace DK
 
         readonly GridManager _grid;
         readonly Transform _transform;
-        readonly List<Vector2Int> _path = new List<Vector2Int>();
+        readonly ActorData _data;
 
-        int _index;
-
-        public GridWalker(GridManager grid, Transform transform)
+        public GridWalker(GridManager grid, Transform transform, ActorData data)
         {
             _grid = grid;
             _transform = transform;
+            _data = data;
         }
 
         public Vector2Int CurrentCell => _grid.WorldToCell(_transform.position);
 
         /// <summary>The tile it is about to step onto, or the one it stands on.</summary>
-        public Vector2Int NextCell => HasPath ? _path[_index] : CurrentCell;
+        public Vector2Int NextCell => HasPath ? _data.Path[_data.PathIndex] : CurrentCell;
 
         /// <summary>True while there are waypoints left to walk.</summary>
-        public bool HasPath => _index < _path.Count;
+        public bool HasPath => _data.PathIndex < _data.Path.Count;
 
         /// <summary>
         /// Routes to a goal. False when there is no way through, and the route is cleared.
@@ -49,10 +48,10 @@ namespace DK
         /// </summary>
         public bool SetPath(Vector2Int goal)
         {
-            var from = HasPath ? _path[_index] : CurrentCell;
+            var from = HasPath ? _data.Path[_data.PathIndex] : CurrentCell;
 
-            _index = 0;
-            return Pathfinder.TryFindPath(_grid, from, goal, _path);
+            _data.PathIndex = 0;
+            return Pathfinder.TryFindPath(_grid, from, goal, _data.Path);
         }
 
         /// <summary>Whether a route exists, without committing to walking it.</summary>
@@ -61,22 +60,22 @@ namespace DK
 
         public void Stop()
         {
-            _path.Clear();
-            _index = 0;
+            _data.Path.Clear();
+            _data.PathIndex = 0;
         }
 
         /// <summary>Advances along the route. Returns true while still moving.</summary>
         public bool Advance(float dt)
         {
-            while (_index < _path.Count)
+            while (_data.PathIndex < _data.Path.Count)
             {
-                var waypoint = _grid.CellToWorld(_path[_index]);
+                var waypoint = _grid.CellToWorld(_data.Path[_data.PathIndex]);
                 var position = _transform.position;
                 var flatDelta = new Vector3(waypoint.x - position.x, 0f, waypoint.z - position.z);
 
                 if (flatDelta.sqrMagnitude <= 0.0025f)
                 {
-                    _index++;
+                    _data.PathIndex++;
                     continue;
                 }
 
@@ -84,7 +83,7 @@ namespace DK
                 if (flatDelta.magnitude <= step)
                 {
                     _transform.position = new Vector3(waypoint.x, position.y, waypoint.z);
-                    _index++;
+                    _data.PathIndex++;
                     continue;
                 }
 

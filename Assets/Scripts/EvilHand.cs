@@ -7,6 +7,7 @@ namespace DK
     /// <summary>Anything on the dungeon's side the player can lift, drop and slap.</summary>
     public interface IGrabbable
     {
+        int Id { get; }
         bool IsHeld { get; }
         bool CanBeGrabbed { get; }
         void PickUp();
@@ -25,10 +26,19 @@ namespace DK
 
         readonly GridManager _grid;
         readonly List<IGrabbable> _held = new List<IGrabbable>();
+        readonly List<int> _data;
 
-        public EvilHand(GridManager grid)
+        public EvilHand(GridManager grid, List<int> data = null)
         {
             _grid = grid;
+            _data = data ?? new List<int>();
+        }
+
+        /// <summary>Closes round whoever it was holding when the game was saved.</summary>
+        public void Resume(Func<int, IGrabbable> find)
+        {
+            foreach (int id in _data)
+                if (find(id) is IGrabbable target) _held.Add(target);
         }
 
         public IReadOnlyList<IGrabbable> Held => _held;
@@ -45,6 +55,7 @@ namespace DK
 
             target.PickUp();
             _held.Add(target);
+            _data.Add(target.Id);
             Grabbed?.Invoke(target);
             return true;
         }
@@ -62,6 +73,7 @@ namespace DK
 
             var target = _held[_held.Count - 1];
             _held.RemoveAt(_held.Count - 1);
+            _data.Remove(target.Id);
             target.DropAt(cell);
             Dropped?.Invoke(target, cell);
             return true;

@@ -25,14 +25,23 @@ namespace DK
     {
         public static readonly Topic[] All = (Topic[])Enum.GetValues(typeof(Topic));
 
-        readonly HashSet<Topic> _known = new HashSet<Topic>();
-        readonly float[] _done = new float[All.Length];
+        readonly ResearchData _data;
 
-        public Topic Current { get; private set; } = All[0];
+        public Research(ResearchData data = null) => _data = data ?? new ResearchData();
 
-        public bool Complete => _known.Count == All.Length;
+        public Topic Current { get => _data.Current; private set => _data.Current = value; }
 
-        public int KnownCount => _known.Count;
+        public bool Complete => KnownCount == All.Length;
+
+        public int KnownCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (bool known in _data.Known) if (known) count++;
+                return count;
+            }
+        }
 
         public event Action<Topic> Learned;
 
@@ -52,10 +61,10 @@ namespace DK
             }
         }
 
-        public bool Knows(Topic topic) => _known.Contains(topic);
+        public bool Knows(Topic topic) => _data.Known[(int)topic];
 
         /// <summary>What was already read stays read, so changing your mind costs nothing.</summary>
-        public float Progress(Topic topic) => Knows(topic) ? 1f : _done[(int)topic] / CostOf(topic);
+        public float Progress(Topic topic) => Knows(topic) ? 1f : _data.Done[(int)topic] / CostOf(topic);
 
         public bool Choose(Topic topic)
         {
@@ -69,11 +78,11 @@ namespace DK
         {
             if (Complete) return;
 
-            _done[(int)Current] += work;
-            if (_done[(int)Current] < CostOf(Current)) return;
+            _data.Done[(int)Current] += work;
+            if (_data.Done[(int)Current] < CostOf(Current)) return;
 
             var learned = Current;
-            _known.Add(learned);
+            _data.Known[(int)learned] = true;
             foreach (var topic in All)
             {
                 if (Knows(topic)) continue;

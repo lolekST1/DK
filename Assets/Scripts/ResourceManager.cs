@@ -15,16 +15,17 @@ namespace DK
 
         RoomManager _rooms;
         LooseGold _loose;
+        EconomyData _data = new EconomyData();
 
         /// <summary>Everything ever banked, including gold later spent. Never goes down.</summary>
-        public int TotalBanked { get; private set; }
+        public int TotalBanked { get => _data.TotalBanked; private set => _data.TotalBanked = value; }
 
         /// <summary>
         /// Mined gold that has been dropped on the floor at some point, over the whole run.
         /// Never goes down, even after an imp fetches the pile back — it is a record of how
         /// often the vault ran out, not of what is lying around.
         /// </summary>
-        public int TotalSpilled { get; private set; }
+        public int TotalSpilled { get => _data.TotalSpilled; private set => _data.TotalSpilled = value; }
 
         /// <summary>Gold on the dungeon floor right now, waiting to be carried in.</summary>
         public int LooseGold => _loose != null ? _loose.Total : 0;
@@ -52,8 +53,9 @@ namespace DK
             if (_rooms != null) _rooms.StorageChanged -= OnStorageChanged;
         }
 
-        public void Configure(RoomManager rooms, LooseGold loose = null)
+        public void Configure(RoomManager rooms, LooseGold loose = null, EconomyData data = null)
         {
+            if (data != null) _data = data;
             _rooms = rooms;
             _loose = loose;
             _rooms.StorageChanged += OnStorageChanged;

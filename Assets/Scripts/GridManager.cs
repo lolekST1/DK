@@ -27,21 +27,15 @@ namespace DK
         /// <summary>How much of its tile a block fills. The remainder is the seam between them.</summary>
         public const float BlockInset = 0.96f;
 
-        // Layout is a 3D array with a single Y layer for now; verticality is out of scope,
-        // but the storage shape means adding layers later does not change the data model.
-        public int Width { get; private set; } = 20;
-        public int Height { get; private set; } = 1;
-        public int Depth { get; private set; } = 20;
+        public int Width => _data.Width;
+        public int Height => 1;
+        public int Depth => _data.Depth;
 
         public Vector2Int BaseCell { get; private set; }
 
-        TileState[,,] _states;
-        bool[,,] _marked;
-        readonly HashSet<Vector2Int> _queued = new HashSet<Vector2Int>();
-
-        // Which digger has taken responsibility for which queued tile. Without this, every
-        // idle imp picks the same nearest tile and they all walk to it together.
-        readonly Dictionary<Vector2Int, object> _claims = new Dictionary<Vector2Int, object>();
+        // Its claims say which digger has taken responsibility for which queued tile. Without
+        // them, every idle imp picks the same nearest tile and they all walk to it together.
+        GridData _data = new GridData();
 
         /// <summary>Raised whenever a tile's state or dig-mark changes (x, z).</summary>
         public event Action<int, int> TileChanged;
@@ -63,23 +57,40 @@ namespace DK
         int _connectedVersion = -1;
 
         /// <summary>Number of tiles currently queued for digging.</summary>
-        public int QueuedCount => _queued.Count;
+        public int QueuedCount => _data.Queue.Count;
 
-        public IReadOnlyCollection<Vector2Int> QueuedTiles => _queued;
+        public IReadOnlyList<Vector2Int> QueuedTiles => _data.Queue;
+
+        /// <summary>Where a tile sits in every flat array that covers the map.</summary>
+        public int Index(int x, int z) => z * _data.Width + x;
+
+        public int Index(Vector2Int cell) => cell.y * _data.Width + cell.x;
+
+        /// <summary>A number for somebody new. Claims, lairs and grudges are kept under it.</summary>
+        public int NewId() => ++_data.LastId;
+
+        /// <summary>Takes up a grid that has been played on.</summary>
+        public void Resume(GridData data)
+        {
+            _data = data;
+            BaseCell = new Vector2Int(Width / 2, Depth / 2);
+            DugVersion++;
+        }
 
         /// <summary>Builds the grid. Call once, before anything else uses the grid.</summary>
-        public void Configure(int width, int depth, int seed, float goldChance, int startingChamberRadius)
+        public void Configure(int width, int depth, int seed, float goldChance, int startingChamberRadius, GridData data = null)
         {
-            Width = Mathf.Max(2, width);
-            Depth = Mathf.Max(2, depth);
-            Height = 1;
-
-            _states = new TileState[Width, Height, Depth];
-            _marked = new bool[Width, Height, Depth];
+            _data = data ?? new GridData();
+            _data.Width = Mathf.Max(2, width);
+            _data.Depth = Mathf.Max(2, depth);
+            _data.Tiles = new TileState[Width * Depth];
+            _data.Marked = new bool[Width * Depth];
+            _data.Claims = new int[Width * Depth];
             BaseCell = new Vector2Int(Width / 2, Depth / 2);
 
             Generate(seed, goldChance);
-            CarveStartingChamber(startingChamberRadius);
+            // The imp needs somewhere to stand before anything has been dug.
+            CarveChamber(BaseCell, startingChamberRadius);
         }
 
         void Generate(int seed, float goldChance)
@@ -87,7 +98,7 @@ namespace DK
             var rng = new System.Random(seed);
             for (int x = 0; x < Width; x++)
             for (int z = 0; z < Depth; z++)
-                _states[x, 0, z] = rng.NextDouble() < goldChance ? TileState.GoldSeam : TileState.Rock;
+                _data.Tiles[Index(x, z)] = rng.NextDouble() < goldChance ? TileState.GoldSeam : TileState.Rock;
         }
 
         /// <summary>
@@ -102,13 +113,21 @@ namespace DK
             {
                 if (!InBounds(x, z)) continue;
 
-                _states[x, 0, z] = TileState.Dug;
-                _marked[x, 0, z] = false;
-                _queued.Remove(new Vector2Int(x, z));
-                _claims.Remove(new Vector2Int(x, z));
+                _data.Tiles[Index(x, z)] = TileState.Dug;
+                Unqueue(x, z);
                 DugVersion++;
                 TileChanged?.Invoke(x, z);
             }
+        }
+
+        void Unqueue(int x, int z)
+        {
+            int index = Index(x, z);
+            if (!_data.Marked[index]) return;
+
+            _data.Marked[index] = false;
+            _data.Claims[index] = 0;
+            _data.Queue.Remove(new Vector2Int(x, z));
         }
 
         /// <summary>Puts a gem seam into solid rock. The map's doing, never the player's.</summary>
@@ -116,45 +135,28 @@ namespace DK
         {
             if (!IsDiggable(cell.x, cell.y)) return;
 
-            _states[cell.x, 0, cell.y] = TileState.GemSeam;
+            _data.Tiles[Index(cell)] = TileState.GemSeam;
             TileChanged?.Invoke(cell.x, cell.y);
-        }
-
-        void CarveStartingChamber(int radius)
-        {
-            // The imp needs somewhere to stand before anything has been dug.
-            for (int x = BaseCell.x - radius; x <= BaseCell.x + radius; x++)
-            for (int z = BaseCell.y - radius; z <= BaseCell.y + radius; z++)
-            {
-                if (!InBounds(x, z)) continue;
-                _states[x, 0, z] = TileState.Dug;
-                _marked[x, 0, z] = false;
-                DugVersion++;
-                TileChanged?.Invoke(x, z);
-            }
         }
 
         // ---------------------------------------------------------------- queries
 
         public bool InBounds(int x, int z) => x >= 0 && z >= 0 && x < Width && z < Depth;
 
-        public TileState GetTileState(int x, int z) => InBounds(x, z) ? _states[x, 0, z] : TileState.Rock;
-
-        public TileState GetTileState(int x, int y, int z) =>
-            InBounds(x, z) && y >= 0 && y < Height ? _states[x, y, z] : TileState.Rock;
+        public TileState GetTileState(int x, int z) => InBounds(x, z) ? _data.Tiles[Index(x, z)] : TileState.Rock;
 
         /// <summary>Walkable == already dug out. Out-of-bounds is never walkable.</summary>
-        public bool IsWalkable(int x, int z) => InBounds(x, z) && _states[x, 0, z] == TileState.Dug;
+        public bool IsWalkable(int x, int z) => InBounds(x, z) && _data.Tiles[Index(x, z)] == TileState.Dug;
 
         public bool IsWalkable(Vector2Int cell) => IsWalkable(cell.x, cell.y);
 
-        public bool IsDiggable(int x, int z) => InBounds(x, z) && _states[x, 0, z] != TileState.Dug;
+        public bool IsDiggable(int x, int z) => InBounds(x, z) && _data.Tiles[Index(x, z)] != TileState.Dug;
 
-        public bool IsMarkedForDigging(int x, int z) => InBounds(x, z) && _marked[x, 0, z];
+        public bool IsMarkedForDigging(int x, int z) => InBounds(x, z) && _data.Marked[Index(x, z)];
 
         /// <summary>True when some other digger has already taken this tile.</summary>
-        public bool IsClaimedByOther(Vector2Int cell, object digger) =>
-            _claims.TryGetValue(cell, out var holder) && !ReferenceEquals(holder, digger);
+        public bool IsClaimedByOther(Vector2Int cell, int digger) =>
+            _data.Claims[Index(cell)] != 0 && _data.Claims[Index(cell)] != digger;
 
         public Vector3 CellToWorld(int x, int z) =>
             new Vector3((x + 0.5f) * TileSize, 0f, (z + 0.5f) * TileSize);
@@ -172,21 +174,19 @@ namespace DK
         /// <summary>Queues a rock/gold tile for digging. Returns false if it was not diggable.</summary>
         public bool MarkForDigging(int x, int z)
         {
-            if (!IsDiggable(x, z) || _marked[x, 0, z]) return false;
+            if (!IsDiggable(x, z) || _data.Marked[Index(x, z)]) return false;
 
-            _marked[x, 0, z] = true;
-            _queued.Add(new Vector2Int(x, z));
+            _data.Marked[Index(x, z)] = true;
+            _data.Queue.Add(new Vector2Int(x, z));
             TileChanged?.Invoke(x, z);
             return true;
         }
 
         public bool UnmarkForDigging(int x, int z)
         {
-            if (!InBounds(x, z) || !_marked[x, 0, z]) return false;
+            if (!IsMarkedForDigging(x, z)) return false;
 
-            _marked[x, 0, z] = false;
-            _queued.Remove(new Vector2Int(x, z));
-            _claims.Remove(new Vector2Int(x, z));
+            Unqueue(x, z);
             TileChanged?.Invoke(x, z);
             return true;
         }
@@ -195,21 +195,20 @@ namespace DK
         /// Takes responsibility for digging a queued tile. Returns false when another digger
         /// holds it, or when it is no longer queued.
         /// </summary>
-        public bool TryClaimTile(Vector2Int cell, object digger)
+        public bool TryClaimTile(Vector2Int cell, int digger)
         {
             if (!IsDiggable(cell.x, cell.y) || !IsMarkedForDigging(cell.x, cell.y)) return false;
 
-            if (_claims.TryGetValue(cell, out var holder)) return ReferenceEquals(holder, digger);
+            if (IsClaimedByOther(cell, digger)) return false;
 
-            _claims[cell] = digger;
+            _data.Claims[Index(cell)] = digger;
             return true;
         }
 
         /// <summary>Gives a claimed tile back. Claims held by others are left alone.</summary>
-        public void ReleaseTile(Vector2Int cell, object digger)
+        public void ReleaseTile(Vector2Int cell, int digger)
         {
-            if (_claims.TryGetValue(cell, out var holder) && ReferenceEquals(holder, digger))
-                _claims.Remove(cell);
+            if (_data.Claims[Index(cell)] == digger) _data.Claims[Index(cell)] = 0;
         }
 
         /// <summary>Digs a tile out. Returns the gold awarded (0 for plain rock).</summary>
@@ -217,7 +216,7 @@ namespace DK
         {
             if (!IsDiggable(x, z)) return 0;
 
-            var was = _states[x, 0, z];
+            var was = _data.Tiles[Index(x, z)];
 
             // Still there, still marked, still somebody's: only the gold comes away.
             if (was == TileState.GemSeam)
@@ -228,10 +227,8 @@ namespace DK
 
             int gold = was == TileState.GoldSeam ? GoldPerSeam : 0;
 
-            _states[x, 0, z] = TileState.Dug;
-            _marked[x, 0, z] = false;
-            _queued.Remove(new Vector2Int(x, z));
-            _claims.Remove(new Vector2Int(x, z));
+            _data.Tiles[Index(x, z)] = TileState.Dug;
+            Unqueue(x, z);
             DugVersion++;
 
             TileChanged?.Invoke(x, z);
@@ -300,9 +297,8 @@ namespace DK
             get
             {
                 int standing = 0;
-                for (int x = 0; x < Width; x++)
-                for (int z = 0; z < Depth; z++)
-                    if (_states[x, 0, z] != TileState.Dug) standing++;
+                foreach (var tile in _data.Tiles)
+                    if (tile != TileState.Dug) standing++;
 
                 return standing;
             }

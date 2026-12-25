@@ -17,17 +17,12 @@ namespace DK
     {
         GridManager _grid;
 
-        int[,] _amounts;
-
-        readonly List<Vector2Int> _tiles = new List<Vector2Int>();
-
         // One imp per pile, so a spill does not pull the whole crew across the map.
-        readonly Dictionary<Vector2Int, object> _claims = new Dictionary<Vector2Int, object>();
-
+        LooseData _data = new LooseData();
         /// <summary>Gold on the floor right now, across every pile.</summary>
-        public int Total { get; private set; }
+        public int Total { get => _data.Total; private set => _data.Total = value; }
 
-        public int PileCount => _tiles.Count;
+        public int PileCount => _data.Piles.Count;
 
         /// <summary>Raised when a pile appeared, grew or was picked up. Carries the new total.</summary>
         public event Action<int> Changed;
@@ -35,29 +30,32 @@ namespace DK
         /// <summary>Raised with the tile whose pile appeared, grew or went.</summary>
         public event Action<Vector2Int> PileChanged;
 
-        public void Configure(GridManager grid)
+        public void Configure(GridManager grid, LooseData data = null)
         {
             _grid = grid;
+            _data = data ?? new LooseData();
+            if (_data.Amounts.Length > 0) return;
 
-            _amounts = new int[grid.Width, grid.Depth];
+            _data.Amounts = new int[grid.Width * grid.Depth];
+            _data.Claims = new int[grid.Width * grid.Depth];
         }
 
         // ---------------------------------------------------------------- queries
 
         public int AmountAt(Vector2Int cell) =>
-            _amounts != null && _grid.InBounds(cell.x, cell.y) ? _amounts[cell.x, cell.y] : 0;
+            _grid != null && _grid.InBounds(cell.x, cell.y) ? _data.Amounts[_grid.Index(cell)] : 0;
 
-        public bool IsClaimedByOther(Vector2Int cell, object imp) =>
-            _claims.TryGetValue(cell, out var owner) && !ReferenceEquals(owner, imp);
+        public bool IsClaimedByOther(Vector2Int cell, int imp) =>
+            _data.Claims[_grid.Index(cell)] != 0 && _data.Claims[_grid.Index(cell)] != imp;
 
         /// <summary>Every pile nobody else has claimed, nearest first.</summary>
-        public void CollectPiles(Vector2Int from, object imp, List<Vector2Int> result)
+        public void CollectPiles(Vector2Int from, int imp, List<Vector2Int> result)
         {
             result.Clear();
 
-            for (int i = 0; i < _tiles.Count; i++)
+            for (int i = 0; i < _data.Piles.Count; i++)
             {
-                var cell = _tiles[i];
+                var cell = _data.Piles[i];
                 if (IsClaimedByOther(cell, imp)) continue;
 
                 result.Add(cell);
@@ -73,11 +71,11 @@ namespace DK
         /// <summary>Dumps gold on a tile. Piles merge, so a bad patch does not litter the floor.</summary>
         public void Drop(Vector2Int cell, int amount)
         {
-            if (amount <= 0 || _amounts == null || !_grid.InBounds(cell.x, cell.y)) return;
+            if (amount <= 0 || _grid == null || !_grid.InBounds(cell.x, cell.y)) return;
 
-            if (_amounts[cell.x, cell.y] == 0) _tiles.Add(cell);
+            if (AmountAt(cell) == 0) _data.Piles.Add(cell);
 
-            _amounts[cell.x, cell.y] += amount;
+            _data.Amounts[_grid.Index(cell)] += amount;
             Total += amount;
 
             PileChanged?.Invoke(cell);
@@ -87,14 +85,12 @@ namespace DK
         /// <summary>Picks a pile up whole. Returns what was actually there.</summary>
         public int Take(Vector2Int cell)
         {
-            if (_amounts == null || !_grid.InBounds(cell.x, cell.y)) return 0;
-
-            int amount = _amounts[cell.x, cell.y];
+            int amount = AmountAt(cell);
             if (amount <= 0) return 0;
 
-            _amounts[cell.x, cell.y] = 0;
-            _tiles.Remove(cell);
-            _claims.Remove(cell);
+            _data.Amounts[_grid.Index(cell)] = 0;
+            _data.Claims[_grid.Index(cell)] = 0;
+            _data.Piles.Remove(cell);
             Total -= amount;
 
             PileChanged?.Invoke(cell);
@@ -104,19 +100,17 @@ namespace DK
 
         // ---------------------------------------------------------------- claims
 
-        public bool TryClaim(Vector2Int cell, object imp)
+        public bool TryClaim(Vector2Int cell, int imp)
         {
-            if (AmountAt(cell) <= 0) return false;
-            if (_claims.TryGetValue(cell, out var owner)) return ReferenceEquals(owner, imp);
+            if (AmountAt(cell) <= 0 || IsClaimedByOther(cell, imp)) return false;
 
-            _claims[cell] = imp;
+            _data.Claims[_grid.Index(cell)] = imp;
             return true;
         }
 
-        public void Release(Vector2Int cell, object imp)
+        public void Release(Vector2Int cell, int imp)
         {
-            if (_claims.TryGetValue(cell, out var owner) && ReferenceEquals(owner, imp))
-                _claims.Remove(cell);
+            if (_data.Claims[_grid.Index(cell)] == imp) _data.Claims[_grid.Index(cell)] = 0;
         }
     }
 }

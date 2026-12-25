@@ -26,18 +26,18 @@ namespace DK
     /// </summary>
     public class CreatureAI : MonoBehaviour, ICombatant, IGrabbable
     {
-        public CreatureKind Kind { get; private set; } = CreatureKind.Beetle;
+        public CreatureKind Kind { get => _data.Kind; private set => _data.Kind = value; }
 
-        public CreatureState State { get; private set; } = CreatureState.Idle;
+        public CreatureState State { get => _data.State; private set => _data.State = value; }
 
         /// <summary>Its name, its quirk and what it has lived through. Null in a bare simulation.</summary>
-        public Soul Soul { get; private set; }
+        public Soul Soul => _data.HasSoul ? _data.Soul : null;
 
         /// <summary>0 = fresh, 1 = has to sleep.</summary>
-        public float Fatigue { get; private set; }
+        public float Fatigue { get => _data.Fatigue; private set => _data.Fatigue = value; }
 
         /// <summary>0 = fed, 1 = starving.</summary>
-        public float Hunger { get; private set; }
+        public float Hunger { get => _data.Hunger; private set => _data.Hunger = value; }
 
         /// <summary>
         /// True while it wants its lair: tired, or hurt badly enough to go and mend. Wounds
@@ -50,33 +50,33 @@ namespace DK
         public bool WantsFood => _larder != null && Hunger >= 0.75f;
 
         /// <summary>0 = content, 1 = walking out of the portal.</summary>
-        public float Anger { get; private set; }
+        public float Anger { get => _data.Anger; private set => _data.Anger = value; }
 
         /// <summary>What it is angry about, or null.</summary>
         public string Complaint =>
             MissedPaydays > 0 ? T("unpaid", "zaległa wypłata") :
             !HasLair ? T("nowhere to sleep", "brak legowiska") :
             _larder != null && Hunger >= 1f ? T("nothing to eat", "brak jedzenia") :
-            _feuding ? T("sleeps next to a " + CreatureCatalog.NameOf(_stats.Dislikes).ToLowerInvariant(), "legowisko obok " + OfOne(_stats.Dislikes)) : null;
+            _data.Feuding ? T("sleeps next to a " + CreatureCatalog.NameOf(_stats.Dislikes).ToLowerInvariant(), "legowisko obok " + OfOne(_stats.Dislikes)) : null;
 
-        public int MissedPaydays { get; private set; }
+        public int MissedPaydays { get => _data.MissedPaydays; private set => _data.MissedPaydays = value; }
 
         /// <summary>Set once it has reached the portal and should be removed from the roster.</summary>
-        public bool HasLeft { get; private set; }
+        public bool HasLeft { get => _data.HasLeft; private set => _data.HasLeft = value; }
 
         /// <summary>The complaint that was one too many.</summary>
-        public string LeaveReason { get; private set; }
+        public string LeaveReason { get => _data.LeaveReason; private set => _data.LeaveReason = value; }
 
-        public bool HasLair => _rooms != null && _rooms.HasLair(this);
+        public bool HasLair => _rooms != null && _rooms.HasLair(Id);
 
-        public int Health { get; private set; }
+        public int Health { get => _data.Health; private set => _data.Health = value; }
 
         /// <summary>Levels taken in a training room. Each one is worth
         /// <see cref="CreatureCatalog.BonusPerLevel"/> of health and damage.</summary>
-        public int Level { get; private set; }
+        public int Level { get => _data.Level; private set => _data.Level = value; }
 
         /// <summary>Seconds of training banked towards the next level.</summary>
-        public float TrainingProgress { get; private set; }
+        public float TrainingProgress { get => _data.TrainingProgress; private set => _data.TrainingProgress = value; }
 
         float LevelMultiplier => 1f + Level * CreatureCatalog.BonusPerLevel;
 
@@ -106,6 +106,9 @@ namespace DK
 
         const float MealSeconds = 2.5f;
 
+        public int Id => _data.Id;
+
+        CreatureData _data = new CreatureData();
         GridManager _grid;
         GridWalker _walker;
         Battlefield _battlefield;
@@ -117,31 +120,11 @@ namespace DK
 
         CreatureCatalog.Entry _stats;
         Job _job;
-        Vector2Int _seat, _meal;
-        Vector2Int _fallbackHome;
-        bool _feuding;
-        float _feudTimer;
-        float _mealTimer;
-        float _rallyTimer;
-        float _decisionCooldown;
-        float _swingTimer;
-        float _chaseRepath;
-        float _mendPool;
-        float _hustle;
-        int _wanderSeed;
-
-        static int _spawnOrder;
-
-        /// <summary>
-        /// Called when a run restarts. The counter seeds wandering, and leaving it running
-        /// across a scene reload would make two runs of the same map differ for no reason.
-        /// </summary>
-        public static void ResetSpawnOrder() => _spawnOrder = 0;
 
         /// <summary>What is left out does not exist for it: no board, no work; no larder, no hunger.</summary>
         public void Configure(GridManager grid, RoomManager rooms, Battlefield battlefield, CreatureKind kind,
                               Vector2Int spawnCell, JobBoard jobs = null, Larder larder = null,
-                              Defences defences = null, Soul soul = null)
+                              Defences defences = null, Soul soul = null, CreatureData saved = null)
         {
             _grid = grid;
             _rooms = rooms;
@@ -149,29 +132,50 @@ namespace DK
             _jobs = jobs;
             _larder = larder;
             _defences = defences;
-            Soul = soul;
-            Kind = kind;
-            _stats = CreatureCatalog.Get(kind);
-            _fallbackHome = grid.IsWalkable(spawnCell) ? spawnCell : grid.BaseCell;
-            if (_rooms != null) _rooms.RegisterWorker(this, _fallbackHome);
+            _data = saved ?? new CreatureData { Id = grid.NewId(), Kind = kind, HasSoul = soul != null };
+            _stats = CreatureCatalog.Get(Kind);
+            _walker = new GridWalker(grid, transform, _data) { MoveSpeed = _stats.MoveSpeed };
 
-            _walker = new GridWalker(grid, transform) { MoveSpeed = _stats.MoveSpeed };
+            if (saved == null) Arrive(spawnCell, soul);
+            else
+            {
+                _data.Place(transform);
+                if (_data.Job != JobKind.None) _job = _jobs.Take(this, _data.Job, _data.Seat);
+            }
 
+            if (_rooms != null) _rooms.RegisterWorker(Id, this, _data.Home);
+            if (_battlefield != null && !IsHeld) _battlefield.Register(this);
+        }
+
+        void Arrive(Vector2Int spawnCell, Soul soul)
+        {
+            if (soul != null) _data.Soul = soul;
+            _data.Home = _grid.IsWalkable(spawnCell) ? spawnCell : _grid.BaseCell;
             Health = MaxHealth;
-            if (_battlefield != null) _battlefield.Register(this);
 
             // Derived from the spawn, not from GetHashCode. Object hash codes are not
             // guaranteed to repeat between runs, and the headless suite leans on the whole
             // simulation being reproducible — a wander that differs run to run turns a timing
             // assertion into a coin toss.
-            _wanderSeed = 9781 + (++_spawnOrder) * 6151 + spawnCell.x * 8191 + spawnCell.y * 131071;
-            transform.position = grid.CellToWorld(_fallbackHome);
+            _data.WanderSeed = 9781 + Id * 6151 + spawnCell.x * 8191 + spawnCell.y * 131071;
+            transform.position = _grid.CellToWorld(_data.Home);
+        }
+
+        /// <summary>Finds whoever it was fighting, once everybody is back.</summary>
+        public void Resume() => _enemy = _battlefield.Find(_data.Enemy);
+
+        /// <summary>What it is in the state of the game, with where it stands brought up to date.</summary>
+        public CreatureData Store()
+        {
+            _data.Store(transform);
+            _data.Enemy = _enemy != null ? _enemy.Id : 0;
+            return _data;
         }
 
         void OnDestroy()
         {
             LeaveWork();
-            if (_rooms != null) _rooms.UnregisterWorker(this);
+            if (_rooms != null) _rooms.UnregisterWorker(Id);
             if (_battlefield != null) _battlefield.Unregister(this);
         }
 
@@ -191,7 +195,7 @@ namespace DK
         public Vector2Int CurrentCell => _grid.WorldToCell(transform.position);
 
         /// <summary>Where it sleeps: its lair if it has claimed one, otherwise the portal.</summary>
-        public Vector2Int HomeCell => _rooms != null ? _rooms.HomeFor(this, IsPeaceful) : _fallbackHome;
+        public Vector2Int HomeCell => _rooms != null ? _rooms.HomeFor(Id, IsPeaceful) : _data.Home;
 
         // ---------------------------------------------------------------- payroll
 
@@ -224,7 +228,7 @@ namespace DK
 
             float dt = Time.deltaTime;
 
-            _hustle = Mathf.Max(0f, _hustle - dt);
+            _data.Hustle = Mathf.Max(0f, _data.Hustle - dt);
             _walker.MoveSpeed = _stats.MoveSpeed * Hustle;
 
             UpdateNeeds(dt);
@@ -274,19 +278,19 @@ namespace DK
             if (_larder != null && State != CreatureState.Sleeping)
                 Hunger = Mathf.Clamp01(Hunger + _stats.HungerPerSecond * (Soul != null ? Soul.Hunger : 1f) * dt);
 
-            _feudTimer -= dt;
-            if (_feudTimer <= 0f)
+            _data.FeudTimer -= dt;
+            if (_data.FeudTimer <= 0f)
             {
-                _feudTimer = 2f;
+                _data.FeudTimer = 2f;
                 // Asking is what claims a free lair, and a creature at work never gets round to it.
                 var home = HomeCell;
-                _feuding = HasLair && Near(home, other => other.Kind == _stats.Dislikes);
+                _data.Feuding = HasLair && Near(home, other => other.Kind == _stats.Dislikes);
 
                 // It moves out by itself if there is anywhere better. Whether there is comes
                 // down to the player having put lairs in more than one place.
-                if (_feuding && _rooms.TryMoveHome(this, IsPeaceful))
+                if (_data.Feuding && _rooms.TryMoveHome(Id, IsPeaceful))
                 {
-                    _feuding = false;
+                    _data.Feuding = false;
                     if (State == CreatureState.Sleeping || State == CreatureState.GoingToLair) Rethink();
                 }
             }
@@ -294,8 +298,8 @@ namespace DK
             bool starving = _larder != null && Hunger >= 1f;
             if (!HasLair) Annoy(CreatureCatalog.HomelessAngerPerSecond * dt);
             if (starving) Annoy(CreatureCatalog.StarvingAngerPerSecond * dt);
-            if (_feuding) Annoy(CreatureCatalog.FeudAngerPerSecond * dt);
-            if (HasLair && !starving && !_feuding && MissedPaydays == 0)
+            if (_data.Feuding) Annoy(CreatureCatalog.FeudAngerPerSecond * dt);
+            if (HasLair && !starving && !_data.Feuding && MissedPaydays == 0)
                 Anger = Mathf.Clamp01(Anger - CreatureCatalog.CalmPerSecond * dt);
 
             if (Anger >= 1f) BeginLeaving();
@@ -332,7 +336,7 @@ namespace DK
         {
             LeaveWork();
             State = CreatureState.Idle;
-            _decisionCooldown = 0f;
+            _data.DecisionCooldown = 0f;
         }
 
         void TickIdle()
@@ -342,9 +346,9 @@ namespace DK
             // second and a bit — that pause read as creatures standing about during a raid.
             if (TryFindFight()) return;
 
-            _decisionCooldown -= Time.deltaTime;
-            if (_decisionCooldown > 0f) return;
-            _decisionCooldown = 0.4f;
+            _data.DecisionCooldown -= Time.deltaTime;
+            if (_data.DecisionCooldown > 0f) return;
+            _data.DecisionCooldown = 0.4f;
 
             // Reading home is also what moves a creature into a lair the player just built.
             var home = HomeCell;
@@ -364,9 +368,9 @@ namespace DK
                 }
             }
 
-            if (WantsFood && _larder.TryFindMeal(CurrentCell, out _meal) && _walker.SetPath(_meal))
+            if (WantsFood && _larder.TryFindMeal(CurrentCell, out _data.Meal) && _walker.SetPath(_data.Meal))
             {
-                _mealTimer = 0f;
+                _data.MealTimer = 0f;
                 State = CreatureState.Eating;
                 return;
             }
@@ -411,12 +415,12 @@ namespace DK
         {
             if (Health >= MaxHealth) return;
 
-            _mendPool += _stats.HealPerSecond * (Soul != null ? Soul.Mending : 1f) * dt;
+            _data.MendPool += _stats.HealPerSecond * (Soul != null ? Soul.Mending : 1f) * dt;
 
-            int whole = Mathf.FloorToInt(_mendPool);
+            int whole = Mathf.FloorToInt(_data.MendPool);
             if (whole <= 0) return;
 
-            _mendPool -= whole;
+            _data.MendPool -= whole;
             Health = Mathf.Min(MaxHealth, Health + whole);
         }
 
@@ -426,16 +430,16 @@ namespace DK
             if (_walker.Advance(dt)) return;
 
             // Somebody may have cleaned the tile out while it was on its way.
-            if (_larder.StockAt(_meal) < 1)
+            if (_larder.StockAt(_data.Meal) < 1)
             {
                 Rethink();
                 return;
             }
 
-            _mealTimer += dt;
-            if (_mealTimer < MealSeconds) return;
+            _data.MealTimer += dt;
+            if (_data.MealTimer < MealSeconds) return;
 
-            if (_larder.TryEat(_meal)) Hunger = 0f;
+            if (_larder.TryEat(_data.Meal)) Hunger = 0f;
             Rethink();
         }
 
@@ -452,7 +456,7 @@ namespace DK
             if (_walker.Advance(dt)) return;
 
             State = CreatureState.Idle;
-            _decisionCooldown = 1.2f;
+            _data.DecisionCooldown = 1.2f;
         }
 
         void TickLeaving(float dt)
@@ -494,9 +498,9 @@ namespace DK
         {
             if (CurrentCell != seat && !_walker.SetPath(seat)) return false;
 
-            _job = job;
-            _seat = seat;
-            _jobs.Take(this, seat);
+            _data.Job = job.Kind;
+            _data.Seat = seat;
+            _job = _jobs.Take(this, job.Kind, seat);
             State = CreatureState.Working;
             return true;
         }
@@ -506,7 +510,8 @@ namespace DK
             if (_job == null) return;
 
             _job = null;
-            _jobs.Release(this, _seat);
+            _data.Job = JobKind.None;
+            _jobs.Release(this, _data.Seat);
         }
 
         void TickWorking(float dt)
@@ -537,7 +542,7 @@ namespace DK
 
             LeaveWork();
             _enemy = null;
-            _rallyTimer = RallySeconds;
+            _data.RallyTimer = RallySeconds;
             State = CreatureState.Rallying;
         }
 
@@ -545,8 +550,8 @@ namespace DK
         {
             if (TryFindFight()) return;
 
-            _rallyTimer -= dt;
-            if (!_walker.Advance(dt) && _rallyTimer <= 0f) Rethink();
+            _data.RallyTimer -= dt;
+            if (!_walker.Advance(dt) && _data.RallyTimer <= 0f) Rethink();
         }
 
         // ---------------------------------------------------------------- fighting
@@ -572,10 +577,10 @@ namespace DK
                 _walker.Stop();
                 _walker.FaceTowards(_enemy.Position, dt);
 
-                _swingTimer -= dt;
-                if (_swingTimer > 0f) return;
+                _data.SwingTimer -= dt;
+                if (_data.SwingTimer > 0f) return;
 
-                _swingTimer = _stats.AttackInterval;
+                _data.SwingTimer = _stats.AttackInterval;
                 Swings++;
                 Strike(_enemy);
                 return;
@@ -585,10 +590,10 @@ namespace DK
             {
                 // The hero is walking too, so a route laid once goes stale. Re-lay it a couple
                 // of times a second rather than only on arrival, or the chase trails behind.
-                _chaseRepath -= dt;
-                if (_chaseRepath <= 0f)
+                _data.ChaseRepath -= dt;
+                if (_data.ChaseRepath <= 0f)
                 {
-                    _chaseRepath = 0.4f;
+                    _data.ChaseRepath = 0.4f;
                     _walker.SetPath(_enemy.Cell);
                 }
 
@@ -640,8 +645,8 @@ namespace DK
             // in about a tenth of one and looked like creatures vanishing on contact. Switching
             // targets inside a fight does not restart it either — see HeroAI.Engage, where the
             // same reset turned being surrounded into an advantage.
-            if (State != CreatureState.Fighting) _swingTimer = 0f;
-            if (!ReferenceEquals(_enemy, enemy)) _chaseRepath = 0.4f;
+            if (State != CreatureState.Fighting) _data.SwingTimer = 0f;
+            if (!ReferenceEquals(_enemy, enemy)) _data.ChaseRepath = 0.4f;
 
             LeaveWork();
             _enemy = enemy;
@@ -661,10 +666,10 @@ namespace DK
 
             for (int attempt = 0; attempt < 8; attempt++)
             {
-                _wanderSeed = _wanderSeed * 1103515245 + 12345;
-                int offsetX = (_wanderSeed >> 16) % 9 - 4;
-                _wanderSeed = _wanderSeed * 1103515245 + 12345;
-                int offsetZ = (_wanderSeed >> 16) % 9 - 4;
+                _data.WanderSeed = _data.WanderSeed * 1103515245 + 12345;
+                int offsetX = (_data.WanderSeed >> 16) % 9 - 4;
+                _data.WanderSeed = _data.WanderSeed * 1103515245 + 12345;
+                int offsetZ = (_data.WanderSeed >> 16) % 9 - 4;
 
                 var candidate = new Vector2Int(from.x + offsetX, from.y + offsetZ);
                 if (candidate == from) continue;
@@ -684,10 +689,10 @@ namespace DK
 
         public const float SlapSeconds = 8f;
 
-        float Hustle => _hustle > 0f ? SlapSpeed : 1f;
+        float Hustle => _data.Hustle > 0f ? SlapSpeed : 1f;
 
         /// <summary>Counts up with every swing, so the view can animate each one.</summary>
-        public int Swings { get; private set; }
+        public int Swings { get => _data.Swings; private set => _data.Swings = value; }
 
         /// <summary>Where the last blow went, for the view to throw something at.</summary>
         public ICombatant Enemy => _enemy;
@@ -735,7 +740,7 @@ namespace DK
         {
             if (!IsAlive || IsHeld) return;
 
-            _hustle = SlapSeconds;
+            _data.Hustle = SlapSeconds;
             Health = Mathf.Max(1, Health - Mathf.Max(1, MaxHealth / 20));
             Annoy(0.04f);
             if (State == CreatureState.Sleeping) State = CreatureState.Idle;

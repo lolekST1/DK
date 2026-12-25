@@ -113,7 +113,7 @@ public class RobotPlayer
         Creatures = Make<CreatureManager>();
         Creatures.MaxCreatures = 12;
         Creatures.Configure(_grid, _rooms, _economy, _field, new JobBoard(_rooms, _economy, _research, _workshop), larder,
-                            _defences, new System.Random(seed));
+                            _defences, new CreaturesData { Souls = new Dice(seed) });
         Heroes = Make<HeroManager>();
         Heroes.RaidInterval = RaidInterval;
         Heroes.FirstRaidDelay = FirstRaidDelay;

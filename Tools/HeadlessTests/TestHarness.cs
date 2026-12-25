@@ -723,8 +723,8 @@ public static partial class TestHarness
         Check(world.Spillage.PileCount == 0, "and the pile is gone with it");
 
         // --- claims keep the crew off each other's piles ----------------------
-        var first = new object();
-        var second = new object();
+        var first = 1;
+        var second = 2;
         var cellA = world.Grid.BaseCell;
 
         world.Spillage.Drop(cellA, 10);
@@ -817,7 +817,7 @@ public static partial class TestHarness
         int stillClaimed = 0;
         for (int x = 0; x < grid.Width; x++)
         for (int z = 0; z < grid.Depth; z++)
-            if (grid.IsClaimedByOther(new Vector2Int(x, z), null)) stillClaimed++;
+            if (grid.IsClaimedByOther(new Vector2Int(x, z), 0)) stillClaimed++;
 
         Check(stillClaimed == 0, $"no dig claim outlived the tile it was on ({stillClaimed} left)");
     }
@@ -1658,6 +1658,7 @@ public static partial class TestHarness
 
         heroes.Raid();
         var defended = heroes.Heroes[0];
+        defended.Record.Stubborn = true; // Or he may run for it, which is another check.
 
         float fought = RunBattleUntil(heroes, creatures, () => heroes.HeroCount == 0, 400f);
         Check(fought > 0f, $"the raid was met and put down ({fought:0.0}s)");

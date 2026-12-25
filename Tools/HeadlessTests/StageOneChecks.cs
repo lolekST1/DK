@@ -92,8 +92,8 @@ public static partial class TestHarness
                           HeroRecord record = null)
     {
         var hero = new GameObject(kind.ToString()).AddComponent<HeroAI>();
-        hero.Configure(world.Grid, world.Rooms, world.Economy, world.Spillage, field, null, kind, cell);
-        hero.Enlist(record ?? new HeroRecord { Name = "Nobody", Kind = kind, Stubborn = true }, defences, cell, float.MaxValue, 0f);
+        hero.Configure(world.Grid, world.Rooms, world.Economy, world.Spillage, field, null, kind, cell, 1f, defences);
+        hero.Enlist(record ?? new HeroRecord { Name = "Nobody", Kind = kind, Stubborn = true }, cell, float.MaxValue, 0f);
         return hero;
     }
 
@@ -379,7 +379,7 @@ public static partial class TestHarness
 
         var record = new HeroRecord { Name = "Sir Test", Kind = HeroKind.Knight };
         var knight = NewHero(world, field, HeroKind.Knight, new Vector2Int(5, 5), null, record);
-        var troll = NewCreature(world, field, CreatureKind.Troll, new Vector2Int(15, 15), null, null, null, new Soul(new System.Random(1)));
+        var troll = NewCreature(world, field, CreatureKind.Troll, new Vector2Int(15, 15), null, null, null, new Soul(new Dice(1)));
 
         knight.TakeDamage(100, troll);
         Check(knight.IsFleeing && knight.State == HeroState.Escaping, "a hero hurt badly enough runs for it");
