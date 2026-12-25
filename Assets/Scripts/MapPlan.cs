@@ -119,6 +119,9 @@ namespace DK
         public int RaidsBeforeLord = 10;
         public float FirstRaidDelay = 60f, RaidInterval = 120f, HeroStrength = 1f;
 
+        /// <summary>When the heroes dig their own way in if nobody has opened the gate for them. 0 is never.</summary>
+        public float DigInAfter;
+
         public Goal Goal = Goal.SlayMarshal;
         public int GoalAmount;
 
@@ -201,6 +204,8 @@ namespace DK
                     plan.Caches = 6;
                     plan.Goal = Goal.HoardGold;
                     plan.GoalAmount = 3000;
+                    // Or the gate would simply never be opened.
+                    plan.DigInAfter = 360f;
                     plan.Banned.Add(RoomType.Workshop);
                     plan.Banned.Add(RoomType.GuardPost);
                     break;

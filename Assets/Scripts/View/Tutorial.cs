@@ -47,7 +47,7 @@ namespace DK
 
             _steps = new[]
             {
-                new Step { Title = T("Dig", "Kopanie"), Done = () => game.Grid.StandingBlocks <= rock - 6,
+                new Step { Title = T("Dig", "Kopanie"), Done = () => game.Grid.StandingBlocks <= rock - 6 || rooms.CountOf(RoomType.Treasury) > 0,
                     Text = T("Hold the left button and drag over the rock. Your imps will dig out whatever you mark, and rock that glitters has gold in it.", "Przytrzymaj lewy przycisk myszy i przeciągnij po skale, a chochliki wykopią wszystko, co zaznaczysz. Tam, gdzie skała się skrzy, kryje się złoto.") },
                 new Step { Title = T("Somewhere for the gold", "Miejsce na złoto"), Done = () => rooms.CountOf(RoomType.Treasury) >= 3,
                     Text = T("Press 2 and paint a treasury on open floor, three tiles or more. Imps carry gold there, and with no room for it the gold stays where it fell.", "Naciśnij 2 i zbuduj na podłodze skarbiec, co najmniej trzy pola. Chochliki znoszą tam złoto, a gdy zabraknie miejsca, zostaje ono na ziemi.") },

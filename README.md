@@ -233,13 +233,13 @@ his health down while he is on the map.
 | --- | --- | --- |
 | The Hollow | 32×32 | Plain rock, the place to learn |
 | The Drowned Halls | 48×48 | Lakes: a moat until somebody bridges it |
-| The Miser's Dig | 40×40 | No workshop or guard post; 3000 gold in the vault also wins |
+| The Miser's Dig | 40×40 | No workshop or guard post; 3000 gold in the vault also wins, and after six minutes the heroes dig their own way in |
 | Cinder Deep | 64×64 | Lava, granite ridges, the longest walks |
 
 Water and lava stop everybody but not arrows or fire, so a tower across a lake is a good idea.
 Granite cannot be dug. A fire trap beside lava needs no crates. Digging into a hidden chamber
 finds a hoard, an old room that is yours from then on, a prisoner who joins you, or a tomb with
-gold and guards in it.
+gold and guards in it. Before the first raid a tomb has only the gold.
 
 ### Events
 

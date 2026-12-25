@@ -174,7 +174,7 @@ namespace DK
         void LightLava(int x, int z)
         {
             if (_grid.GetTileState(x, z) == TileState.Lava && _fog.IsExplored(x, z) && (x + z) % 2 == 0)
-                AddLamp(new Vector3(x + 0.5f, 0f, z + 0.5f), new Color(2.6f, 0.75f, 0.12f), 3.4f);
+                AddLamp(new Vector3(x + 0.5f, 0f, z + 0.5f), new Color(1.9f, 0.52f, 0.09f), 3.4f);
         }
 
         /// <summary>Opens the cracks in a tile as an imp works through it, 0 to 1.</summary>

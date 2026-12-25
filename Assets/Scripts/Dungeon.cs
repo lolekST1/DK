@@ -66,7 +66,7 @@ namespace DK
             Heart.transform.position = Grid.CellToWorld(Rooms.HeartCell);
             Heart.Configure(Battlefield, Rooms.HeartCell, DungeonHeart.DefaultHealth, state.Heart);
 
-            Research = new Research(state.Research);
+            Research = new Research(state.Research, plan.Banned);
             Rooms.Vetoes.Add((_, room) => plan.Banned.Contains(room) ? Lang.T("not on this map", "na tej mapie niedostępne") : null);
             Rooms.Vetoes.Add(Research.Veto);
             Workshop = new Workshop(Rooms, state.Workshop);
@@ -86,6 +86,7 @@ namespace DK
             Heroes = Make<HeroManager>("HeroManager");
             Heroes.FirstRaidDelay = plan.FirstRaidDelay;
             Heroes.RaidInterval = plan.RaidInterval;
+            Heroes.DigInAfter = plan.DigInAfter;
             Heroes.MaxHeroes = plan.MaxHeroes;
             Heroes.WavesBeforeLord = plan.RaidsBeforeLord;
             Heroes.Strength = plan.HeroStrength;

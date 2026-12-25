@@ -80,6 +80,8 @@ namespace DK
             KeyCode.B,
         };
 
+        public MapPlan Plan { private get; set; }
+
         public event Action<PlayerTool> ToolChanged;
 
         /// <summary>
@@ -127,7 +129,7 @@ namespace DK
             // Ahead of the pointer check: the keys work with the cursor resting on the tool bar.
             if (!GameHud.MenuOpen)
                 for (int i = 0; i < Keys.Length; i++)
-                    if (Input.GetKeyDown(Keys[i]) && !IsLocked((PlayerTool)i, out _)) SelectTool((PlayerTool)i);
+                    if (Input.GetKeyDown(Keys[i]) && !IsBanned((PlayerTool)i, Plan) && !IsLocked((PlayerTool)i, out _)) SelectTool((PlayerTool)i);
 
             if (PointerOverUi != null && PointerOverUi())
             {
@@ -172,6 +174,10 @@ namespace DK
                 default: return RoomType.None;
             }
         }
+
+        /// <summary>What <see cref="MapPlan.Banned"/> leaves out, doors and traps going with the workshop.</summary>
+        public static bool IsBanned(PlayerTool tool, MapPlan plan) => plan.Banned.Contains(RoomOf(tool)) ||
+            IsDefence(tool, out _) && plan.Banned.Contains(RoomType.Workshop);
 
         public static bool IsSpell(PlayerTool tool, out Spell spell)
         {

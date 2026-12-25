@@ -70,6 +70,10 @@ namespace DK
             {
                 if (find.Opened || !when(find)) continue;
 
+                // Nobody can tell a tomb from the outside, so before the war it is only gold:
+                // guards would end a run that has no creatures yet.
+                if (find.Kind == FindKind.Tomb && _heroes.WavesSent == 0) find.Kind = FindKind.Hoard;
+
                 find.Opened = true;
                 Open(find);
                 Opened?.Invoke(find);

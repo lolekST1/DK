@@ -16,6 +16,7 @@ public static partial class TestHarness
         DiscoveryChecks();
         IncidentChecks();
         GoalChecks();
+        ReviewChecks();
     }
 
     static Dungeon NewDungeon(MapKind kind = MapKind.Hollow, int seed = 101, Action<MapPlan> change = null)
@@ -91,6 +92,37 @@ public static partial class TestHarness
         Check(same, same ? what : what + "\n      " + Around(a) + "\n      " + Around(b));
     }
 
+    static void ReviewChecks()
+    {
+        var young = NewDungeon(MapKind.Drowned);
+        young.State.Finds.Clear();
+        var away = young.Grid.BaseCell + new Vector2Int(8, 0);
+        young.State.Finds.Add(new Find { Kind = FindKind.Tomb, Gold = 250, Cell = away });
+        TunnelTo(young, away);
+        Check(young.State.Finds[0].Opened && young.Heroes.HeroCount == 0 && young.Spillage.Total >= 250, "before the first raid a tomb is only gold");
+
+        // Sitting behind a shut gate is no way to win a map that is won with gold.
+        var robot = new RobotPlayer(Way("passive"), new GameState(MapCatalog.Make(MapKind.Miser, Difficulty.Keeper, 101)));
+        var miser = robot.Dungeon;
+        Check(miser.Heroes.SecondsToRaid < 0f && miser.Heroes.SecondsToDigIn > 0f, "the Miser's heroes start to dig at once");
+        bool through = false;
+        miser.Heroes.DugThrough += _ => through = true;
+        RunFor(robot, miser.Plan.DigInAfter + 5f);
+        Check(through && miser.Heroes.SecondsToRaid >= 0f, "and are through on time, with the raid clock running");
+
+        miser.Research.Study(100000f);
+        miser.Research.Study(100000f);
+        Check(!miser.Research.Knows(Topic.Workshop) && miser.Research.Current != Topic.Workshop, "nobody reads up on what the map forbids");
+        for (int i = 0; i < 8; i++) miser.Research.Study(100000f);
+        Check(miser.Research.Complete && !miser.Research.Knows(Topic.IronDoor), "and the library is done without it");
+
+        var hollow = NewDungeon();
+        var beside = hollow.Grid.BaseCell + new Vector2Int(2, 0);
+        hollow.Rooms.Inherit(beside, 0, RoomType.Library);
+        int gold = hollow.Rooms.StoredGold;
+        Check(hollow.Rooms.Sell(beside.x, beside.y) && hollow.Rooms.StoredGold == gold, "a room that was found sells for nothing");
+    }
+
     static void DamagedSaveChecks()
     {
         var dungeon = NewDungeon(MapKind.Drowned);
@@ -112,6 +144,9 @@ public static partial class TestHarness
         Check(Refused(s => s.Imps[0].Position = new Vector3(-40f, 0f, 2f)), "an imp off the map is refused");
         Check(Refused(s => s.Grid.Queue.Add(new Vector2Int(500, 0))), "digging off the map is refused");
         Check(Refused(s => s.Result = Outcome.Lost), "a lost run is not gone on with");
+        Check(Refused(s => s.Rooms.Rooms[5] = (RoomType)99), "a room nobody has heard of is refused");
+        Check(Refused(s => s.Imps[0].FetchTarget = new Vector2Int(-3, 0)), "gold off the map is refused");
+        Check(Refused(s => s.Research.Current = (Topic)50), "a topic nobody has heard of is refused");
 
         SaveGame.Forget(SaveSlot.Auto);
         SaveGame.Forget(SaveSlot.Manual);
@@ -272,6 +307,7 @@ public static partial class TestHarness
                 dungeon.State.Finds.RemoveAll(f => f != find);
                 int creatures = dungeon.Creatures.CreatureCount, heroes = dungeon.Heroes.HeroCount, floor = dungeon.Spillage.Total;
                 Check(!find.Opened, $"{find.Kind} {find.Cell.x},{find.Cell.y} is shut to begin with");
+                dungeon.State.Heroes.WavesSent = 1;
                 TunnelTo(dungeon, find.Cell);
                 Check(find.Opened, "and open once there is a way in");
                 switch (find.Kind)

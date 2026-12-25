@@ -201,11 +201,11 @@ Shader "DK/Floor"
                     half2 flow = float2(0.011, 0.007) * _DKClock;
                     half crust = SAMPLE_TEXTURE2D(_DKDetail, sampler_DKDetail, p.xz * 0.21 + flow).r;
                     half split = SAMPLE_TEXTURE2D(_DKDetail, sampler_DKDetail, p.xz * 0.34 - flow * 1.4).g;
-                    half heat = saturate(smoothstep(0.62, 0.30, crust) + smoothstep(0.16, 0.0, split));
+                    half heat = saturate(smoothstep(0.54, 0.26, crust) + smoothstep(0.16, 0.0, split));
                     heat *= smoothstep(0.02, 0.16, edge + (d.r - 0.5) * 0.12);
                     heat *= 0.82 + 0.18 * sin(_DKClock * 0.8 + macro * 17);
                     albedo = half3(0.055, 0.032, 0.026) * (0.5 + d.r);
-                    emission = lerp(half3(0.10, 0.008, 0.0), half3(3.4, 0.80, 0.09), heat * heat);
+                    emission = lerp(half3(0.10, 0.008, 0.0), half3(2.3, 0.46, 0.05), heat * heat);
                     smooth = 0.3;
                     trim = 0;
                 }

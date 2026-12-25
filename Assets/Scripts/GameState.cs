@@ -125,6 +125,9 @@ namespace DK
         public int[] Stored = new int[0];
         public int[] LairOwner = new int[0];
 
+        /// <summary>Tiles nobody paid for, so nobody is paid for them either.</summary>
+        public bool[] Inherited = new bool[0];
+
         /// <summary>Every tile with a room on it, in the order they were built.</summary>
         public List<Vector2Int> Built = new List<Vector2Int>();
         public Vector2Int PortalCell, HeroGateCell;

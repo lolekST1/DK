@@ -272,6 +272,7 @@ namespace DK
             var heroes = _game.Heroes;
             if (heroes.LordSent) return HeroCatalog.NameOf(HeroKind.Lord);
             if (heroes.HeroCount > 0) return heroes.HeroCount == 1 ? T("A hero inside", "Bohater w lochu") : T(heroes.HeroCount + " heroes inside", "Bohaterowie w lochu: " + heroes.HeroCount);
+            if (heroes.SecondsToDigIn >= 0f) return T("They dig in: ", "Przekopią się za ") + Mathf.CeilToInt(heroes.SecondsToDigIn) + "s";
             if (heroes.SecondsToRaid < 0f) return T("The gate is still sealed", "Brama jest zamknięta");
             return (heroes.WavesUntilLord == 0 ? T("The Marshal in ", "Marszałek za ") : T("Raid in ", "Najazd za ")) + Mathf.CeilToInt(heroes.SecondsToRaid) + "s";
         }
@@ -389,7 +390,7 @@ namespace DK
             {
                 if (byHero) Say(T("They have wrecked your ", "Bohaterowie zniszczyli: ") + Defences.Get(piece.Kind).Name.ToLowerInvariant(), UiKit.Blood);
             };
-            _game.Heroes.DugThrough += _ => Say(T("They have dug their way back in", "Bohaterowie przekopali się przez zawał"), UiKit.Blood);
+            _game.Heroes.DugThrough += _ => Say(T("The heroes have dug their way in", "Bohaterowie przekopali się do lochu"), UiKit.Blood);
             _game.Dungeon.Discoveries.Opened += find => Say(Found(find), find.Kind == FindKind.Tomb ? UiKit.Blood : UiKit.Gold);
             _game.Fog.Revealed += (x, z) =>
             {
@@ -508,9 +509,6 @@ namespace DK
                                  "", 23f, new Color(0.60f, 0.82f, 1f), TextAlignmentOptions.Right);
         }
 
-        bool IsBanned(PlayerTool tool) => _game.Plan.Banned.Contains(PlayerTools.RoomOf(tool)) ||
-            PlayerTools.IsDefence(tool, out _) && _game.Plan.Banned.Contains(RoomType.Workshop);
-
         static bool StartsGroup(PlayerTool tool) => tool == PlayerTool.WoodDoor || tool == PlayerTool.Lightning;
 
         static string KeyName(KeyCode key) => key >= KeyCode.Alpha0 && key <= KeyCode.Alpha9 ? (key - KeyCode.Alpha0).ToString() : key.ToString();
@@ -518,7 +516,7 @@ namespace DK
         void BuildToolbar()
         {
             // Nothing is offered that this map forbids.
-            var toolbar = System.Array.FindAll(Toolbar(), t => !IsBanned(t.Tool));
+            var toolbar = System.Array.FindAll(Toolbar(), t => !PlayerTools.IsBanned(t.Tool, _game.Plan));
             float width = toolbar.Length * (ToolSize + ToolGap) - ToolGap + 2f * GroupGap + 36f;
             float along = 18f;
             var bottom = new Vector2(0.5f, 0f);

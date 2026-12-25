@@ -53,7 +53,20 @@ namespace DK
             var state = RunSettings.TakeState();
             var rules = new GameObject("Rules").transform;
             rules.SetParent(transform, false);
-            Dungeon = new Dungeon(state, rules);
+            try
+            {
+                Dungeon = new Dungeon(state, rules);
+            }
+            catch (Exception e)
+            {
+                // A save that reads well and still makes no sense. Back to the title, which has none in it.
+                Debug.LogException(e);
+                enabled = false;
+                RunSettings.Started = false;
+                UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.buildIndex);
+                return;
+            }
+
             CreateView();
             Debug.Log($"[DK] {Plan.Kind}, seed {Seed}, {Plan.Difficulty}, {SystemInfo.graphicsDeviceType}, {Screen.width}x{Screen.height}");
         }
@@ -110,6 +123,7 @@ namespace DK
             Make<Stagehand>("Stagehand").Configure(this, light, rooms, _fx, sound);
 
             Tools = Make<PlayerTools>("PlayerTools");
+            Tools.Plan = Plan;
             Tools.Configure(Grid, Rooms, Economy, Hand, Spells, Defences, Research, Fog, light, camera);
             Make<HandView>("Hand").Configure(Tools, Hand, Rig);
 

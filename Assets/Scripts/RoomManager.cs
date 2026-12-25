@@ -106,6 +106,7 @@ namespace DK
             _data.Rooms = new RoomType[count];
             _data.Stored = new int[count];
             _data.LairOwner = new int[count];
+            _data.Inherited = new bool[count];
             BuildHeart();
         }
 
@@ -129,7 +130,11 @@ namespace DK
         {
             for (int x = centre.x - radius; x <= centre.x + radius; x++)
             for (int z = centre.y - radius; z <= centre.y + radius; z++)
-                if (_grid.IsWalkable(x, z) && GetRoom(x, z) == RoomType.None) SetRoom(x, z, type);
+            {
+                if (!_grid.IsWalkable(x, z) || GetRoom(x, z) != RoomType.None) continue;
+                SetRoom(x, z, type);
+                _data.Inherited[_grid.Index(x, z)] = true;
+            }
         }
 
         void BuildHeart()
@@ -275,9 +280,8 @@ namespace DK
             _data.Stored[_grid.Index(x, z)] = 0;
             _data.Gold -= loose;
 
+            int owed = loose + (_data.Inherited[_grid.Index(x, z)] ? 0 : RoomCatalog.RefundOf(type));
             SetRoom(x, z, RoomType.None);
-
-            int owed = loose + RoomCatalog.RefundOf(type);
             lost = owed - DepositAnywhere(owed);
             return true;
         }
@@ -299,6 +303,7 @@ namespace DK
             if (previous == RoomType.Lair) ReleaseLair(cell);
 
             _data.Rooms[_grid.Index(x, z)] = type;
+            _data.Inherited[_grid.Index(x, z)] = false;
             _data.Built.Remove(cell);
             if (type != RoomType.None) _data.Built.Add(cell);
 

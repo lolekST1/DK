@@ -29,5 +29,7 @@ data | decyzja | uzasadnienie | jak cofnąć
 2026-12-25 | Zdarzenie rozstrzyga się samo po 40 sekundach darmową opcją | gra się nie zatrzymuje, a brak decyzji też jest decyzją | `Incidents.cs`
 2026-12-25 | Mostu nie da się rozebrać | inaczej zdejmowany most byłby darmową bramą nie do przejścia | wpis `Bridge` w `RoomCatalog.cs`
 2026-12-25 | Bohaterowie odcięci zawałem atakują serce, a ci na zewnątrz przekopują się po 45 sekundach | bez tego jeden zawał kończył najazdy na zawsze | `SecondsToDigThrough` w `HeroManager.cs`
-2026-12-25 | Strażnicy grobowca są słabsi, dopóki najazdów było mało | otwarcie grobowca w pierwszych minutach kończyło grę | `Wake` w `HeroManager.cs`
+2026-12-25 | Grobowiec otwarty przed pierwszym najazdem jest zwykłym skarbem, a potem jego strażnicy rosną z najazdami | z zewnątrz nie da się go poznać, a otwarcie na początku kończyło grę | `OpenAll` w `Discoveries.cs`, `Wake` w `HeroManager.cs`
+2026-12-25 | Na Wyrobisku Skąpca bohaterowie sami przekopują się po 6 minutach | bez tego wystarczyło nie otwierać bramy i uzbierać złoto | `DigInAfter` w `MapPlan.cs`
+2026-12-25 | Znaleziony pokój sprzedaje się za zero | sprzedaż gotowej komnaty dawała więcej niż pilnowany grobowiec | `Inherited` w `RoomManager.cs`
 2026-12-25 | Wyrobisko Skąpca można wygrać złotem | mapa ma mieć własny cel, a nie tylko inny układ | `MapCatalog.Make` w `MapPlan.cs`

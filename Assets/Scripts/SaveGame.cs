@@ -60,7 +60,11 @@ namespace DK
 
         public static GameState Load(SaveSlot slot) => Read(PlayerPrefs.GetString(Key(slot), ""));
 
-        public static void Forget(SaveSlot slot) => PlayerPrefs.DeleteKey(Key(slot));
+        public static void Forget(SaveSlot slot)
+        {
+            PlayerPrefs.DeleteKey(Key(slot));
+            PlayerPrefs.Save();
+        }
 
         /// <summary>The one played last of what can still be loaded, for the title to go on with.</summary>
         public static GameState Latest()
@@ -85,24 +89,32 @@ namespace DK
             foreach (int length in new[]
             {
                 grid.Tiles.Length, grid.Marked.Length, grid.Claims.Length, state.Fog.Seen.Length, state.Fog.Fooled.Length,
-                state.Rooms.Rooms.Length, state.Rooms.Stored.Length, state.Rooms.LairOwner.Length,
+                state.Rooms.Rooms.Length, state.Rooms.Stored.Length, state.Rooms.LairOwner.Length, state.Rooms.Inherited.Length,
                 state.Loose.Amounts.Length, state.Loose.Claims.Length, state.Larder.Stock.Length,
             })
                 if (length != count) return false;
 
             if (state.Research.Known.Length != Research.All.Length || state.Research.Done.Length != Research.All.Length) return false;
-            if (state.Spells.Cooldowns.Length != Spellbook.All.Length) return false;
+            if (state.Spells.Cooldowns.Length != Spellbook.All.Length || !Known(state.Research.Current)) return false;
+            if (!Array.TrueForAll(grid.Tiles, t => t >= 0 && t <= TileState.Granite)) return false;
+            if (!Array.TrueForAll(state.Rooms.Rooms, r => r >= 0 && r <= RoomType.Bridge)) return false;
 
+            bool Known<T>(T value) where T : struct, Enum => Enum.IsDefined(typeof(T), value);
             bool Inside(Vector2Int c) => c.x >= 0 && c.y >= 0 && c.x < grid.Width && c.y < grid.Depth;
             bool AllInside(List<Vector2Int> cells) => cells.TrueForAll(Inside);
             bool Walks(ActorData who) => who.Id > 0 && AllInside(who.Path) && who.PathIndex >= 0 &&
                 Inside(new Vector2Int(Mathf.FloorToInt(who.Position.x), Mathf.FloorToInt(who.Position.z)));
 
             if (!AllInside(grid.Queue) || !AllInside(state.Loose.Piles) || !AllInside(state.Rooms.Built) || !AllInside(state.Incident.Cells)) return false;
-            if (!state.Finds.TrueForAll(f => Inside(f.Cell)) || !state.Defences.Pieces.TrueForAll(p => Inside(p.Cell))) return false;
-            if (!state.Imps.TrueForAll(i => Walks(i) && Inside(i.Home) && Inside(i.DigTarget))) return false;
-            if (!state.Creatures.All.TrueForAll(c => Walks(c) && Enum.IsDefined(typeof(CreatureKind), c.Kind))) return false;
-            return state.Heroes.All.TrueForAll(h => Walks(h) && Enum.IsDefined(typeof(HeroKind), h.Kind));
+            if (!state.Finds.TrueForAll(f => Inside(f.Cell)) || !state.Defences.Pieces.TrueForAll(p => Inside(p.Cell) && Known(p.Kind))) return false;
+            if (!Inside(state.Rooms.PortalCell) || !Inside(state.Rooms.HeroGateCell) || !Inside(state.Heart.Cell)) return false;
+            if (!Known(state.Incident.Current) || !Known(state.Incident.Who)) return false;
+            if (!state.Imps.TrueForAll(i => Walks(i) && Known(i.State) && Inside(i.Home) && Inside(i.DigTarget) &&
+                                            Inside(i.HaulTarget) && Inside(i.FetchTarget))) return false;
+            if (!state.Creatures.All.TrueForAll(c => Walks(c) && Known(c.Kind) && Known(c.State) && Known(c.Job) &&
+                                                     Inside(c.Seat) && Inside(c.Meal) && Inside(c.Home))) return false;
+            if (!state.Heroes.NextWave.Members.TrueForAll(m => Known(m.Kind)) || !state.Heroes.Chronicle.Waiting.TrueForAll(m => Known(m.Kind))) return false;
+            return state.Heroes.All.TrueForAll(h => Walks(h) && Known(h.Kind) && Known(h.State) && Inside(h.Gate) && Inside(h.Goal));
         }
     }
 }

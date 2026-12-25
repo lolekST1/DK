@@ -20,6 +20,12 @@ namespace DK
         /// <summary>Grace period after the gate is first opened, so it is never a surprise.</summary>
         public float FirstRaidDelay = 45f;
 
+        /// <summary>See <see cref="MapPlan.DigInAfter"/>.</summary>
+        public float DigInAfter;
+
+        /// <summary>Until they come through the rock by themselves, or -1 when they are not digging.</summary>
+        public float SecondsToDigIn => _data.GateOpened || DigInAfter <= 0f ? -1f : Mathf.Max(0f, DigInAfter - _data.Digging);
+
         /// <summary>How long before a raid it is known who is in it.</summary>
         public const float ScoutSeconds = 45f;
 
@@ -149,8 +155,9 @@ namespace DK
                 _data.RaidTimer = _data.GateOpened ? _data.RaidTimer : FirstRaidDelay;
 
                 // But they know the way once they have walked it, and bring shovels.
-                _data.Digging = _data.GateOpened ? _data.Digging + dt : 0f;
-                if (_data.Digging >= SecondsToDigThrough) DigThrough();
+                float patience = _data.GateOpened ? SecondsToDigThrough : DigInAfter;
+                _data.Digging = patience > 0f ? _data.Digging + dt : 0f;
+                if (patience > 0f && _data.Digging >= patience) DigThrough();
                 return;
             }
 
@@ -194,7 +201,12 @@ namespace DK
                 queue.RemoveFirst();
                 if (_grid.IsConnectedToBase(at))
                 {
-                    for (var cell = at; cell != gate; cell = from[cell]) _grid.DigOut(cell.x, cell.y);
+                    for (var cell = at; cell != gate; cell = from[cell])
+                    {
+                        int gold = _grid.DigOut(cell.x, cell.y);
+                        if (gold > 0) _loose.Drop(cell, gold);
+                    }
+
                     DugThrough?.Invoke(at);
                     return;
                 }
@@ -267,7 +279,8 @@ namespace DK
             foreach (var member in NextWave.Members)
                 if (toughest == null || HeroCatalog.Get(member.Kind).Health > HeroCatalog.Get(toughest.Kind).Health) toughest = member;
 
-            if (honest) NextWave.Members.Remove(toughest);
+            // A new plan, because whoever shows the old one goes by the object.
+            if (honest) _data.NextWave = new WavePlan { Lord = NextWave.Lord, Members = NextWave.Members.FindAll(m => m != toughest) };
             else toughest.Level = Mathf.Min(HeroChronicle.MaxLevel, toughest.Level + 1);
             return toughest.Name;
         }

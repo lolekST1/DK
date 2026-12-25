@@ -27,11 +27,34 @@ namespace DK
 
         readonly ResearchData _data;
 
-        public Research(ResearchData data = null) => _data = data ?? new ResearchData();
+        public Research(ResearchData data = null, List<RoomType> banned = null)
+        {
+            _data = data ?? new ResearchData();
+            _banned = banned ?? new List<RoomType>();
+            if (IsUseless(Current)) MoveOn();
+        }
+
+        readonly List<RoomType> _banned;
+
+        /// <summary>Whether it leads to nothing this map allows, and is not worth a scholar's time.</summary>
+        bool IsUseless(Topic topic) =>
+            topic == Topic.TrainingRoom ? _banned.Contains(RoomType.TrainingRoom)
+            : topic == Topic.GuardPost ? _banned.Contains(RoomType.GuardPost)
+            : (topic == Topic.Workshop || topic == Topic.IronDoor || topic == Topic.FireTrap) && _banned.Contains(RoomType.Workshop);
+
+        void MoveOn()
+        {
+            foreach (var topic in All)
+            {
+                if (Knows(topic) || IsUseless(topic)) continue;
+                Current = topic;
+                break;
+            }
+        }
 
         public Topic Current { get => _data.Current; private set => _data.Current = value; }
 
-        public bool Complete => KnownCount == All.Length;
+        public bool Complete => Array.TrueForAll(All, t => Knows(t) || IsUseless(t));
 
         public int KnownCount
         {
@@ -68,7 +91,7 @@ namespace DK
 
         public bool Choose(Topic topic)
         {
-            if (Knows(topic)) return false;
+            if (Knows(topic) || IsUseless(topic)) return false;
 
             Current = topic;
             return true;
@@ -83,13 +106,7 @@ namespace DK
 
             var learned = Current;
             _data.Known[(int)learned] = true;
-            foreach (var topic in All)
-            {
-                if (Knows(topic)) continue;
-                Current = topic;
-                break;
-            }
-
+            MoveOn();
             Learned?.Invoke(learned);
         }
 

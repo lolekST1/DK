@@ -170,7 +170,7 @@ namespace DK
             }
 
             // Only somebody with a tale to take home bothers to live to tell it.
-            if (IsAlive && !IsFleeing && Record != null && !Record.Stubborn && !_stats.GoesForTheHeart && Health * 4 <= MaxHealth)
+            if (IsAlive && !IsFleeing && !_data.Cornered && Record != null && !Record.Stubborn && !_stats.GoesForTheHeart && Health * 4 <= MaxHealth)
             {
                 IsFleeing = true;
                 BeginEscape();

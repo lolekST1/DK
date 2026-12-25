@@ -251,8 +251,8 @@ namespace DK
                     break;
 
                 case IncidentKind.CaveIn:
-                    if (last) BringDown();
-                    news = last ? T("The corridor is gone", "Korytarza już nie ma") : T("The roof will hold", "Strop wytrzyma");
+                    bool fell = last && BringDown();
+                    news = last && !fell ? T("The roof has settled by itself", "Strop sam się uspokoił") : last ? T("The corridor is gone", "Korytarza już nie ma") : T("The roof will hold", "Strop wytrzyma");
                     break;
 
                 case IncidentKind.Wanderer:
@@ -304,11 +304,20 @@ namespace DK
 
         bool AlongX(Vector2Int cell) => _grid.IsWalkable(cell.x + 1, cell.y);
 
-        /// <summary>Nobody is buried: where somebody is standing, the roof waits for good.</summary>
-        void BringDown()
+        /// <summary>Nobody is buried, or walled in between two falls: with anybody under it the roof waits for good.</summary>
+        bool BringDown()
         {
+            if (_data.Cells.Exists(cell => _occupied(cell))) return false;
+
+            bool fell = false;
             foreach (var cell in _data.Cells)
-                if (IsClear(cell)) _grid.Collapse(cell);
+            {
+                if (!IsClear(cell)) continue;
+                _grid.Collapse(cell);
+                fell = true;
+            }
+
+            return fell;
         }
 
         bool IsClear(Vector2Int cell) =>
