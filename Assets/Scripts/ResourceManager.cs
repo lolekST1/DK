@@ -11,8 +11,6 @@ namespace DK
     /// </summary>
     public class ResourceManager : MonoBehaviour
     {
-        public static ResourceManager Instance { get; private set; }
-
         RoomManager _rooms;
         LooseGold _loose;
         EconomyData _data = new EconomyData();
@@ -37,19 +35,8 @@ namespace DK
         /// <summary>Carries (gold, capacity).</summary>
         public event Action<int, int> GoldChanged;
 
-        void Awake()
-        {
-            if (Instance != null && Instance != this)
-            {
-                Destroy(this);
-                return;
-            }
-            Instance = this;
-        }
-
         void OnDestroy()
         {
-            if (Instance == this) Instance = null;
             if (_rooms != null) _rooms.StorageChanged -= OnStorageChanged;
         }
 

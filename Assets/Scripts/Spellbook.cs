@@ -105,11 +105,12 @@ namespace DK
             switch (spell)
             {
                 case Spell.Lightning:
-                    for (int i = 0; i < _heroes.Heroes.Count; i++)
+                    // Backwards: a hero can leave the battlefield from inside its own TakeDamage. Stone does not mind lightning.
+                    for (int i = _heroes.Battlefield.Combatants.Count - 1; i >= 0; i--)
                     {
-                        var hero = _heroes.Heroes[i];
-                        if (hero != null && Within(hero.CurrentCell, cell, LightningRadius))
-                            hero.TakeDamage(LightningDamage, null);
+                        var enemy = _heroes.Battlefield.Combatants[i];
+                        if (enemy.Side != Side.Dungeon && !enemy.IsStructure && Within(enemy.Cell, cell, LightningRadius))
+                            enemy.TakeDamage(LightningDamage, null);
                     }
                     break;
 

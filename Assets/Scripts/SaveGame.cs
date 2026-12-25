@@ -128,11 +128,23 @@ namespace DK
             if (!Known(state.Incident.Current) || !Known(state.Incident.Who)) return false;
             if (!state.Imps.TrueForAll(i => Walks(i) && Known(i.State) && Inside(i.Home) && Inside(i.DigTarget) &&
                                             Inside(i.HaulTarget) && Inside(i.FetchTarget))) return false;
-            if (!state.Creatures.All.TrueForAll(c => Walks(c) && Known(c.Kind) && Known(c.State) && Known(c.Job) &&
-                                                     Inside(c.Seat) && Inside(c.Meal) && Inside(c.Home))) return false;
-            if (!state.Creatures.All.TrueForAll(c => Known(c.Was)) || !map.Company.TrueForAll(c => Known(c.Was))) return false;
+            bool Lives(CreatureData c) => Walks(c) && Known(c.Kind) && Known(c.Was) && Known(c.State) && Known(c.Job) &&
+                                          Inside(c.Seat) && Inside(c.Meal) && Inside(c.Home);
+            if (!state.Creatures.All.TrueForAll(Lives) || !map.Company.TrueForAll(c => Known(c.Was))) return false;
             if (!state.Prison.Captives.TrueForAll(c => Known(c.Who.Kind) && Inside(c.Cell))) return false;
             if (!state.Heroes.NextWave.Members.TrueForAll(m => Known(m.Kind)) || !state.Heroes.Chronicle.Waiting.TrueForAll(m => Known(m.Kind))) return false;
+            if (map.Rival)
+            {
+                var rival = state.Rival;
+                foreach (int length in new[] { rival.Rooms.Rooms.Length, rival.Rooms.Stored.Length, rival.Rooms.LairOwner.Length, rival.Rooms.Inherited.Length, rival.Larder.Stock.Length })
+                    if (length != count) return false;
+
+                if (rival.Research.Known.Length != Research.All.Length || rival.Research.Done.Length != Research.All.Length || !Known(rival.Research.Current)) return false;
+                if (!Array.TrueForAll(rival.Rooms.Rooms, r => r >= 0 && r <= RoomType.Prison) || !AllInside(rival.Rooms.Built) || !AllInside(rival.Orders)) return false;
+                if (!Inside(rival.HeartCell) || !Inside(rival.PortalCell) || !Inside(rival.Rooms.PortalCell) || !Inside(rival.Heart.Cell) || !Known(rival.Phase)) return false;
+                if (!rival.Crew.TrueForAll(d => Walks(d) && Known(d.State) && Inside(d.Target)) || !rival.Creatures.All.TrueForAll(Lives)) return false;
+            }
+
             return state.Heroes.All.TrueForAll(h => Walks(h) && Known(h.Kind) && Known(h.State) && Inside(h.Gate) && Inside(h.Goal));
         }
     }

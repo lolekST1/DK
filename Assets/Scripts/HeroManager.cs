@@ -72,6 +72,8 @@ namespace DK
 
         public int HeroCount => _heroes.Count;
 
+        public Battlefield Battlefield => _battlefield;
+
         public HeroChronicle Chronicle { get; private set; }
 
         /// <summary>The next raid, once it is close enough for word to have come. Otherwise null.</summary>

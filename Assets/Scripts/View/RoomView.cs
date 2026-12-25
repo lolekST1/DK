@@ -24,6 +24,12 @@ namespace DK
         /// <summary>Before <see cref="Configure"/>: whether there are torches, and what stands round the throne.</summary>
         public MapPlan Plan = new MapPlan();
 
+        /// <summary>Before <see cref="Configure"/>: another keeper's things. They come without torches and loose gold, which are the map's, and nobody sees them before the place is found.</summary>
+        public bool Foreign;
+
+        /// <summary>What everything of the other keeper's has a touch of.</summary>
+        public static readonly Color ForeignTint = new Color(0.72f, 0.30f, 1.35f, 0.42f);
+
         GridManager _grid;
         RoomManager _rooms;
         LooseGold _loose;
@@ -41,7 +47,7 @@ namespace DK
         bool _torchesDirty = true;
 
         Transform _heartFlesh;
-        GameObject _portal, _gate;
+        GameObject _portal, _gate, _throne;
         DungeonLight.PointGlow _heartGlow, _portalGlow, _gateGlow;
         float _emberTimer;
 
@@ -68,6 +74,12 @@ namespace DK
             var shader = Resources.Load<Shader>("Shaders/DKEntity");
             _material = new Material(shader);
             _heartMaterial = new Material(shader);
+            if (Foreign)
+            {
+                _material.SetColor("_Tint", ForeignTint);
+                _heartMaterial.SetColor("_Tint", new Color(0.55f, 0.15f, 1.6f, 0.85f));
+            }
+
             _flame = Fx.NewMaterial(1, 1f);
             _vortex = Fx.NewMaterial(2, 1f);
             _vortex.SetColor("_Color", new Color(0.75f, 0.24f, 1.9f));
@@ -79,8 +91,12 @@ namespace DK
 
             BuildHeart();
             BuildPortal();
-            BuildGate();
-            BuildFlames();
+            if (!Foreign)
+            {
+                BuildGate();
+                BuildFlames();
+            }
+
 
             for (int x = 0; x < grid.Width; x++)
             for (int z = 0; z < grid.Depth; z++)
@@ -92,7 +108,7 @@ namespace DK
             rooms.RoomChanged += RefreshProp;
             if (Plan.Dark) rooms.RoomChanged += (x, z) => _torchesDirty = true;
             rooms.TileGoldChanged += RefreshPile;
-            loose.PileChanged += cell => RefreshPile(cell.x, cell.y);
+            if (loose != null) loose.PileChanged += cell => RefreshPile(cell.x, cell.y);
             larder.Changed += cell => ShowGrubs(cell.x, cell.y);
             grid.TileChanged += (x, z) => _torchesDirty = true;
             fog.Revealed += OnRevealed;
@@ -128,11 +144,11 @@ namespace DK
         void BuildHeart()
         {
             var at = _grid.CellToWorld(_rooms.HeartCell);
-            Put(Models.HeartThrone, _material, at);
+            _throne = Put(Models.HeartThrone, _material, at);
             _heartFlesh = Put(Models.HeartFlesh, _heartMaterial, at + Vector3.up * 0.86f, 0f, 0.92f).transform;
 
             // Between the pedestal and the edge of the room, where nobody walks through them.
-            for (int i = 0; i < Plan.Upgrades.Count; i++)
+            for (int i = 0; i < Plan.Upgrades.Count && !Foreign; i++)
             {
                 float a = 22.5f + i * 45f;
                 Put(Models.Rune((int)Plan.Upgrades[i]), _material, at + Quaternion.Euler(0f, a, 0f) * Vector3.forward * 1.12f, a);
@@ -146,7 +162,7 @@ namespace DK
             }
 
             // Half baked, so walls stop it, and half live, so it beats.
-            _light.AddLamp(at, new Color(1.5f, 0.17f, 0.09f), 5f);
+            _light.AddLamp(at, Foreign ? new Color(0.7f, 0.2f, 1.5f) : new Color(1.5f, 0.17f, 0.09f), 5f);
             _heartGlow = new DungeonLight.PointGlow { At = at + Vector3.up * 1.0f, Range = 4.2f };
             _light.Glows.Add(_heartGlow);
         }
@@ -292,7 +308,7 @@ namespace DK
         void RefreshPile(int x, int z)
         {
             int stored = _rooms.GetStoredGold(x, z);
-            int loose = _loose.AmountAt(new Vector2Int(x, z));
+            int loose = _loose != null ? _loose.AmountAt(new Vector2Int(x, z)) : 0;
             bool centre = new Vector2Int(x, z) == _rooms.HeartCell;
 
             if (stored + loose <= 0 || centre || !_fog.IsExplored(x, z))
@@ -442,7 +458,7 @@ namespace DK
 
         void Update()
         {
-            if (_torchesDirty)
+            if (_torchesDirty && !Foreign)
             {
                 _torchesDirty = false;
                 RefreshTorches();
@@ -450,7 +466,7 @@ namespace DK
 
             TickHeart();
             TickLandmarks();
-            ShowCrates();
+            if (_workshop != null) ShowCrates();
 
             _emberTimer -= Time.deltaTime;
             if (_emberTimer <= 0f && _torches.Count > 0)
@@ -485,11 +501,19 @@ namespace DK
 
             _heartFlesh.localRotation = Quaternion.Euler(0f, Mathf.Sin(DungeonLight.Clock * 0.3f) * 14f, 0f);
             _heartMaterial.SetFloat("_Glow", alive ? (0.45f + Beat * 1.3f) * life : 0f);
-            _heartGlow.Colour = new Color(3.4f, 0.32f, 0.14f) * (alive ? (0.22f + Beat * 0.85f) * life : 0f);
+            _heartGlow.Colour = (Foreign ? new Color(1.5f, 0.35f, 3.4f) : new Color(3.4f, 0.32f, 0.14f)) * (alive ? (0.22f + Beat * 0.85f) * life : 0f);
         }
 
         void TickLandmarks()
         {
+            bool found = !Foreign || _fog.IsExplored(_rooms.HeartCell);
+            if (_throne.activeSelf != found || _heartGlow.On != found)
+            {
+                _throne.SetActive(found);
+                _heartFlesh.gameObject.SetActive(found);
+                _heartGlow.On = found;
+            }
+
             if (_portal != null)
             {
                 if (!_portal.activeSelf && _fog.IsExplored(_rooms.PortalCell)) _portal.SetActive(_portalGlow.On = true);

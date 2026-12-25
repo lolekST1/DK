@@ -115,6 +115,7 @@ namespace DK
             Rig.Configure(camera, Grid);
 
             var light = Make<DungeonLight>("Light");
+            light.Theirs = Dungeon.Rival?.Rooms;
             light.Configure(Grid, Rooms, Fog);
             Make<RockView>("Rock").Configure(Grid, light, Fog);
 
@@ -122,6 +123,13 @@ namespace DK
             var rooms = Make<RoomView>("Furniture");
             rooms.Plan = Plan;
             rooms.Configure(Grid, Rooms, Spillage, Larder, Workshop, Fog, light, Heart, _fx);
+            if (Dungeon.Rival != null)
+            {
+                var theirs = Make<RoomView>("Rival furniture");
+                theirs.Foreign = true;
+                theirs.Configure(Grid, Dungeon.Rival.Rooms, null, Dungeon.Rival.Larder, null, Fog, light, Dungeon.Rival.Heart, _fx);
+            }
+
             foreach (var imp in Imps) Embody(imp);
             Dungeon.ImpSummoned += Embody;
 

@@ -17,6 +17,7 @@ namespace DK
         Drowned,
         Miser,
         Cinder,
+        Thrones,
     }
 
     public enum Goal
@@ -49,6 +50,9 @@ namespace DK
 
         /// <summary>Have so many creatures of <see cref="MapPlan.ChampionLevel"/>.</summary>
         Champions,
+
+        /// <summary>Break the other keeper's heart. Counts the damage in hundredths.</summary>
+        Conquer,
     }
 
     /// <summary>A creature that comes along from the land before.</summary>
@@ -166,6 +170,13 @@ namespace DK
         /// <summary>Whether merchants, traitors and falling roofs turn up.</summary>
         public bool Incidents = true;
 
+        /// <summary>Another keeper on the same map, who starts with what the player starts with.</summary>
+        public bool Rival;
+
+        /// <summary>How many creatures it keeps, and for how many seconds it leaves the player alone.</summary>
+        public int RivalGarrison = 9;
+        public float RivalTruce = 600f;
+
         // ---------------------------------------------------------------- what only the campaign uses
 
         /// <summary>Which land of which campaign this is. <see cref="LandId.None"/> is a map played for itself.</summary>
@@ -234,6 +245,7 @@ namespace DK
                     case Goal.MoveHeart: return T("Carry the heart to its new chamber", "Przenieś serce lochu do nowej komnaty");
                     case Goal.Scholar: return T($"Work out {GoalAmount} subjects in the library", $"Opracuj w bibliotece zagadnienia w liczbie {GoalAmount}");
                     case Goal.Champions: return T($"Train {GoalAmount} creatures to level {ChampionLevel}", $"Wyszkol na poziom {ChampionLevel} stwory w liczbie {GoalAmount}");
+                    case Goal.Conquer: return T("Break the other keeper's heart", "Zniszcz serce lochu, w którym rządzi rywal");
                     default:
                         return Boss == HeroKind.Lord
                             ? T("Survive the raids and slay the High Marshal", "Przetrwaj najazdy i pokonaj Wielkiego Marszałka")
@@ -255,6 +267,7 @@ namespace DK
                 case MapKind.Drowned: return T("The Drowned Halls", "Zatopione Komnaty");
                 case MapKind.Miser: return T("The Miser's Dig", "Wyrobisko Skąpca");
                 case MapKind.Cinder: return T("Cinder Deep", "Żarowa Otchłań");
+                case MapKind.Thrones: return T("Two Thrones", "Dwa Trony");
                 default: return T("The Hollow", "Jaskinia");
             }
         }
@@ -272,6 +285,9 @@ namespace DK
                 case MapKind.Cinder:
                     return T("The largest map: lava, bare granite and a long way to anything",
                              "Największa z map: lawa, lity granit i do wszystkiego daleko");
+                case MapKind.Thrones:
+                    return T("Another keeper digs in the same rock, and wants all of it",
+                             "W tej samej skale kopie jeszcze ktoś, komu Twój loch przeszkadza");
                 default:
                     return T("A small dig in plain rock, and the best place to learn",
                              "Niewielki loch w zwykłej skale, w którym najłatwiej się wszystkiego nauczyć");
@@ -325,6 +341,28 @@ namespace DK
                     plan.Ruins = 7;
                     plan.Caches = 8;
                     plan.Imps = 8;
+                    break;
+
+                case MapKind.Thrones:
+                    plan.Width = plan.Depth = 60;
+                    plan.Rival = true;
+                    plan.RivalGarrison = difficulty == Difficulty.Lazy ? 6 : difficulty == Difficulty.Keeper ? 8 : 11;
+                    plan.RivalTruce = difficulty == Difficulty.Lazy ? 840f : difficulty == Difficulty.Keeper ? 600f : 420f;
+                    plan.Lakes = 3;
+                    plan.Ridges = 5;
+                    plan.Ruins = 4;
+                    plan.Caches = 5;
+                    // Two mouths to feed out of one mountain.
+                    plan.GoldChance += 0.03f;
+                    plan.Goal = Goal.Conquer;
+                    plan.GoalAmount = 100;
+                    plan.HeartHealth = 1200;
+                    // The land above is a nuisance here and not the enemy: late, slow and with nobody at its head.
+                    plan.DigInAfter = 900f;
+                    plan.RaidInterval *= 1.5f;
+                    plan.Storms = true;
+                    // There is no winning here without calling the garrison out.
+                    plan.Known.Add(Topic.Rally);
                     break;
             }
 

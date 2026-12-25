@@ -16,6 +16,7 @@ namespace DK
         Mesh _bars;
         Material _barMaterial;
         int _lastGold;
+        Rival _rival;
 
         static readonly Color Stone = new Color(0.42f, 0.34f, 0.27f, 1f);
 
@@ -60,6 +61,20 @@ namespace DK
             foreach (var creature in game.Creatures.Creatures) Embody(creature);
             foreach (var hero in game.Heroes.Heroes) Embody(hero);
 
+            _rival = game.Dungeon.Rival;
+            if (_rival != null)
+            {
+                foreach (var creature in _rival.Creatures.Creatures) Embody(creature);
+                foreach (var digger in _rival.Crew) Embody(digger);
+                _rival.Creatures.CreatureArrived += OnCreatureArrived;
+                _rival.DiggerHired += digger => Embody(digger);
+                _rival.PhaseChanged += phase =>
+                {
+                    if (phase == RivalPhase.Tunnelling) sound.Play(Sfx.Rubble, 0.9f);
+                    if (phase == RivalPhase.Marching) sound.Play(Sfx.Alarm);
+                };
+            }
+
             foreach (var captive in game.Dungeon.Prison.Captives) Embody(captive);
             game.Dungeon.Prison.Changed += OnCaptive;
 
@@ -79,6 +94,7 @@ namespace DK
 
         void OnLoosed(ActorView who, Vector3 to)
         {
+            if (who.Hidden) return;
             Missile.Throw(who.Kind, who.Chest + who.transform.forward * 0.25f + Vector3.up * 0.1f, to, transform, _fx);
         }
 
@@ -108,8 +124,8 @@ namespace DK
 
         void OnDug(int x, int z, TileState was)
         {
-            // Bridged, not dug.
-            if (was == TileState.Water) return;
+            // Bridged, not dug. Or by somebody else, too far off to be seen or heard.
+            if (was == TileState.Water || _rival != null && !_game.Fog.IsExplored(x, z)) return;
 
             var at = At(x, z) + Vector3.up * 0.4f;
             _fx.Burst(FxKind.Chips, at, 16, Stone * 0.75f, 2.4f, 0.12f, 1.0f, 0.5f, 0.35f);
@@ -142,6 +158,8 @@ namespace DK
 
         void OnHit(ICombatant victim, int amount)
         {
+            if (_rival != null && !_game.Fog.IsExplored(victim.Cell)) return;
+
             var view = ActorView.Of(victim);
             if (view != null) view.Hit();
             var at = view != null ? view.Chest : victim.Position + Vector3.up * 0.9f;
@@ -168,7 +186,22 @@ namespace DK
         ActorView Embody(HeroAI hero) => ActorView.Create(hero, Models.Of(hero.Kind), transform, _fx, Color.clear);
 
         ActorView Embody(CreatureAI creature) => ActorView.Create(creature, Models.Of(creature.Kind, creature.Was), transform, _fx,
-            creature.Kind == CreatureKind.Turncoat ? new Color(1.3f, 0.16f, 0.12f, 0.38f) : Color.clear);
+            creature.Side == Side.Rival ? RoomView.ForeignTint : creature.Kind == CreatureKind.Turncoat ? new Color(1.3f, 0.16f, 0.12f, 0.38f) : Color.clear);
+
+        ActorView Embody(RivalDigger digger) => ActorView.Create(digger, ModelKind.Imp, transform, _fx, RoomView.ForeignTint);
+
+        /// <summary>What the other keeper's people do in the dark is not for the player to see.</summary>
+        void HideRival()
+        {
+            if (_rival == null) return;
+
+            foreach (var view in ActorView.All)
+            {
+                if (view.Source == null || !(view.Source is ICombatant who) || who.Side != Side.Rival) continue;
+                bool dark = !_game.Fog.IsExplored(who.Cell);
+                if (view.Hidden != dark) view.Hidden = dark;
+            }
+        }
 
         readonly Dictionary<Captive, CaptiveBody> _captives = new Dictionary<Captive, CaptiveBody>();
 
@@ -259,6 +292,7 @@ namespace DK
         void OnCreatureArrived(CreatureAI creature)
         {
             Embody(creature);
+            if (!_game.Fog.IsExplored(creature.CurrentCell)) return;
 
             var at = creature.transform.position;
             _light.Flash(at + Vector3.up, new Color(3f, 0.9f, 6f), 5f, 1f);
@@ -349,8 +383,9 @@ namespace DK
         void LateUpdate()
         {
             ShakeDust();
+            HideRival();
             _sound.Dread = Mathf.MoveTowards(_sound.Dread,
-                _game.Heroes.LordSent && !_game.Director.Finished ? 1f : _game.Heroes.HeroCount > 0 ? 0.5f : 0f,
+                _game.Heroes.LordSent && !_game.Director.Finished ? 1f : _game.Heroes.HeroCount > 0 || _rival != null && _rival.Phase == RivalPhase.Marching ? 0.5f : 0f,
                 Time.unscaledDeltaTime * 0.4f);
 
             _v.Clear();

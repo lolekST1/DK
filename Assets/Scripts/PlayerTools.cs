@@ -263,7 +263,7 @@ namespace DK
 
             foreach (var view in ActorView.All)
             {
-                if (view.Source == null || toGrab && !(view.Source is IGrabbable target && target.CanBeGrabbed)) continue;
+                if (view.Source == null || view.Hidden || toGrab && !(view.Source is IGrabbable target && target.CanBeGrabbed)) continue;
                 if (!_fog.IsExplored(_grid.WorldToCell(view.transform.position))) continue;
 
                 float distance = Vector3.Cross(ray.direction, view.Chest - ray.origin).magnitude;

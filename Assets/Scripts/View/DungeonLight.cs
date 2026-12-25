@@ -40,6 +40,9 @@ namespace DK
 
         GridManager _grid;
         RoomManager _rooms;
+
+        /// <summary>The other keeper's rooms, or null. Before <see cref="Configure"/>.</summary>
+        public RoomManager Theirs;
         Exploration _fog;
 
         int _w, _d;
@@ -101,6 +104,7 @@ namespace DK
 
             grid.TileChanged += OnTileChanged;
             rooms.RoomChanged += OnRoomChanged;
+            if (Theirs != null) Theirs.RoomChanged += OnRoomChanged;
             fog.Revealed += OnRevealed;
             fog.FalseMarkChanged += (x, z) => WriteMap(x, z, 0f);
 
@@ -166,7 +170,9 @@ namespace DK
                 case TileState.Water: return 20;
                 case TileState.Lava: return 21;
                 case TileState.Granite: return 22;
-                default: return (byte)_rooms.GetRoom(x, z);
+                default:
+                    var room = _rooms.GetRoom(x, z);
+                    return (byte)(room == RoomType.None && Theirs != null ? Theirs.GetRoom(x, z) : room);
             }
         }
 

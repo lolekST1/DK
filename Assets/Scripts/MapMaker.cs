@@ -16,6 +16,9 @@ namespace DK
     {
         const int Radius = 1;
 
+        /// <summary>From a heart to its portal along either side, on a map with two of each.</summary>
+        const int RivalPortal = 8;
+
         static readonly Vector2Int[] Sides =
             { new Vector2Int(1, 0), new Vector2Int(-1, 0), new Vector2Int(0, 1), new Vector2Int(0, -1) };
 
@@ -23,15 +26,17 @@ namespace DK
         readonly GridManager _grid;
         readonly RoomManager _rooms;
         readonly List<Find> _finds;
+        readonly RivalData _rival;
 
         // Places nothing may be put on top of, and that have to stay within reach.
         readonly List<Vector2Int> _landmarks = new List<Vector2Int>();
 
-        public static void LayOut(MapPlan plan, GridManager grid, RoomManager rooms, List<Find> finds) =>
-            new MapMaker(plan, grid, rooms, finds).LayOut();
+        public static void LayOut(MapPlan plan, GridManager grid, RoomManager rooms, List<Find> finds, RivalData rival) =>
+            new MapMaker(plan, grid, rooms, finds, rival).LayOut();
 
-        MapMaker(MapPlan plan, GridManager grid, RoomManager rooms, List<Find> finds)
+        MapMaker(MapPlan plan, GridManager grid, RoomManager rooms, List<Find> finds, RivalData rival)
         {
+            _rival = rival;
             _plan = plan;
             _grid = grid;
             _rooms = rooms;
@@ -48,6 +53,8 @@ namespace DK
                 _grid.Depth * (n ? 3 : 1) / 4 + random.Next(-2, 3));
 
             var portal = Corner(east, north);
+            // Two keepers start level, so both have their portal just as near.
+            if (_plan.Rival) portal = _grid.BaseCell + new Vector2Int(east ? RivalPortal : -RivalPortal, north ? RivalPortal : -RivalPortal);
             if (!_plan.NoPortal)
             {
                 _grid.CarveChamber(portal, Radius);
@@ -76,6 +83,17 @@ namespace DK
                 _grid.CarveChamber(refuge, Radius);
                 _finds.Add(new Find { Kind = FindKind.Refuge, Cell = refuge, Radius = Radius });
                 _landmarks.Add(refuge);
+            }
+
+            if (_plan.Rival)
+            {
+                // Off the way to the player's portal and to the gate, with its own portal behind it.
+                _rival.HeartCell = Corner(east, !north);
+                _rival.PortalCell = _rival.HeartCell + new Vector2Int(east ? RivalPortal : -RivalPortal, north ? -RivalPortal : RivalPortal);
+                _grid.CarveChamber(_rival.HeartCell, _plan.StartingChamber);
+                _grid.CarveChamber(_rival.PortalCell, Radius);
+                _landmarks.Add(_rival.HeartCell);
+                _landmarks.Add(_rival.PortalCell);
             }
 
             for (int i = 0; i < _plan.Caches; i++)
@@ -175,7 +193,7 @@ namespace DK
 
         bool CanCover(Vector2Int cell) =>
             _grid.IsDiggable(cell.x, cell.y) && _grid.GetTileState(cell.x, cell.y) != TileState.GemSeam &&
-            Apart(cell, _grid.BaseCell, 5) && !Near(cell, 3);
+            Apart(cell, _grid.BaseCell, 5) && !Near(cell, 3) && !(_plan.Rival && !Apart(cell, _rival.HeartCell, 5));
 
         /// <summary>Whether digging alone still gets everywhere that matters.</summary>
         bool EverythingInReach()

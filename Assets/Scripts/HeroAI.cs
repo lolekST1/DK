@@ -131,7 +131,7 @@ namespace DK
         public HeroData Store()
         {
             _data.Store(transform);
-            _data.Enemy = _enemy != null ? _enemy.Id : 0;
+            _data.Enemy = _enemy != null && _enemy.IsAlive ? _enemy.Id : 0;
             return _data;
         }
 
@@ -363,7 +363,7 @@ namespace DK
         {
             int nearest = int.MaxValue;
             foreach (var other in _battlefield.Combatants)
-                if (other.Side == Side.Dungeon && !other.IsStructure && other.IsAlive)
+                if (other.Side != Side.Hero && !other.IsStructure && other.IsAlive)
                     nearest = Mathf.Min(nearest, Mathf.Abs(other.Cell.x - cell.x) + Mathf.Abs(other.Cell.y - cell.y));
 
             return nearest;

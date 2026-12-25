@@ -81,6 +81,9 @@ namespace DK
             return count;
         }
 
+        /// <summary>Which keeper they come to work for.</summary>
+        public Side Side;
+
         /// <summary>The rules of the map, for whoever comes to live on it.</summary>
         public MapPlan Plan = new MapPlan();
 
@@ -267,7 +270,7 @@ namespace DK
             return null;
         }
 
-        bool IsPortalConnected() => _grid.IsConnectedToBase(_rooms.PortalCell);
+        bool IsPortalConnected() => _grid.Joined(_rooms.HeartCell, _rooms.PortalCell);
 
         /// <summary>Puts one creature on the portal tile. Public so tests do not have to wait.</summary>
         public CreatureAI Spawn() => Welcome(NextKind, _rooms.PortalCell);
@@ -300,6 +303,7 @@ namespace DK
 
             var creature = root.AddComponent<CreatureAI>();
             creature.Plan = Plan;
+            creature.Side = Side;
             creature.Configure(_grid, _rooms, _battlefield, kind, cell, _jobs, _larder, _defences,
                                _bare || saved != null ? null : soul ?? new Soul(_data.Souls), saved, was);
             root.name = "Creature_" + creature.Id;

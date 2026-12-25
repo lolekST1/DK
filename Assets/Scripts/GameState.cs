@@ -53,6 +53,9 @@ namespace DK
         public CreaturesData Creatures = new CreaturesData();
         public HeroesData Heroes = new HeroesData();
 
+        /// <summary>The other keeper. Empty unless <see cref="MapPlan.Rival"/>.</summary>
+        public RivalData Rival = new RivalData();
+
         /// <summary>Who is on the battlefield, in the order they got there.</summary>
         public List<int> Combatants = new List<int>();
 
@@ -133,6 +136,40 @@ namespace DK
         public List<Vector2Int> Built = new List<Vector2Int>();
         public Vector2Int PortalCell, HeroGateCell;
         public int Gold;
+    }
+
+    /// <summary>Another keeper has what the player has, less the workshop, the prison and the spells.</summary>
+    [Serializable]
+    public class RivalData
+    {
+        public Vector2Int HeartCell, PortalCell;
+        public RoomData Rooms = new RoomData();
+        public EconomyData Economy = new EconomyData();
+        public LarderData Larder = new LarderData();
+        public ResearchData Research = new ResearchData();
+        public CreaturesData Creatures = new CreaturesData();
+        public HeartData Heart = new HeartData();
+        public List<DiggerData> Crew = new List<DiggerData>();
+
+        /// <summary>Rock the crew is to dig, the most pressing first.</summary>
+        public List<Vector2Int> Orders = new List<Vector2Int>();
+        public RivalPhase Phase;
+        public float ThinkTimer, Age;
+
+        /// <summary>The age before which it starts no war, however strong it is.</summary>
+        public float Truce;
+
+        /// <summary>How many it wants for the next attack, how many set out on this one, and how many there have been.</summary>
+        public int Muster, Marched, Attacks;
+    }
+
+    [Serializable]
+    public class DiggerData : ActorData
+    {
+        public DiggerState State;
+        public Vector2Int Target;
+        public int Gold, Health;
+        public float Timer;
     }
 
     [Serializable]

@@ -52,9 +52,10 @@ namespace DK
         /// <summary>Goes up every time the floor plan changes, so routes can be cached on it.</summary>
         public int DugVersion { get; private set; }
 
-        bool[] _connected;
+        // Every stretch of floor has a number, and tiles with the same one are joined. 0 is no floor.
+        int[] _areas;
         int[] _floodQueue;
-        int _connectedVersion = -1;
+        int _areasVersion = -1;
 
         /// <summary>Number of tiles currently queued for digging.</summary>
         public int QueuedCount => _data.Queue.Count;
@@ -278,55 +279,63 @@ namespace DK
         // ---------------------------------------------------------------- connectivity
 
         /// <summary>
-        /// True when a dug route joins this tile to the heart. One flood answers it for the
+        /// True when a dug route joins this tile to the heart. One pass answers it for the
         /// whole map and is only repeated after something has been dug, where asking A* for the
         /// portal and the hero gate used to cost two searches every single frame.
         /// </summary>
-        public bool IsConnectedToBase(int x, int z)
+        public bool IsConnectedToBase(int x, int z) => Joined(new Vector2Int(x, z), BaseCell);
+
+        /// <summary>The same between any two tiles, for whoever does not live at the player's heart.</summary>
+        public bool Joined(Vector2Int a, Vector2Int b)
         {
-            if (!InBounds(x, z)) return false;
-            if (_connectedVersion != DugVersion) FloodFromBase();
-            return _connected[z * Width + x];
+            if (!InBounds(a.x, a.y) || !InBounds(b.x, b.y)) return false;
+            if (_areasVersion != DugVersion) NumberAreas();
+            int area = _areas[Index(a)];
+            return area != 0 && area == _areas[Index(b)];
         }
 
         public bool IsConnectedToBase(Vector2Int cell) => IsConnectedToBase(cell.x, cell.y);
 
-        void FloodFromBase()
+        void NumberAreas()
         {
             int count = Width * Depth;
-            if (_connected == null || _connected.Length != count)
+            if (_areas == null || _areas.Length != count)
             {
-                _connected = new bool[count];
+                _areas = new int[count];
                 _floodQueue = new int[count];
             }
 
-            Array.Clear(_connected, 0, count);
-            _connectedVersion = DugVersion;
-            if (!IsWalkable(BaseCell)) return;
+            Array.Clear(_areas, 0, count);
+            _areasVersion = DugVersion;
 
-            int head = 0, tail = 0;
-            _connected[BaseCell.y * Width + BaseCell.x] = true;
-            _floodQueue[tail++] = BaseCell.y * Width + BaseCell.x;
-
-            while (head < tail)
+            // No floor is visited twice, so one queue does for all of them.
+            int head = 0, tail = 0, area = 0;
+            for (int start = 0; start < count; start++)
             {
-                int index = _floodQueue[head++];
-                int x = index % Width, z = index / Width;
-                Visit(x + 1, z, ref tail);
-                Visit(x - 1, z, ref tail);
-                Visit(x, z + 1, ref tail);
-                Visit(x, z - 1, ref tail);
+                if (_data.Tiles[start] != TileState.Dug || _areas[start] != 0) continue;
+
+                area++;
+                Visit(start % Width, start / Width, area, ref tail);
+                while (head < tail)
+                {
+                    int index = _floodQueue[head++];
+                    int x = index % Width, z = index / Width;
+                    Visit(x + 1, z, area, ref tail);
+                    Visit(x - 1, z, area, ref tail);
+                    Visit(x, z + 1, area, ref tail);
+                    Visit(x, z - 1, area, ref tail);
+                }
             }
         }
 
-        void Visit(int x, int z, ref int tail)
+        void Visit(int x, int z, int area, ref int tail)
         {
             if (!IsWalkable(x, z)) return;
 
             int index = z * Width + x;
-            if (_connected[index]) return;
+            if (_areas[index] != 0) return;
 
-            _connected[index] = true;
+            _areas[index] = area;
             _floodQueue[tail++] = index;
         }
 

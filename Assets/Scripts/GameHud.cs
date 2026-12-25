@@ -328,6 +328,7 @@ namespace DK
                 case Goal.HoldOut: return T("Hold out ", "Wytrwaj ") + $"{Mathf.Max(0, all - now) / 60}:{Mathf.Max(0, all - now) % 60:00}";
                 case Goal.MoveHeart: return _game.Heart.IsHeldUp ? T("The heart is held up", "Serce nie może przejść") : T("The way of the heart ", "Droga serca ") + now + "%";
                 case Goal.Scholar: return T("Subjects ", "Badania ") + now + "/" + all;
+                case Goal.Conquer: return T("Their heart ", "Serce rywala ") + (all - now) + "%";
                 default: return T("Champions ", "Mistrzowie ") + now + "/" + all;
             }
         }
@@ -347,6 +348,10 @@ namespace DK
 
             // Whatever the cursor is refusing right now is the most useful thing to say.
             if (tools.HoverRefusal != null) return T("Not here: ", "Nie tutaj: ") + tools.HoverRefusal;
+
+            var rival = _game.Dungeon.Rival;
+            if (rival != null && rival.Phase == RivalPhase.Marching)
+                return T("The other keeper's creatures are coming for your heart. Call yours together before they get here.", "Stwory rywala idą po Twoje serce. Zwołaj swoje, zanim tamte dotrą na miejsce.");
 
             // A raid outranks every slow problem: it is the only one with a clock on it.
             if (heroes.HeroCount > 0)
@@ -404,6 +409,11 @@ namespace DK
             // Only worth saying before the first raid, while it is still news.
             if (heroes.GateReachable && heroes.WavesSent == 0)
                 return T("You have dug through to a hero gate. House some creatures before they come.", "Masz już przejście do bramy bohaterów. Sprowadź stwory, zanim ktoś z niej wyjdzie.");
+
+            if (rival != null)
+                return rival.Phase == RivalPhase.Tunnelling
+                    ? T("The other keeper is digging towards you. A door in the tunnel will buy you time.", "Rywal przekopuje się w Twoją stronę. Drzwi postawione w tunelu dadzą Ci trochę czasu.")
+                    : _game.Plan.GoalText + ".";
 
             // What a land counts is over the map all the time.
             if (_game.Plan.Storms)
@@ -476,9 +486,23 @@ namespace DK
             };
             _game.Heroes.DugThrough += _ => Say(T("The heroes have dug their way in", "Bohaterowie przekopali się do lochu"), UiKit.Blood);
             _game.Dungeon.Discoveries.Opened += find => Say(Found(find), find.Kind == FindKind.Tomb ? UiKit.Blood : UiKit.Gold);
+            var rival = _game.Dungeon.Rival;
+            if (rival != null)
+            {
+                var before = rival.Phase;
+                rival.PhaseChanged += phase =>
+                {
+                    if (phase == RivalPhase.Tunnelling) Say(T("Somebody is digging towards you", "Ktoś kopie w Twoją stronę"), UiKit.Blood);
+                    else if (phase == RivalPhase.Marching) Say(T("The other keeper attacks", "Rywal rusza do ataku"), UiKit.Blood);
+                    else if (before == RivalPhase.Marching) Say(T("The other keeper's attack has failed", "Atak rywala został odparty"), UiKit.Gold);
+                    before = phase;
+                };
+            }
+
             _game.Fog.Revealed += (x, z) =>
             {
                 var cell = new Vector2Int(x, z);
+                if (rival != null && cell == rival.Heart.Cell) Say(T("You have found the other keeper's heart", "Serce rywala odnalezione"), new Color(0.80f, 0.55f, 1f));
                 if (cell == _game.Rooms.PortalCell) Say(T("You have found the portal", "Portal odnaleziony"), new Color(0.80f, 0.55f, 1f));
                 if (cell == _game.Rooms.HeroGateCell) Say(T("A hero gate. They will come through it", "To brama bohaterów. Tędy będą wchodzić"), new Color(0.55f, 0.80f, 1f));
             };
@@ -745,6 +769,9 @@ namespace DK
             Builder.Length = 0;
             Builder.Append(Title(who.Soul.Name)).Append(who.KindName);
             if (who.Level > 0) Builder.Append(T(", level ", ", poziom ")).Append(who.Level);
+            if (who.Side == Side.Rival)
+                return Builder.Append(", ").Append(who.Health).Append('/').Append(who.MaxHealth).Append(T(" health", " zdrowia"))
+                              .Append("\n<color=#cc8cff>").Append(T("Works for the other keeper", "Służy rywalowi")).Append("</color>").ToString();
             Builder.Append(", ").Append(who.Health).Append('/').Append(who.MaxHealth).Append(T(" health, wage ", " zdrowia, płaca ")).Append(who.Wage)
                    .Append("\n<color=#bdab99>").Append(Soul.Describe(who.Soul.Trait)).Append("</color>\n").Append(Doing(who));
             if (who.Complaint != null)

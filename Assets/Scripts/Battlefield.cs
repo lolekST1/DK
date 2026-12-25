@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -7,6 +8,9 @@ namespace DK
     {
         Dungeon,
         Hero,
+
+        /// <summary>The other keeper's, on a map that has one.</summary>
+        Rival,
     }
 
     /// <summary>
@@ -74,7 +78,7 @@ namespace DK
             _combatants.Sort((a, b) => order.IndexOf(a.Id).CompareTo(order.IndexOf(b.Id)));
 
         /// <summary>Raised on every blow landed. Carries who took it and how much.</summary>
-        public event System.Action<ICombatant, int> HitLanded;
+        public event Action<ICombatant, int> HitLanded;
 
         public void ReportHit(ICombatant victim, int amount) => HitLanded?.Invoke(victim, amount);
 
@@ -87,6 +91,21 @@ namespace DK
             return count;
         }
 
+        /// <summary>
+        /// How far off keepers' creatures notice each other. Heroes make for the vault, and everybody
+        /// comes running; two garrisons each at home would otherwise never leave one another alone.
+        /// </summary>
+        public const int FeudRange = 9;
+
+        /// <summary>Whether there is anybody at all to fight, or a heart to break.</summary>
+        public bool HasEnemyOf(Side side)
+        {
+            for (int i = 0; i < _combatants.Count; i++)
+                if (_combatants[i].Side != side && _combatants[i].IsAlive && (!_combatants[i].IsStructure || _combatants[i] is DungeonHeart)) return true;
+
+            return false;
+        }
+
         public bool TryFindNearestEnemy(ICombatant self, int range, out ICombatant enemy) =>
             TryFindNearestEnemy(self, range, false, out enemy);
 
@@ -96,7 +115,7 @@ namespace DK
         /// only turn up when asked for, so only what came to besiege one goes looking.
         /// </summary>
         public bool TryFindNearestEnemy(ICombatant self, int range, bool includeStructures,
-                                        out ICombatant enemy)
+                                        out ICombatant enemy, Predicate<ICombatant> within = null)
         {
             enemy = null;
             int best = int.MaxValue;
@@ -112,6 +131,8 @@ namespace DK
                 var cell = candidate.Cell;
                 int distance = Mathf.Abs(cell.x - from.x) + Mathf.Abs(cell.y - from.y);
                 if (distance > range || distance >= best) continue;
+                if (distance > FeudRange && (self.Side == Side.Rival || candidate.Side == Side.Rival)) continue;
+                if (within != null && !within(candidate)) continue;
 
                 best = distance;
                 enemy = candidate;

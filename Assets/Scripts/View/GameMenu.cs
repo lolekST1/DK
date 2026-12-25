@@ -87,15 +87,15 @@ namespace DK
             for (int i = 0; i < maps.Length; i++)
             {
                 var kind = MapCatalog.All[i];
-                var rect = UiKit.Rect(_page, "Map " + kind, middle, new Vector2((i - (maps.Length - 1) * 0.5f) * 380f, 110f), new Vector2(362f, 190f));
+                var rect = UiKit.Rect(_page, "Map " + kind, middle, new Vector2((i - (maps.Length - 1) * 0.5f) * 338f, 110f), new Vector2(324f, 190f));
                 maps[i] = UiKit.Button(rect, null, 0f, () =>
                 {
                     RunSettings.Map = kind;
                     Mark();
                 });
-                UiKit.Label(UiKit.Rect(rect, "Name", new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(338f, 44f)),
+                UiKit.Label(UiKit.Rect(rect, "Name", new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(304f, 44f)),
                             MapCatalog.NameOf(kind), 32f, UiKit.Gold, TextAlignmentOptions.Center, true);
-                UiKit.Label(UiKit.Rect(rect, "Blurb", new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(324f, 112f)),
+                UiKit.Label(UiKit.Rect(rect, "Blurb", new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(288f, 112f)),
                             MapCatalog.BlurbOf(kind), 21f, UiKit.Bone, TextAlignmentOptions.Center);
             }
 
@@ -169,6 +169,8 @@ namespace DK
             Line(crowned ? T("Seven lands, four commanders, and nobody left up there who would dare to come down.", "Siedem krain i czworo dowódców za Tobą, a na górze nie ma już nikogo, kto odważyłby się zejść pod ziemię.")
                  : won && plan.Land != LandId.None ? T("Another land is yours: ", "Zdobyta kraina: ") + plan.Name + "."
                  : plan.Land != LandId.None ? T("Not this time. What it takes: ", "Tym razem się nie udało. Zadanie w tej krainie: ") + plan.GoalText + "."
+                 : plan.Rival ? won ? T("The other heart is dust, and there is nobody left down here to share the gold with.", "Serce rywala rozpadło się w pył i nie musisz już z nikim dzielić się złotem tej góry.")
+                                    : T("The mountain belongs to one keeper now, and it is somebody else.", "Góra ma odtąd jednego władcę i jest nim ktoś inny.")
                  : won && !_game.Heroes.LordDefeated ? T("The vault is full, and nobody up there can afford another raid.", "Skarbiec pęka w szwach, a na powierzchni nikogo już nie stać na kolejny najazd.")
                  : won ? T("The High Marshal lies dead in your halls, and nobody is left to send another.", "Wielki Marszałek poległ w Twoich komnatach i nie ma już kto przysłać następnego.") : T("The High Marshal will sleep well tonight.", "Wielki Marszałek będzie dziś spał spokojnie."),
                  34f, new Vector2(0f, 212f), UiKit.Bone);

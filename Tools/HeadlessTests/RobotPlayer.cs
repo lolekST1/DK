@@ -84,6 +84,7 @@ public class RobotPlayer
             if (IsGem(x, z) && IsGem(x + 1, z) && IsGem(x, z + 1)) _gems = new Vector2Int(x, z);
         _portalMarked = !_rooms.HasPortal;
         _gemsMarked = _gems == default;
+        _gateMarked = state.Map.Rival;
 
         Creatures.CreatureLeft += (_, why) =>
         {
@@ -128,6 +129,12 @@ public class RobotPlayer
         for (int i = _dungeon.Imps.Count - 1; i >= 0; i--) Tick(_dungeon.Imps[i]);
         for (int i = Creatures.Creatures.Count - 1; i >= 0; i--) Tick(Creatures.Creatures[i]);
         for (int i = Heroes.Heroes.Count - 1; i >= 0; i--) Tick(Heroes.Heroes[i]);
+        if (_dungeon.Rival != null)
+        {
+            for (int i = _dungeon.Rival.Crew.Count - 1; i >= 0; i--) Tick(_dungeon.Rival.Crew[i]);
+            for (int i = _dungeon.Rival.Creatures.Creatures.Count - 1; i >= 0; i--) Tick(_dungeon.Rival.Creatures.Creatures[i]);
+        }
+
         foreach (var manager in _dungeon.Managers) Tick(manager);
     }
 
@@ -152,9 +159,62 @@ public class RobotPlayer
                 break;
             }
 
+        if (_dungeon.Rival != null) Feud();
         if (_plan.Fortifies) Fortify();
         if (_plan.Casts) Cast();
         if (_plan.Jails && _rooms.FreeLairCount == 0 && _dungeon.Prison.Captives.Count > 0) _dungeon.Prison.Ransom(_dungeon.Prison.Captives[0].Cell);
+    }
+
+    /// <summary>Against another keeper: everybody home when they come, and everybody out when there are enough.</summary>
+    void Feud()
+    {
+        if (_plan.Rooms.Length < 3) return;
+
+        var theirs = _dungeon.Rival.Heart.Cell;
+        bool alarm = false;
+        foreach (var enemy in _dungeon.Rival.Creatures.Creatures)
+            alarm |= Math.Abs(enemy.CurrentCell.x - _grid.BaseCell.x) + Math.Abs(enemy.CurrentCell.y - _grid.BaseCell.y) < 12 && _grid.IsConnectedToBase(enemy.CurrentCell);
+
+        if (alarm) _spells.Cast(Spell.Rally, _grid.BaseCell + new Vector2Int(0, 2));
+        // Weighs one garrison against the other before it sets out, and turns back when it has gone wrong.
+        else if (Creatures.CreatureCount >= 4 && Might(Creatures) > Might(_dungeon.Rival.Creatures) * (_storming ? 0.7f : 1.3f))
+        {
+            _storming = true;
+            if (_grid.IsConnectedToBase(theirs)) _spells.Cast(Spell.Rally, Gathered() ? theirs : _camp);
+            else if (!_wayDug)
+            {
+                _wayDug = true;
+                Corridor(theirs, null);
+            }
+        }
+        else _storming = _gathered = false;
+    }
+
+    Vector2Int _camp;
+    bool _gathered;
+
+    /// <summary>One at a time they would be cut down one at a time, so first everybody meets half way.</summary>
+    bool Gathered()
+    {
+        if (_gathered) return true;
+
+        var way = new List<Vector2Int>();
+        Pathfinder.TryFindPath(_grid, _grid.BaseCell, _dungeon.Rival.Heart.Cell, way);
+        _camp = way[Math.Max(0, way.Count - 14)];
+        int near = 0;
+        foreach (var creature in Creatures.Creatures)
+            if (Math.Abs(creature.CurrentCell.x - _camp.x) + Math.Abs(creature.CurrentCell.y - _camp.y) < 6) near++;
+
+        return _gathered = near * 3 >= Creatures.CreatureCount * 2;
+    }
+
+    bool _storming, _wayDug;
+
+    static float Might(CreatureManager side)
+    {
+        float might = 0f;
+        foreach (var creature in side.Creatures) might += creature.Health * creature.Damage / 1000f;
+        return might;
     }
 
     /// <summary>Goes where a land wants it to go, one place after another and as soon as somebody is there to defend it.</summary>
@@ -242,6 +302,9 @@ public class RobotPlayer
 
             int distance = Math.Abs(x - _grid.BaseCell.x) + Math.Abs(z - _grid.BaseCell.y);
             if (distance >= best) continue;
+
+            // Nor those on the other keeper's half.
+            if (_dungeon.Rival != null && Math.Abs(x - _dungeon.Rival.Heart.Cell.x) + Math.Abs(z - _dungeon.Rival.Heart.Cell.y) < distance + 4) continue;
             best = distance;
             seam = new Vector2Int(x, z);
         }
@@ -341,12 +404,24 @@ public class RobotPlayer
             break;
         }
 
+        if (_dungeon.Rival != null && _economy.Gold > 200)
+            foreach (var enemy in _dungeon.Rival.Creatures.Creatures)
+                if (enemy.State == CreatureState.Fighting && _spells.Cast(Spell.Lightning, enemy.CurrentCell)) break;
+
         foreach (var creature in Creatures.Creatures)
             if (creature.State == CreatureState.Fighting && creature.Health * 2 < creature.MaxHealth)
             {
                 _spells.Cast(Spell.Heal, creature.CurrentCell);
                 break;
             }
+    }
+
+    string DescribeRival()
+    {
+        var rival = _dungeon.Rival;
+        if (rival == null) return "";
+        return $"\n    rival {rival.Phase} attacks {rival.Attacks} heart {rival.Heart.Health} gold {rival.Economy.Gold}/{rival.Economy.Capacity} mined {rival.Economy.TotalBanked} " +
+               $"crew {rival.Crew.Count} beasts {rival.Creatures.CreatureCount} dead {rival.Creatures.Fallen} left {rival.Creatures.Departed} unpaid {rival.Creatures.MissedPayments}";
     }
 
     public string Describe()
@@ -367,7 +442,7 @@ public class RobotPlayer
         foreach (var reason in _reasons) parts.Add(reason.Value + " " + reason.Key);
         return $"{_plan.Name,-9} {Result,-7} {Minutes,4:0}min wave {Heroes.WavesSent,2} heart {Heart.Health,3} gold {_economy.Gold,4}/{_economy.Capacity,-4} " +
                $"floor {_loose.Total,4} mined {_economy.TotalBanked,5} slain {Heroes.Repelled,2} away {Heroes.Escaped,2} stolen {Heroes.GoldStolen,4} " +
-               $"dead {Creatures.Fallen,2} left {Creatures.Departed,2} unpaid {Creatures.MissedPayments,2} topics {_research.KnownCount} lv {levels,2} jail {_dungeon.Prison.Taken}/{_dungeon.Prison.Turned}/{_dungeon.Prison.Ransomed}/{_dungeon.Prison.Freed} | {string.Join(", ", parts)}";
+               $"dead {Creatures.Fallen,2} left {Creatures.Departed,2} unpaid {Creatures.MissedPayments,2} topics {_research.KnownCount} lv {levels,2} jail {_dungeon.Prison.Taken}/{_dungeon.Prison.Turned}/{_dungeon.Prison.Ransomed}/{_dungeon.Prison.Freed} | {string.Join(", ", parts)}" + DescribeRival();
     }
 
     // ---------------------------------------------------------------- the ways
