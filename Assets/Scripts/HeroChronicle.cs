@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using static DK.Lang;
 
 namespace DK
 {
@@ -18,12 +19,16 @@ namespace DK
         /// <summary>Never turns to run, so is never seen twice.</summary>
         public bool Stubborn;
 
+        /// <summary>For Polish verbs. Every woman's name in the Polish list ends in "a", and no man's does.</summary>
+        public bool Female => Name.Split(' ')[0].EndsWith("a");
+
         public string Epithet
         {
             get
             {
-                if (Grudge.HasValue) return Name + ", " + CreatureCatalog.NameOf(Grudge.Value).ToLowerInvariant() + "-slayer";
-                return Level > 0 ? Name + " the returned" : Name;
+                if (Grudge.HasValue)
+                    return Name + ", " + T(CreatureCatalog.NameOf(Grudge.Value).ToLowerInvariant() + "-slayer", "postrach " + OfMany(Grudge.Value));
+                return Level > 0 ? T(Name + " the returned", Name + " (powrót)") : Name;
             }
         }
     }
@@ -43,14 +48,20 @@ namespace DK
         /// <summary>How much has to be carried out before word of it brings another thief.</summary>
         public const int GoldPerRumour = 200;
 
-        static readonly string[] Given =
+        // The same length in both languages, so that a seed sends the same company.
+        static string[] Given => T(new[]
         {
             "Aldric", "Berta", "Corwin", "Dagna", "Edda", "Falk", "Gisla", "Hale", "Isolde", "Joran", "Kestrel", "Leofric",
             "Maren", "Nesta", "Osric", "Petra", "Quill", "Rowena", "Sten", "Tilda", "Ulric", "Vesna", "Wystan", "Yrsa",
-        };
+        }, new[]
+        {
+            "Aldryk", "Berta", "Korwin", "Dagna", "Edda", "Falko", "Gizela", "Halik", "Izolda", "Joran", "Kestrel", "Leofryk",
+            "Marena", "Nesta", "Osryk", "Petra", "Kwil", "Rowena", "Sten", "Tylda", "Ulryk", "Wiesna", "Wystan", "Irsa",
+        });
 
-        static readonly string[] Homes =
-            { "of Ashford", "of the Mill", "Greycloak", "Fairhand", "of Tarn", "Oakes", "Longstride", "of the Vale", "Redmane", "Thorne" };
+        static string[] Homes => T(
+            new[] { "of Ashford", "of the Mill", "Greycloak", "Fairhand", "of Tarn", "Oakes", "Longstride", "of the Vale", "Redmane", "Thorne" },
+            new[] { "z Jesionowa", "z Młyna", "Szary Płaszcz", "Jasna Dłoń", "znad Stawu", "z Dąbrowy", "Długi Krok", "z Doliny", "Ruda Grzywa", "Cierń" });
 
         readonly System.Random _random;
         readonly List<HeroRecord> _waiting = new List<HeroRecord>();

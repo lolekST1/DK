@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using static DK.Lang;
 
 namespace DK
 {
@@ -53,10 +54,10 @@ namespace DK
 
         /// <summary>What it is angry about, or null.</summary>
         public string Complaint =>
-            MissedPaydays > 0 ? "unpaid" :
-            !HasLair ? "nowhere to sleep" :
-            _larder != null && Hunger >= 1f ? "nothing to eat" :
-            _feuding ? "sleeps next to a " + CreatureCatalog.NameOf(_stats.Dislikes).ToLowerInvariant() : null;
+            MissedPaydays > 0 ? T("unpaid", "zaległa wypłata") :
+            !HasLair ? T("nowhere to sleep", "brak legowiska") :
+            _larder != null && Hunger >= 1f ? T("nothing to eat", "brak jedzenia") :
+            _feuding ? T("sleeps next to a " + CreatureCatalog.NameOf(_stats.Dislikes).ToLowerInvariant(), "legowisko obok " + OfOne(_stats.Dislikes)) : null;
 
         public int MissedPaydays { get; private set; }
 
@@ -205,7 +206,7 @@ namespace DK
         {
             MissedPaydays++;
             Annoy(CreatureCatalog.AngerPerMissedWage);
-            if (MissedPaydays == 1 && Soul != null) Soul.Remember("Went unpaid");
+            if (MissedPaydays == 1 && Soul != null) Soul.Remember(T("Went unpaid", "Dzień bez wypłaty"));
         }
 
         void Annoy(float amount) => Anger = Mathf.Clamp01(Anger + amount * (Soul != null ? Soul.Temper : 1f));
@@ -318,7 +319,7 @@ namespace DK
 
         void BeginLeaving()
         {
-            LeaveReason = Complaint ?? "had enough";
+            LeaveReason = Complaint ?? T("had enough", "wyczerpana cierpliwość");
             LeaveWork();
             State = CreatureState.Leaving;
             _walker.Stop();

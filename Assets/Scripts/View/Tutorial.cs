@@ -1,6 +1,7 @@
 using System;
 using TMPro;
 using UnityEngine;
+using static DK.Lang;
 
 namespace DK
 {
@@ -46,24 +47,24 @@ namespace DK
 
             _steps = new[]
             {
-                new Step { Title = "Dig", Done = () => game.Grid.StandingBlocks <= rock - 6,
-                    Text = "Hold the left button and drag over the rock. Your imps will dig out whatever you mark, and rock that glitters has gold in it." },
-                new Step { Title = "Somewhere for the gold", Done = () => rooms.CountOf(RoomType.Treasury) >= 3,
-                    Text = "Press 2 and paint a treasury on open floor, three tiles or more. Imps carry gold there, and with no room for it the gold stays where it fell." },
-                new Step { Title = "Beds", Done = () => rooms.LairCount >= 3,
-                    Text = "Press 3 and paint a lair. Every creature wants a tile of its own before it will move in, and only sleep closes its wounds." },
-                new Step { Title = "Food", Done = () => rooms.CountOf(RoomType.Hatchery) >= 3,
-                    Text = "Press 4 for a hatchery. Hungry creatures turn sour, and sour creatures leave. A big hatchery also draws Shellbacks." },
-                new Step { Title = "The portal", Done = () => game.Creatures.PortalConnected,
-                    Text = "Your creatures come through a portal somewhere in the rock. The map in the corner shows roughly where it is, so dig towards it." },
-                new Step { Title = "A library", Done = () => rooms.CountOf(RoomType.Library) >= 2,
-                    Text = "Press 6 for a library. Every tile of it can bring a Scribe, and Scribes work out the tools that are still dark in the bar below." },
-                new Step { Title = "Choose what to learn", Done = () => game.Research.KnownCount > 0,
-                    Text = "Click any dark tool to have it studied next. Lightning is quick relief, a workshop gives you doors and traps, and training makes few creatures worth many." },
-                new Step { Title = "Hold the line", Done = () => game.Heroes.WavesSent > 0 && game.Heroes.HeroCount == 0,
-                    Text = "Raids come through the hero gate, and the faces over the map tell you who is next. Left click lifts a creature and right click drops it, so put them where the heroes are." },
-                new Step { Title = "The rest is yours", Done = () => (_farewell += Time.unscaledDeltaTime) > FarewellSeconds,
-                    Text = "Wages fall due every minute and a half. After ten raids the High Marshal comes for the heart himself, and killing him wins the dungeon." },
+                new Step { Title = T("Dig", "Kopanie"), Done = () => game.Grid.StandingBlocks <= rock - 6,
+                    Text = T("Hold the left button and drag over the rock. Your imps will dig out whatever you mark, and rock that glitters has gold in it.", "Przytrzymaj lewy przycisk myszy i przeciągnij po skale, a chochliki wykopią wszystko, co zaznaczysz. Tam, gdzie skała się skrzy, kryje się złoto.") },
+                new Step { Title = T("Somewhere for the gold", "Miejsce na złoto"), Done = () => rooms.CountOf(RoomType.Treasury) >= 3,
+                    Text = T("Press 2 and paint a treasury on open floor, three tiles or more. Imps carry gold there, and with no room for it the gold stays where it fell.", "Naciśnij 2 i zbuduj na podłodze skarbiec, co najmniej trzy pola. Chochliki znoszą tam złoto, a gdy zabraknie miejsca, zostaje ono na ziemi.") },
+                new Step { Title = T("Beds", "Legowiska"), Done = () => rooms.LairCount >= 3,
+                    Text = T("Press 3 and paint a lair. Every creature wants a tile of its own before it will move in, and only sleep closes its wounds.", "Naciśnij 3 i zbuduj legowisko. Każdy stwór wprowadzi się dopiero wtedy, gdy znajdzie własne pole, a jego rany goją się tylko we śnie.") },
+                new Step { Title = T("Food", "Jedzenie"), Done = () => rooms.CountOf(RoomType.Hatchery) >= 3,
+                    Text = T("Press 4 for a hatchery. Hungry creatures turn sour, and sour creatures leave. A big hatchery also draws Shellbacks.", "Pod 4 czeka wylęgarnia. Głodne stwory robią się nieznośne i w końcu odchodzą, a duża wylęgarnia przyciąga do tego skorupiaki.") },
+                new Step { Title = T("The portal", "Portal"), Done = () => game.Creatures.PortalConnected,
+                    Text = T("Your creatures come through a portal somewhere in the rock. The map in the corner shows roughly where it is, so dig towards it.", "Stwory przybywają przez portal ukryty gdzieś w skale. Mapa w rogu ekranu pokazuje z grubsza, gdzie go szukać, więc kop w tamtą stronę.") },
+                new Step { Title = T("A library", "Biblioteka"), Done = () => rooms.CountOf(RoomType.Library) >= 2,
+                    Text = T("Press 6 for a library. Every tile of it can bring a Scribe, and Scribes work out the tools that are still dark in the bar below.", "Naciśnij 6 i zbuduj bibliotekę. Każde jej pole może przyciągnąć skrybę, a skrybowie opracują narzędzia, które na pasku są jeszcze ciemne.") },
+                new Step { Title = T("Choose what to learn", "Wybór badań"), Done = () => game.Research.KnownCount > 0,
+                    Text = T("Click any dark tool to have it studied next. Lightning is quick relief, a workshop gives you doors and traps, and training makes few creatures worth many.", "Kliknij ciemne narzędzie, żeby skrybowie zajęli się nim najpierw. Piorun ratuje od razu, warsztat daje drzwi i pułapki, a trening sprawia, że kilka stworów wystarczy za tuzin.") },
+                new Step { Title = T("Hold the line", "Obrona"), Done = () => game.Heroes.WavesSent > 0 && game.Heroes.HeroCount == 0,
+                    Text = T("Raids come through the hero gate, and the faces over the map tell you who is next. Left click lifts a creature and right click drops it, so put them where the heroes are.", "Bohaterowie wchodzą przez swoją bramę, a twarze nad mapą zapowiadają, kto będzie następny. Podnoś stwory lewym przyciskiem i upuszczaj prawym tam, gdzie są potrzebne.") },
+                new Step { Title = T("The rest is yours", "Reszta należy do Ciebie"), Done = () => (_farewell += Time.unscaledDeltaTime) > FarewellSeconds,
+                    Text = T("Wages fall due every minute and a half. After ten raids the High Marshal comes for the heart himself, and killing him wins the dungeon.", "Wypłata przypada co półtorej minuty. Po dziesięciu najazdach Wielki Marszałek sam ruszy po serce lochu, a jego śmierć oznacza Twoje zwycięstwo.") },
             };
 
             // Under the purse, on the side of the screen nothing else uses.
@@ -73,7 +74,7 @@ namespace DK
                                  "", 30f, UiKit.Gold, TextAlignmentOptions.Left, true);
             _text = UiKit.Label(UiKit.Rect(_panel, "Text", new Vector2(0f, 1f), new Vector2(20f, -56f), new Vector2(362f, 150f)),
                                 "", 23f, UiKit.Bone, TextAlignmentOptions.TopLeft);
-            UiKit.Button(UiKit.Rect(_panel, "Skip", new Vector2(1f, 0f), new Vector2(-14f, 12f), new Vector2(170f, 42f)), "No more advice", 20f, () => Wanted = false);
+            UiKit.Button(UiKit.Rect(_panel, "Skip", new Vector2(1f, 0f), new Vector2(-14f, 12f), new Vector2(170f, 42f)), T("No more advice", "Wyłącz porady"), 20f, () => Wanted = false);
             _panel.gameObject.SetActive(false);
         }
 
@@ -100,6 +101,10 @@ namespace DK
         {
             _title.text = _steps[_at].Title;
             _text.text = _steps[_at].Text;
+            // Polish runs longer than English, so the slab is as tall as the advice on it.
+            float tall = _text.GetPreferredValues(_text.text, 362f, 0f).y;
+            _text.rectTransform.sizeDelta = new Vector2(362f, tall);
+            _panel.sizeDelta = new Vector2(400f, tall + 122f);
         }
     }
 }

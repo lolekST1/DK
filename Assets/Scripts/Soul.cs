@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using static DK.Lang;
 
 namespace DK
 {
@@ -51,7 +52,7 @@ namespace DK
 
         public void Met(HeroRecord hero)
         {
-            if (hero != null && _foes.Add(hero.Name)) Remember("Fought " + hero.Name);
+            if (hero != null && _foes.Add(hero.Name)) Remember(T("Fought ", "Stare porachunki: ") + hero.Name);
         }
 
         public bool Knows(HeroRecord hero) => hero != null && _foes.Contains(hero.Name);
@@ -59,7 +60,7 @@ namespace DK
         public void Slew(HeroRecord hero)
         {
             Kills++;
-            Remember("Slew " + (hero != null ? hero.Name : "a hero"));
+            Remember(T("Slew ", "Na rozkładzie: ") + (hero != null ? hero.Name : T("a hero", "nieznany bohater")));
         }
 
         // ---------------------------------------------------------------- what the quirk does
@@ -77,12 +78,12 @@ namespace DK
         {
             switch (trait)
             {
-                case Trait.Brave: return "Brave: hits harder, takes offence sooner";
-                case Trait.Greedy: return "Greedy: hits harder, wants half as much gold again";
-                case Trait.Glutton: return "Glutton: tougher, and always at the grubs";
-                case Trait.Diligent: return "Diligent: works fast, easily broken";
-                case Trait.Lazy: return "Lazy: tires quickly, mends quickly";
-                default: return "Patient: slow to take offence";
+                case Trait.Brave: return T("Brave: hits harder, takes offence sooner", "Zuch: bije mocniej, ale szybciej się obraża");
+                case Trait.Greedy: return T("Greedy: hits harder, wants half as much gold again", "Chciwiec: bije mocniej, ale żąda półtorej wypłaty");
+                case Trait.Glutton: return T("Glutton: tougher, and always at the grubs", "Żarłok: wytrzymalszy, lecz wiecznie głodny");
+                case Trait.Diligent: return T("Diligent: works fast, easily broken", "Pracuś: robota pali mu się w rękach, ale łatwo go zranić");
+                case Trait.Lazy: return T("Lazy: tires quickly, mends quickly", "Leń: szybko się męczy i szybko wraca do zdrowia");
+                default: return T("Patient: slow to take offence", "Stoik: niełatwo go obrazić");
             }
         }
     }

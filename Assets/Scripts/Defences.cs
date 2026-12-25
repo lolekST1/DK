@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static DK.Lang;
 
 namespace DK
 {
@@ -102,13 +103,13 @@ namespace DK
             switch (kind)
             {
                 case DefenceKind.WoodDoor:
-                    return new Entry { Name = "Wooden door", Gold = 20, Parts = 1, Health = 130 };
+                    return new Entry { Name = T("Wooden door", "Drewniane drzwi"), Gold = 20, Parts = 1, Health = 130 };
                 case DefenceKind.IronDoor:
-                    return new Entry { Name = "Iron door", Gold = 50, Parts = 2, Health = 380 };
+                    return new Entry { Name = T("Iron door", "Żelazne drzwi"), Gold = 50, Parts = 2, Health = 380 };
                 case DefenceKind.SpikeTrap:
-                    return new Entry { Name = "Spike trap", Gold = 30, Parts = 1, Damage = 30, Charges = 5, Reset = 5f };
+                    return new Entry { Name = T("Spike trap", "Kolce"), Gold = 30, Parts = 1, Damage = 30, Charges = 5, Reset = 5f };
                 case DefenceKind.FireTrap:
-                    return new Entry { Name = "Fire trap", Gold = 60, Parts = 2, Damage = 26, Radius = 1, Charges = 4, Reset = 6f };
+                    return new Entry { Name = T("Fire trap", "Pułapka ogniowa"), Gold = 60, Parts = 2, Damage = 26, Radius = 1, Charges = 4, Reset = 6f };
                 default:
                     return default;
             }
@@ -123,7 +124,7 @@ namespace DK
             _battlefield = battlefield;
             _workshop = workshop;
             _research = research;
-            rooms.Vetoes.Add((cell, _) => At(cell) != null ? "there is a " + Get(At(cell).Kind).Name.ToLowerInvariant() + " here" : null);
+            rooms.Vetoes.Add((cell, _) => At(cell) != null ? T("there is a " + Get(At(cell).Kind).Name.ToLowerInvariant() + " here", IsDoor(At(cell).Kind) ? "to pole zajmują drzwi" : "to pole zajmuje pułapka") : null);
         }
 
         // ---------------------------------------------------------------- queries
@@ -142,14 +143,15 @@ namespace DK
         {
             var entry = Get(kind);
 
-            if (_research != null && Research.Needs(kind, out var topic) && !_research.Knows(topic)) reason = "the library has not worked it out yet";
-            else if (!_grid.IsConnectedToBase(cell)) reason = "needs dug-out floor";
-            else if (At(cell) != null) reason = "something stands here already";
-            else if (HeroOn(cell)) reason = "somebody is standing on it";
-            else if (_rooms.GetRoom(cell) != RoomType.None) reason = "not inside a room";
-            else if (IsDoor(kind) && !IsPassage(cell, out _)) reason = "a door needs rock on both sides";
-            else if (_workshop.Parts < entry.Parts) reason = "needs " + entry.Parts + (entry.Parts == 1 ? " crate" : " crates") + " from the workshop";
-            else if (_economy.Gold < entry.Gold) reason = $"needs {entry.Gold} gold";
+            if (_research != null && Research.Needs(kind, out var topic) && !_research.Knows(topic)) reason = T("the library has not worked it out yet", "biblioteka jeszcze tego nie opracowała");
+            else if (!_grid.IsConnectedToBase(cell)) reason = T("needs dug-out floor", "tu trzeba najpierw wykopać podłogę");
+            else if (At(cell) != null) reason = T("something stands here already", "to miejsce jest już zajęte");
+            else if (HeroOn(cell)) reason = T("somebody is standing on it", "ktoś tu właśnie stoi");
+            else if (_rooms.GetRoom(cell) != RoomType.None) reason = T("not inside a room", "nie da się tego postawić w pokoju");
+            else if (IsDoor(kind) && !IsPassage(cell, out _)) reason = T("a door needs rock on both sides", "drzwi muszą mieć skałę po obu stronach");
+            else if (_workshop.Parts < entry.Parts) reason = T("needs " + entry.Parts + (entry.Parts == 1 ? " crate" : " crates") + " from the workshop",
+                "potrzeba " + entry.Parts + Plural(entry.Parts, " skrzyni", " skrzyń", " skrzyń") + " z warsztatu");
+            else if (_economy.Gold < entry.Gold) reason = T($"needs {entry.Gold} gold", $"potrzeba {entry.Gold} sztuk złota");
             else reason = null;
 
             return reason == null;

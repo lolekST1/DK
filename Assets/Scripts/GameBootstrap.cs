@@ -79,6 +79,7 @@ namespace DK
 
         void Awake()
         {
+            RunSettings.LoadLanguage();
             var run = RunSettings.Current;
             Seed = RunSettings.Seed;
             CreateRules(run);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static DK.Lang;
 
 namespace DK
 {
@@ -262,7 +263,7 @@ namespace DK
             if (!Hand.IsEmpty)
             {
                 bool room = Hand.CanDropAt(_cell);
-                if (!room) HoverRefusal = "the hand can only let go over floor joined to the heart";
+                if (!room) HoverRefusal = T("the hand can only let go over floor joined to the heart", "stwora można upuścić tylko na podłogę połączoną z sercem");
                 _light.SetHover(centre, 0.42f, true, room ? BuildColour : BlockedColour);
                 return;
             }
@@ -296,12 +297,12 @@ namespace DK
 
                 case PlayerTool.Sell:
                     if (_defences.At(_cell) != null || _rooms.CanSell(_cell.x, _cell.y)) return SellColour;
-                    HoverRefusal = "nothing to sell here";
+                    HoverRefusal = T("nothing to sell here", "nie ma tu nic na sprzedaż");
                     return BlockedColour;
 
                 default:
                     string why;
-                    if (!_fog.IsExplored(_cell)) HoverRefusal = "cannot see into the dark";
+                    if (!_fog.IsExplored(_cell)) HoverRefusal = T("cannot see into the dark", "ciemność niczego nie zdradza");
                     else if (IsDefence(CurrentTool, out var kind))
                     {
                         if (_defences.CanPlace(kind, _cell, out why)) return BuildColour;

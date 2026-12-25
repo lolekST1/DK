@@ -21,6 +21,9 @@ That is the whole setup — there is nothing to drag into an Inspector. The scen
 single `GameBootstrap` GameObject; the grid, camera, lighting, imp, input handler and HUD
 are all created and wired at runtime in `GameBootstrap.Awake()`.
 
+The game speaks Polish and English. It starts in Polish when the browser or the system does, and
+the button on the title screen switches it; the choice is remembered.
+
 ### Controls
 
 The game opens on a title screen with three difficulties; each run digs into a new map. Every
@@ -131,6 +134,7 @@ Assets/Scripts/
   Jobs.cs             What it does otherwise: train, study, build crates, stand watch
   Soul.cs             Name, quirk and memories of one creature
   Larder.cs           Grubs per hatchery tile
+  Lang.cs             Polish and English, side by side at every text
   Research.cs         What the library knows, and what is locked behind what
   Defences.cs         Doors and traps: price, placing, what they do to heroes
   CreatureCatalog.cs  Wage, fatigue, patience and healing per creature — the creature balance

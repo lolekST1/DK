@@ -4,6 +4,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using static DK.Lang;
 
 namespace DK
 {
@@ -20,25 +21,25 @@ namespace DK
             public string Blurb;
         }
 
-        static readonly ToolSpec[] Toolbar =
+        static ToolSpec[] Toolbar() => new[]
         {
-            new ToolSpec { Tool = PlayerTool.Dig, Name = "Dig", Blurb = "Mark rock for the imps. Also your hand: left click lifts a creature, right click drops it or slaps it." },
-            new ToolSpec { Tool = PlayerTool.BuildTreasury, Name = "Treasury", Blurb = "Gold needs somewhere to lie. Every four tiles draw a Drakeling." },
-            new ToolSpec { Tool = PlayerTool.BuildLair, Name = "Lair", Blurb = "One creature moves in per tile, and mends its wounds there." },
-            new ToolSpec { Tool = PlayerTool.BuildHatchery, Name = "Hatchery", Blurb = "Grubs to eat. Hungry creatures turn sour. Draws Shellbacks." },
-            new ToolSpec { Tool = PlayerTool.BuildTrainingRoom, Name = "Training room", Blurb = "Creatures spend your gold here and come out stronger. Draws Brutes." },
-            new ToolSpec { Tool = PlayerTool.BuildLibrary, Name = "Library", Blurb = "Where the locked tools are worked out. Draws Scribes." },
-            new ToolSpec { Tool = PlayerTool.BuildWorkshop, Name = "Workshop", Blurb = "Makes the crates that doors and traps are built from. Draws Tinkers." },
-            new ToolSpec { Tool = PlayerTool.BuildGuardPost, Name = "Guard post", Blurb = "Creatures stand watch here, so put it where heroes have to pass. Draws Boneguards." },
-            new ToolSpec { Tool = PlayerTool.Sell, Name = "Sell", Blurb = "Tears out a room tile, a door or a trap for half of what it cost." },
-            new ToolSpec { Tool = PlayerTool.WoodDoor, Name = "Wooden door", Blurb = "Holds heroes up in a corridor. Thieves pick the lock." },
-            new ToolSpec { Tool = PlayerTool.IronDoor, Name = "Iron door", Blurb = "Three times as stubborn, with no lock to pick. Only a sapper gets through quickly." },
-            new ToolSpec { Tool = PlayerTool.SpikeTrap, Name = "Spike trap", Blurb = "Hurts whoever steps on it, five times over, and then wants a fresh crate." },
-            new ToolSpec { Tool = PlayerTool.FireTrap, Name = "Fire trap", Blurb = "Burns everybody close by at once. Best where they bunch up behind a door." },
-            new ToolSpec { Tool = PlayerTool.Lightning, Name = "Lightning", Blurb = "Burns every hero near the spot." },
-            new ToolSpec { Tool = PlayerTool.Heal, Name = "Heal", Blurb = "Closes the wounds of every creature near the spot." },
-            new ToolSpec { Tool = PlayerTool.Rally, Name = "Rally", Blurb = "Plants a banner, and your creatures leave what they are doing and gather there." },
-            new ToolSpec { Tool = PlayerTool.SummonImp, Name = "Summon imp", Blurb = "One more pair of hands. Each costs more than the last." },
+            new ToolSpec { Tool = PlayerTool.Dig, Name = T("Dig", "Kopanie"), Blurb = T("Mark rock for the imps. Also your hand: left click lifts a creature, right click drops it or slaps it.", "Zaznacza skałę do wykopania. To także Twoja ręka: lewy przycisk podnosi stwora, a prawy go upuszcza albo daje mu klapsa.") },
+            new ToolSpec { Tool = PlayerTool.BuildTreasury, Name = T("Treasury", "Skarbiec"), Blurb = T("Gold needs somewhere to lie. Every four tiles draw a Drakeling.", "Tu chochliki składają złoto. Każde cztery pola przyciągają jedno smoczątko.") },
+            new ToolSpec { Tool = PlayerTool.BuildLair, Name = T("Lair", "Legowisko"), Blurb = T("One creature moves in per tile, and mends its wounds there.", "Na każdym polu zamieszka jeden stwór, który będzie tu spał i leczył rany.") },
+            new ToolSpec { Tool = PlayerTool.BuildHatchery, Name = T("Hatchery", "Wylęgarnia"), Blurb = T("Grubs to eat. Hungry creatures turn sour. Draws Shellbacks.", "Dostarcza larw do jedzenia, bo głodne stwory robią się nieznośne. Przyciąga skorupiaki.") },
+            new ToolSpec { Tool = PlayerTool.BuildTrainingRoom, Name = T("Training room", "Sala treningowa"), Blurb = T("Creatures spend your gold here and come out stronger. Draws Brutes.", "Stwory wydają tu Twoje złoto, ale wychodzą silniejsze. Przyciąga osiłków.") },
+            new ToolSpec { Tool = PlayerTool.BuildLibrary, Name = T("Library", "Biblioteka"), Blurb = T("Where the locked tools are worked out. Draws Scribes.", "Tu powstają projekty narzędzi, które są jeszcze zablokowane. Przyciąga skrybów.") },
+            new ToolSpec { Tool = PlayerTool.BuildWorkshop, Name = T("Workshop", "Warsztat"), Blurb = T("Makes the crates that doors and traps are built from. Draws Tinkers.", "Wytwarza skrzynie z częściami do drzwi i pułapek. Przyciąga majstrów.") },
+            new ToolSpec { Tool = PlayerTool.BuildGuardPost, Name = T("Guard post", "Posterunek"), Blurb = T("Creatures stand watch here, so put it where heroes have to pass. Draws Boneguards.", "Stwory pełnią tu wartę, więc najlepiej zbudować go na drodze bohaterów. Przyciąga kostników.") },
+            new ToolSpec { Tool = PlayerTool.Sell, Name = T("Sell", "Sprzedaż"), Blurb = T("Tears out a room tile, a door or a trap for half of what it cost.", "Usuwa pole pokoju, drzwi albo pułapkę i zwraca połowę ceny.") },
+            new ToolSpec { Tool = PlayerTool.WoodDoor, Name = T("Wooden door", "Drewniane drzwi"), Blurb = T("Holds heroes up in a corridor. Thieves pick the lock.", "Zatrzymują bohaterów w korytarzu, choć złodziej poradzi sobie z zamkiem.") },
+            new ToolSpec { Tool = PlayerTool.IronDoor, Name = T("Iron door", "Żelazne drzwi"), Blurb = T("Three times as stubborn, with no lock to pick. Only a sapper gets through quickly.", "Wytrzymują trzy razy dłużej i nie mają zamka dla złodzieja. Szybko sforsuje je tylko saper.") },
+            new ToolSpec { Tool = PlayerTool.SpikeTrap, Name = T("Spike trap", "Kolce"), Blurb = T("Hurts whoever steps on it, five times over, and then wants a fresh crate.", "Ranią każdego bohatera, który na nie wejdzie. Po pięciu razach potrzebują nowej skrzyni.") },
+            new ToolSpec { Tool = PlayerTool.FireTrap, Name = T("Fire trap", "Pułapka ogniowa"), Blurb = T("Burns everybody close by at once. Best where they bunch up behind a door.", "Parzy wszystkich bohaterów w pobliżu naraz. Najlepiej działa tam, gdzie tłoczą się przed drzwiami.") },
+            new ToolSpec { Tool = PlayerTool.Lightning, Name = T("Lightning", "Piorun"), Blurb = T("Burns every hero near the spot.", "Razi wszystkich bohaterów w pobliżu wskazanego miejsca.") },
+            new ToolSpec { Tool = PlayerTool.Heal, Name = T("Heal", "Uzdrowienie"), Blurb = T("Closes the wounds of every creature near the spot.", "Leczy rany wszystkich stworów w pobliżu wskazanego miejsca.") },
+            new ToolSpec { Tool = PlayerTool.Rally, Name = T("Rally", "Zbiórka"), Blurb = T("Plants a banner, and your creatures leave what they are doing and gather there.", "Wbija w ziemię sztandar, a stwory rzucają swoje zajęcia i gromadzą się wokół niego.") },
+            new ToolSpec { Tool = PlayerTool.SummonImp, Name = T("Summon imp", "Nowy chochlik"), Blurb = T("One more pair of hands. Each costs more than the last.", "Przyda się jeszcze jedna para rąk, choć każda następna kosztuje więcej.") },
         };
 
         class ToolButton
@@ -153,13 +154,13 @@ namespace DK
             _refreshTimer = 0.1f;
             var economy = _game.Economy;
             bool full = economy.Capacity > 0 && _game.Rooms.FreeCapacity == 0;
-            _capacity.text = "of " + economy.Capacity;
+            _capacity.text = T("of ", "z ") + economy.Capacity;
             _capacity.color = full ? UiKit.Blood : UiKit.Ash;
 
             _crew.text = _game.Imps.Count.ToString();
             _roster.text = _game.Creatures.CreatureCount.ToString();
             int wages = _game.Creatures.WageBill;
-            _payday.text = wages > 0 ? $"{wages}g in {Mathf.CeilToInt(_game.Creatures.SecondsToPayday)}s" : "no wages due";
+            _payday.text = wages > 0 ? wages + T("g in ", " zł za ") + Mathf.CeilToInt(_game.Creatures.SecondsToPayday) + "s" : T("no wages due", "bez wypłat");
             _payday.color = wages > economy.Gold ? UiKit.Blood : UiKit.Ash;
 
             int grubs = 0;
@@ -167,10 +168,10 @@ namespace DK
             _grubs.text = grubs.ToString();
             _grubs.color = grubs == 0 && _game.Creatures.CreatureCount > 0 ? UiKit.Blood : UiKit.Bone;
             _crates.text = _game.Workshop.Parts + "/" + _game.Workshop.Capacity;
-            _study.text = _game.Research.Complete ? "all read"
-                : _game.Rooms.CountOf(RoomType.Library) == 0 ? "no library"
-                : Percent(_game.Research.Progress(_game.Research.Current)) + " read";
-            _speed.Caption.text = "Speed " + GameClock.Speed;
+            _study.text = _game.Research.Complete ? T("all read", "gotowe")
+                : _game.Rooms.CountOf(RoomType.Library) == 0 ? T("no library", "brak")
+                : Percent(_game.Research.Progress(_game.Research.Current)) + T(" read", "");
+            _speed.Caption.text = T("Speed ", "Tempo ") + GameClock.Speed;
 
             foreach (var tool in _tools) RefreshTool(tool);
             RefreshWave();
@@ -236,7 +237,7 @@ namespace DK
         void Press(PlayerTool tool)
         {
             if (!_game.Tools.IsLocked(tool, out var topic)) _game.Tools.SelectTool(tool);
-            else if (_game.Research.Choose(topic)) Say("The library turns to " + NameOf(topic), new Color(0.60f, 0.82f, 1f));
+            else if (_game.Research.Choose(topic)) Say(T("The library turns to ", "Biblioteka bada teraz: ") + NameOf(topic), new Color(0.60f, 0.82f, 1f));
             Refresh();
         }
 
@@ -244,12 +245,14 @@ namespace DK
         {
             switch (topic)
             {
-                case Topic.TrainingRoom: return "the training room";
-                case Topic.Workshop: return "the workshop, its doors and spikes";
-                case Topic.GuardPost: return "the guard post";
-                case Topic.IronDoor: return "iron doors";
-                case Topic.FireTrap: return "fire traps";
-                default: return topic.ToString().ToLowerInvariant();
+                case Topic.TrainingRoom: return T("the training room", "sala treningowa");
+                case Topic.Workshop: return T("the workshop, its doors and spikes", "warsztat, drzwi i kolce");
+                case Topic.GuardPost: return T("the guard post", "posterunek");
+                case Topic.IronDoor: return T("iron doors", "żelazne drzwi");
+                case Topic.FireTrap: return T("fire traps", "pułapki ogniowe");
+                case Topic.Lightning: return T("lightning", "piorun");
+                case Topic.Heal: return T("healing", "uzdrowienie");
+                default: return T("the rally banner", "zbiórka pod sztandarem");
             }
         }
 
@@ -267,9 +270,9 @@ namespace DK
         {
             var heroes = _game.Heroes;
             if (heroes.LordSent) return HeroCatalog.NameOf(HeroKind.Lord);
-            if (heroes.HeroCount > 0) return heroes.HeroCount == 1 ? "A hero inside" : heroes.HeroCount + " heroes inside";
-            if (heroes.SecondsToRaid < 0f) return "The gate is still sealed";
-            return (heroes.WavesUntilLord == 0 ? "The Marshal in " : "Raid in ") + Mathf.CeilToInt(heroes.SecondsToRaid) + "s";
+            if (heroes.HeroCount > 0) return heroes.HeroCount == 1 ? T("A hero inside", "Bohater w lochu") : T(heroes.HeroCount + " heroes inside", "Bohaterowie w lochu: " + heroes.HeroCount);
+            if (heroes.SecondsToRaid < 0f) return T("The gate is still sealed", "Brama jest zamknięta");
+            return (heroes.WavesUntilLord == 0 ? T("The Marshal in ", "Marszałek za ") : T("Raid in ", "Najazd za ")) + Mathf.CeilToInt(heroes.SecondsToRaid) + "s";
         }
 
         string BuildStatus()
@@ -281,60 +284,61 @@ namespace DK
             var economy = _game.Economy;
 
             // Whatever the cursor is refusing right now is the most useful thing to say.
-            if (tools.HoverRefusal != null) return "Not here: " + tools.HoverRefusal;
+            if (tools.HoverRefusal != null) return T("Not here: ", "Nie tutaj: ") + tools.HoverRefusal;
 
             // A raid outranks every slow problem: it is the only one with a clock on it.
             if (heroes.HeroCount > 0)
             {
                 if (heroes.LordSent)
-                    return "The High Marshal is here, and he is not after the gold. Throw everybody at him.";
+                    return T("The High Marshal is here, and he is not after the gold. Throw everybody at him.", "Nadszedł Wielki Marszałek i wcale nie szuka złota. Rzuć na niego wszystkich.");
 
                 int loot = 0;
                 for (int i = 0; i < heroes.Heroes.Count; i++)
                     if (heroes.Heroes[i] != null) loot += heroes.Heroes[i].CarriedGold;
 
                 return loot > 0
-                    ? "A hero is making off with " + loot + " gold. Kill it and the loot drops."
-                    : "Heroes are after your vault. Drop creatures in their way.";
+                    ? T("A hero is making off with " + loot + " gold. Kill it and the loot drops.", "Bohater ucieka z łupem (" + loot + " szt. złota). Zabij go, a złoto zostanie w lochu.")
+                    : T("Heroes are after your vault. Drop creatures in their way.", "Bohaterowie idą po Twój skarbiec. Upuść stwory na ich drodze.");
             }
 
             // Creatures walking out is the most expensive thing that can be going wrong.
             if (creatures.CreatureCount > 0 && economy.Gold < creatures.WageBill)
-                return "Payday needs " + creatures.WageBill + " gold and you have " + economy.Gold +
-                       ". Creatures leave after three missed paydays.";
+                return T("Payday needs " + creatures.WageBill + " gold and you have " + economy.Gold + ". Creatures leave after three missed paydays.",
+                         "Wypłata pochłonie " + creatures.WageBill + " szt. złota, a masz " + economy.Gold + ". Po trzech zaległych stwory odejdą.");
 
             // A full vault does not stall anything, it just quietly wastes every seam the imps
             // break, so nothing on screen would say so unless this does.
             if (rooms.StorageCapacity > 0 && rooms.FreeCapacity == 0)
-                return "The vaults are full and gold is staying on the floor. Build a treasury [2].";
+                return T("The vaults are full and gold is staying on the floor. Build a treasury [2].", "Skarbce są pełne i złoto zostaje na ziemi. Zbuduj skarbiec [2].");
 
             if (rooms.LairCount == 0)
-                return "Build a lair [3]. Creatures need a tile each before they will move in.";
+                return T("Build a lair [3]. Creatures need a tile each before they will move in.", "Zbuduj legowisko [3], bo każdy stwór potrzebuje własnego pola, zanim się wprowadzi.");
 
             // By name, because it is that one you can still do something about.
             foreach (var creature in creatures.Creatures)
                 if (creature != null && creature.Anger > 0.5f && creature.Complaint != null)
-                    return creature.Soul.Name + " is about to walk out: " + creature.Complaint + ".";
+                    return creature.Soul.Name + T(" is about to walk out: ", " zaraz odejdzie. Powód: ") + creature.Complaint + ".";
 
             if (rooms.CountOf(RoomType.Hatchery) == 0)
-                return "Nobody has anything to eat. Build a hatchery [4].";
+                return T("Nobody has anything to eat. Build a hatchery [4].", "Stwory nie mają co jeść. Zbuduj wylęgarnię [4].");
 
             if (creatures.ArrivalBlocker != null && rooms.HasPortal)
                 return creatures.PortalConnected || _game.Fog.IsExplored(rooms.PortalCell)
                     ? "Portal: " + creatures.ArrivalBlocker
-                    : "Somewhere out there is a portal. The map shows roughly where: dig towards it.";
+                    : T("Somewhere out there is a portal. The map shows roughly where: dig towards it.", "Gdzieś w skale tkwi portal. Mapa pokazuje z grubsza, w którą stronę kopać.");
 
             if (rooms.CountOf(RoomType.Library) == 0)
-                return "The dark tools have to be worked out first. Build a library [6].";
+                return T("The dark tools have to be worked out first. Build a library [6].", "Ciemne narzędzia trzeba najpierw opracować. Zbuduj bibliotekę [6].");
 
             // Only worth saying before the first raid, while it is still news.
             if (heroes.GateReachable && heroes.WavesSent == 0)
-                return "You have dug through to a hero gate. House some creatures before they come.";
+                return T("You have dug through to a hero gate. House some creatures before they come.", "Masz już przejście do bramy bohaterów. Sprowadź stwory, zanim ktoś z niej wyjdzie.");
 
             if (heroes.WavesSent > 0 && !heroes.LordSent)
                 return heroes.WavesUntilLord > 0
-                    ? heroes.WavesUntilLord + (heroes.WavesUntilLord == 1 ? " more raid" : " more raids") + " before the High Marshal comes for the heart."
-                    : "The High Marshal comes next.";
+                    ? T(heroes.WavesUntilLord + (heroes.WavesUntilLord == 1 ? " more raid" : " more raids") + " before the High Marshal comes for the heart.",
+                        "Jeszcze " + heroes.WavesUntilLord + Plural(heroes.WavesUntilLord, " najazd", " najazdy", " najazdów") + ", a potem Wielki Marszałek ruszy po serce.")
+                    : T("The High Marshal comes next.", "Następny przyjdzie Wielki Marszałek.");
 
             return string.Empty;
         }
@@ -354,34 +358,37 @@ namespace DK
         {
             var creatures = _game.Creatures;
             var heroes = _game.Heroes;
-            creatures.CreatureArrived += c => Say($"{c.Soul.Name} the {CreatureCatalog.NameOf(c.Kind)} has come through the portal", UiKit.Bone);
-            creatures.CreatureLeft += (c, why) => Say($"{c.Soul.Name} the {CreatureCatalog.NameOf(c.Kind)} is gone: {why}", UiKit.Blood);
+            creatures.CreatureArrived += c => Say(T($"{c.Soul.Name} the {CreatureCatalog.NameOf(c.Kind)} has come through the portal",
+                                                      $"Przez portal przybywa {c.Soul.Name} ({CreatureCatalog.NameOf(c.Kind).ToLowerInvariant()})"), UiKit.Bone);
+            creatures.CreatureLeft += (c, why) => Say(T($"{c.Soul.Name} the {CreatureCatalog.NameOf(c.Kind)} is gone: {why}",
+                                                          $"{c.Soul.Name} ({CreatureCatalog.NameOf(c.Kind).ToLowerInvariant()}) opuszcza loch: {why}"), UiKit.Blood);
             creatures.Payday += paid =>
             {
                 if (creatures.CreatureCount == 0) return;
-                Say(paid ? "Payday. Everybody is content" : "Payday, and not enough gold to go round", paid ? UiKit.Gold : UiKit.Blood);
+                Say(paid ? T("Payday. Everybody is content", "Wypłata. Wszyscy są zadowoleni") : T("Payday, and not enough gold to go round", "Wypłata, a złota nie starcza dla wszystkich"), paid ? UiKit.Gold : UiKit.Blood);
             };
             heroes.WaveArrived += plan =>
             {
-                Say(plan.Lord ? "The High Marshal has come for the heart"
-                    : plan.Members.Count == 1 ? $"{plan.Members[0].Epithet} comes in through the gate"
-                    : plan.Members.Count + " heroes come in through the gate", UiKit.Blood);
+                Say(plan.Lord ? T("The High Marshal has come for the heart", "Wielki Marszałek przyszedł po serce")
+                    : plan.Members.Count == 1 ? T(plan.Members[0].Epithet + " comes in through the gate", "Przez bramę wchodzi " + plan.Members[0].Epithet)
+                    : T(plan.Members.Count + " heroes come in through the gate", "Przez bramę wchodzi drużyna bohaterów: " + plan.Members.Count), UiKit.Blood);
                 if (plan.Members.Count == 1) return;
                 foreach (var hero in plan.Members)
-                    if (hero.Level > 0) Say(hero.Epithet + " is with them", UiKit.Blood);
+                    if (hero.Level > 0) Say(T(hero.Epithet + " is with them", "Jest wśród nich " + hero.Epithet), UiKit.Blood);
             };
-            heroes.HeroGone += (h, killed, loot) => Say(h.Record.Name + (killed ? " has fallen"
-                : loot > 0 ? $" got away with {loot} gold and will be back" : " has fled and will be back"), killed ? UiKit.Gold : UiKit.Blood);
-            _game.Research.Learned += topic => Say("Your scribes have mastered " + NameOf(topic), new Color(0.60f, 0.82f, 1f));
+            heroes.HeroGone += (h, killed, loot) => Say(h.Record.Name + (killed ? T(" has fallen", h.Record.Female ? " poległa" : " poległ")
+                : loot > 0 ? T($" got away with {loot} gold and will be back", $" ucieka z łupem ({loot} szt. złota) i wróci")
+                : T(" has fled and will be back", " ucieka i jeszcze wróci")), killed ? UiKit.Gold : UiKit.Blood);
+            _game.Research.Learned += topic => Say(T("Your scribes have mastered ", "Skrybowie opanowali nowy temat: ") + NameOf(topic), new Color(0.60f, 0.82f, 1f));
             _game.Defences.Removed += (piece, byHero) =>
             {
-                if (byHero) Say($"They have wrecked your {Defences.Get(piece.Kind).Name.ToLowerInvariant()}", UiKit.Blood);
+                if (byHero) Say(T("They have wrecked your ", "Bohaterowie zniszczyli: ") + Defences.Get(piece.Kind).Name.ToLowerInvariant(), UiKit.Blood);
             };
             _game.Fog.Revealed += (x, z) =>
             {
                 var cell = new Vector2Int(x, z);
-                if (cell == _game.Rooms.PortalCell) Say("You have found the portal", new Color(0.80f, 0.55f, 1f));
-                if (cell == _game.Rooms.HeroGateCell) Say("A hero gate. They will come through it", new Color(0.55f, 0.80f, 1f));
+                if (cell == _game.Rooms.PortalCell) Say(T("You have found the portal", "Portal odnaleziony"), new Color(0.80f, 0.55f, 1f));
+                if (cell == _game.Rooms.HeroGateCell) Say(T("A hero gate. They will come through it", "To brama bohaterów. Tędy będą wchodzić"), new Color(0.55f, 0.80f, 1f));
             };
         }
 
@@ -484,16 +491,17 @@ namespace DK
 
         void BuildToolbar()
         {
-            float width = Toolbar.Length * (ToolSize + ToolGap) - ToolGap + 2f * GroupGap + 36f;
+            var toolbar = Toolbar();
+            float width = toolbar.Length * (ToolSize + ToolGap) - ToolGap + 2f * GroupGap + 36f;
             float along = 18f;
             var bottom = new Vector2(0.5f, 0f);
             // Off centre by what the map takes from the left.
             var panel = UiKit.Rect(_root, "Toolbar", bottom, new Vector2(76f, 14f), new Vector2(width, ToolSize + 30f));
             UiKit.Paint(panel, UiKit.Panel, Color.white, true);
 
-            for (int i = 0; i < Toolbar.Length; i++)
+            for (int i = 0; i < toolbar.Length; i++)
             {
-                var spec = Toolbar[i];
+                var spec = toolbar[i];
                 if (StartsGroup(spec.Tool)) along += GroupGap;
                 var rect = UiKit.Rect(panel, spec.Name, new Vector2(0f, 0.5f), new Vector2(along, 0f), Vector2.one * ToolSize);
                 along += ToolSize + ToolGap;
@@ -538,11 +546,11 @@ namespace DK
             _tipName.text = hovered.Spec.Name;
             _tipText.text = hovered.Spec.Blurb;
             if (_game.Tools.IsLocked(hovered.Spec.Tool, out var topic))
-                _tipName.text += _game.Rooms.CountOf(RoomType.Library) == 0 ? "  <color=#9bd1ff>needs a library</color>"
-                    : topic == _game.Research.Current ? "  <color=#9bd1ff>being studied</color>" : "  <color=#9bd1ff>click to study this next</color>";
+                _tipName.text += _game.Rooms.CountOf(RoomType.Library) == 0 ? T("  <color=#9bd1ff>needs a library</color>", "  <color=#9bd1ff>wymaga biblioteki</color>")
+                    : topic == _game.Research.Current ? T("  <color=#9bd1ff>being studied</color>", "  <color=#9bd1ff>trwają badania</color>") : T("  <color=#9bd1ff>click to study this next</color>", "  <color=#9bd1ff>kliknij, żeby zacząć badania</color>");
             else if (PlayerTools.IsDefence(hovered.Spec.Tool, out var kind))
-                _tipName.text += Defences.Get(kind).Parts == 1 ? "  <color=#bdab99>takes a crate</color>"
-                    : $"  <color=#bdab99>takes {Defences.Get(kind).Parts} crates</color>";
+                _tipName.text += Defences.Get(kind).Parts == 1 ? T("  <color=#bdab99>takes a crate</color>", "  <color=#bdab99>wymaga skrzyni</color>")
+                    : T($"  <color=#bdab99>takes {Defences.Get(kind).Parts} crates</color>", $"  <color=#bdab99>wymaga {Defences.Get(kind).Parts} skrzyń</color>");
         }
 
         // ---------------------------------------------------------------- who is coming
@@ -553,6 +561,11 @@ namespace DK
             UiKit.Paint(_wave, UiKit.Panel, Color.white, true);
             _waveText = UiKit.Label(UiKit.Rect(_wave, "Who", new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(262f, 28f)),
                                     "", 20f, UiKit.Ash, TextAlignmentOptions.Center);
+            // A name with everything it has earned can be twice as long as the panel.
+            _waveText.textWrappingMode = TextWrappingModes.NoWrap;
+            _waveText.enableAutoSizing = true;
+            _waveText.fontSizeMin = 11f;
+            _waveText.fontSizeMax = 20f;
         }
 
         void RefreshWave()
@@ -576,7 +589,7 @@ namespace DK
                 if (plan.Members[i].Level > 0) who = plan.Members[i].Epithet;
             }
 
-            _waveText.text = who ?? (count == 1 ? plan.Members[0].Name : "next through the gate");
+            _waveText.text = who ?? (count == 1 ? plan.Members[0].Name : T("next through the gate", "następni goście"));
             _waveText.color = who != null ? UiKit.Blood : UiKit.Ash;
         }
 
@@ -610,11 +623,11 @@ namespace DK
         {
             Builder.Length = 0;
             Builder.Append(Title(who.Soul.Name)).Append(CreatureCatalog.NameOf(who.Kind));
-            if (who.Level > 0) Builder.Append(", level ").Append(who.Level);
-            Builder.Append(", ").Append(who.Health).Append('/').Append(who.MaxHealth).Append(" health, wage ").Append(who.Wage)
+            if (who.Level > 0) Builder.Append(T(", level ", ", poziom ")).Append(who.Level);
+            Builder.Append(", ").Append(who.Health).Append('/').Append(who.MaxHealth).Append(T(" health, wage ", " zdrowia, płaca ")).Append(who.Wage)
                    .Append("\n<color=#bdab99>").Append(Soul.Describe(who.Soul.Trait)).Append("</color>\n").Append(Doing(who));
             if (who.Complaint != null)
-                Builder.Append("\n<color=#db291a>").Append(who.Anger > 0.5f ? "About to leave: " : "Unhappy: ").Append(who.Complaint).Append("</color>");
+                Builder.Append("\n<color=#db291a>").Append(who.Anger > 0.5f ? T("About to leave: ", "Zaraz odejdzie: ") : T("Unhappy: ", "Skarga: ")).Append(who.Complaint).Append("</color>");
             for (int i = who.Soul.Memories.Count - 1; i >= 0; i--)
                 Builder.Append("\n<color=#bdab99>").Append(who.Soul.Memories[i]).Append("</color>");
             return Builder.ToString();
@@ -624,35 +637,35 @@ namespace DK
         {
             switch (who.State)
             {
-                case CreatureState.Sleeping: return "Asleep";
-                case CreatureState.GoingToLair: return "Off to bed";
-                case CreatureState.Eating: return "After a grub";
-                case CreatureState.Fighting: return "Fighting";
-                case CreatureState.Rallying: return "Gathering at the banner";
-                case CreatureState.Leaving: return "Leaving for good";
-                case CreatureState.Held: return "In your hand";
+                case CreatureState.Sleeping: return T("Asleep", "Śpi");
+                case CreatureState.GoingToLair: return T("Off to bed", "Idzie spać");
+                case CreatureState.Eating: return T("After a grub", "Szuka larwy na obiad");
+                case CreatureState.Fighting: return T("Fighting", "Walczy");
+                case CreatureState.Rallying: return T("Gathering at the banner", "Stawia się pod sztandarem");
+                case CreatureState.Leaving: return T("Leaving for good", "Odchodzi na zawsze");
+                case CreatureState.Held: return T("In your hand", "Wisi w Twojej ręce");
             }
 
             switch (who.CurrentJob)
             {
-                case JobKind.Train: return "Training";
-                case JobKind.Research: return "Studying";
-                case JobKind.Manufacture: return "Making crates";
-                case JobKind.Guard: return "Standing watch";
-                default: return who.State == CreatureState.Working ? "On the way to work" : "Wandering about";
+                case JobKind.Train: return T("Training", "Trenuje");
+                case JobKind.Research: return T("Studying", "Ślęczy nad księgami");
+                case JobKind.Manufacture: return T("Making crates", "Zbija skrzynie");
+                case JobKind.Guard: return T("Standing watch", "Stoi na warcie");
+                default: return who.State == CreatureState.Working ? T("On the way to work", "Idzie do pracy") : T("Wandering about", "Wałęsa się po lochu");
             }
         }
 
         static string Describe(HeroAI who)
         {
             Builder.Length = 0;
-            Builder.Append(Title(who.Record.Epithet)).Append(who.Kind == HeroKind.Lord ? "Commander" : HeroCatalog.NameOf(who.Kind));
-            if (who.Record.Level > 0) Builder.Append(", been here ").Append(who.Record.Level == 1 ? "before" : who.Record.Level + " times");
-            Builder.Append(", ").Append(who.Health).Append('/').Append(who.MaxHealth).Append(" health\n<color=#bdab99>").Append(Advice(who.Kind)).Append("</color>");
+            Builder.Append(Title(who.Record.Epithet)).Append(who.Kind == HeroKind.Lord ? T("Commander", "Dowódca") : HeroCatalog.NameOf(who.Kind));
+            if (who.Record.Level > 0) Builder.Append(T(", been here " + (who.Record.Level == 1 ? "before" : who.Record.Level + " times"), ", " + (who.Record.Level + 1) + ". raz w lochu"));
+            Builder.Append(", ").Append(who.Health).Append('/').Append(who.MaxHealth).Append(T(" health", " zdrowia")).Append("\n<color=#bdab99>").Append(Advice(who.Kind)).Append("</color>");
             if (who.Record.Grudge.HasValue)
-                Builder.Append("\n<color=#db291a>Armed against every ").Append(CreatureCatalog.NameOf(who.Record.Grudge.Value)).Append("</color>");
-            Builder.Append(who.Record.Stubborn ? "\nWill never run" : who.IsFleeing ? "\nRunning for the gate" : "\nWill run when badly hurt");
-            if (who.CarriedGold > 0) Builder.Append("\n<color=#ffcc61>Carrying ").Append(who.CarriedGold).Append(" gold</color>");
+                Builder.Append("\n<color=#db291a>").Append(T("Armed against every " + CreatureCatalog.NameOf(who.Record.Grudge.Value), "Ma sposób na pokonanie " + OfMany(who.Record.Grudge.Value))).Append("</color>");
+            Builder.Append(who.Record.Stubborn ? T("\nWill never run", "\nNigdy nie ucieka") : who.IsFleeing ? T("\nRunning for the gate", "\nUcieka do bramy") : T("\nWill run when badly hurt", "\nCiężko ranny rzuci się do ucieczki"));
+            if (who.CarriedGold > 0) Builder.Append(T("\n<color=#ffcc61>Carrying ", "\n<color=#ffcc61>Niesie złoto: ")).Append(who.CarriedGold).Append(T(" gold", "")).Append("</color>");
             return Builder.ToString();
         }
 
@@ -660,13 +673,13 @@ namespace DK
         {
             switch (kind)
             {
-                case HeroKind.Thief: return "After the vault. Picks wooden locks, and only fights whoever blocks the way out.";
-                case HeroKind.Lord: return "After the heart, and nothing else.";
-                case HeroKind.Archer: return "Shoots from afar. Get somebody close.";
-                case HeroKind.Priest: return "Heals the others. Kill first.";
-                case HeroKind.Wizard: return "Burns whole crowds. Spread out.";
-                case HeroKind.Sapper: return "Takes traps apart and doors down.";
-                default: return "Stands in front and takes the blows.";
+                case HeroKind.Thief: return T("After the vault. Picks wooden locks, and only fights whoever blocks the way out.", "Idzie po skarbiec i otwiera drewniane drzwi. Bije tylko tego, kto zagradza mu wyjście.");
+                case HeroKind.Lord: return T("After the heart, and nothing else.", "Interesuje go wyłącznie serce lochu.");
+                case HeroKind.Archer: return T("Shoots from afar. Get somebody close.", "Strzela z daleka, więc trzeba do niego podejść.");
+                case HeroKind.Priest: return T("Heals the others. Kill first.", "Leczy pozostałych, więc zacznij od niego.");
+                case HeroKind.Wizard: return T("Burns whole crowds. Spread out.", "Pali całe grupy. Rozstaw stwory z dala od siebie.");
+                case HeroKind.Sapper: return T("Takes traps apart and doors down.", "Rozbraja pułapki i wyważa drzwi.");
+                default: return T("Stands in front and takes the blows.", "Idzie przodem i przyjmuje ciosy na siebie.");
             }
         }
 
@@ -717,7 +730,7 @@ namespace DK
 
             var menu = UiKit.Rect(_root, "Menu", Vector2.one, new Vector2(-18f, -18f), new Vector2(120f, 56f));
             UiKit.Button(menu, "Menu", 28f, () => MenuRequested?.Invoke());
-            _speed = UiKit.Button(UiKit.Rect(_root, "Speed", Vector2.one, new Vector2(-148f, -18f), new Vector2(140f, 56f)), "Speed 1", 26f, () =>
+            _speed = UiKit.Button(UiKit.Rect(_root, "Speed", Vector2.one, new Vector2(-148f, -18f), new Vector2(140f, 56f)), T("Speed 1", "Tempo 1"), 26f, () =>
             {
                 GameClock.NextSpeed();
                 Refresh();
