@@ -1,6 +1,6 @@
 # Plan rozwoju gry
 
-Stan na 25.12.2026. Etapy od 1 do 4 są zbudowane razem z przebudowami, ale żaden nie przeszedł jeszcze próby z żywymi graczami. Etap 5 nie jest zaczęty.
+Stan na 26.12.2026. Wszystkie pięć etapów jest zbudowanych razem z przebudowami, ale żaden nie przeszedł jeszcze próby z żywymi graczami. Etap 5 czeka na wydanie.
 
 ## Cel
 

@@ -144,9 +144,9 @@ tile claim in the same step and is easier to read as one piece.
   permanent and the garrison was worn down over the knight waves with no way back.
 
 Balance figures worth knowing: a full roster's wages have to stay under what a crew of imps
-can mine, and `PayrollBalanceChecks` in the harness asserts it. `GameBootstrap`'s tunables are
-`[NonSerialized]` on purpose — a public field would be copied into `Bootstrap.unity` and the
-scene would then silently outrank the code.
+can mine, and `PayrollBalanceChecks` in the harness asserts it. Keep tunables in the
+catalogs and in `MapPlan`, never in a public field of `GameBootstrap`: it would be copied into
+`Bootstrap.unity` and the scene would then silently outrank the code.
 
 - **More kinds.** `CreatureKind` gained `Fly` and `Troll`, `HeroKind` gained `Thief`. The
   portal rotates through `CreatureCatalog.All`; ordinary raids alternate knight and thief.
@@ -187,6 +187,11 @@ buys visual depth rather than the stacked floors the original has. Not worth eit
   `RoomManager`, `ResourceManager`, `CreatureManager` and `DungeonHeart` as the player, with `RivalData` in
   `GameState`. So there can be two of each: never reach for "the" vault or heart, take the one you are given.
   `Dungeon.Rival` is null on every other map.
+- **Stage five of `docs/PLAN.md`: reasons to come back.** `Burdens` change a `MapPlan` before a run,
+  `MapPlan.Endless` takes the last raid away, `MapCatalog.Daily` makes a map out of a date, `Records` (own
+  PlayerPrefs key) outlives every run, `Annals` listens and never decides anything. A new `Feat` goes at the
+  end of the enum: its number is in what players have kept. Changing anything `Daily` or `MapMaker` draws
+  from the dice gives everybody a different map that day.
 - **Balance is checked by robots.** `RobotPlayer` plays whole maps in the harness. After changing any
   number run `Tools/HeadlessTests/run.ps1`, and `-Robots 3 -Plan <name>` for a closer look.
 

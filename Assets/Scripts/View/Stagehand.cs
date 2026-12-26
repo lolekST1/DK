@@ -78,7 +78,27 @@ namespace DK
             foreach (var captive in game.Dungeon.Prison.Captives) Embody(captive);
             game.Dungeon.Prison.Changed += OnCaptive;
 
+            foreach (var entry in game.Dungeon.State.Annals) RaiseTrophy(entry);
+            game.Dungeon.Annals.Written += RaiseTrophy;
+
             BuildBars();
+        }
+
+        int _trophies;
+
+        /// <summary>A commander's banner ends up beside the heart. There are four corners, and nobody needs a fifth.</summary>
+        void RaiseTrophy(Entry entry)
+        {
+            if (entry.What != Deed.CommanderSlain || _trophies >= 4) return;
+
+            float turn = 45f + 90f * _trophies++;
+            var banner = new GameObject("Trophy", typeof(MeshFilter), typeof(MeshRenderer));
+            banner.transform.SetParent(transform, false);
+            banner.transform.position = _game.Grid.CellToWorld(_game.Rooms.HeartCell) + Quaternion.Euler(0f, turn, 0f) * Vector3.forward * 1.85f;
+            banner.transform.rotation = Quaternion.Euler(0f, 195f, 0f);
+            banner.GetComponent<MeshFilter>().sharedMesh = Models.Banner;
+            banner.GetComponent<MeshRenderer>().sharedMaterial = Iron;
+            banner.AddComponent<Pop>();
         }
 
         void OnDestroy()
@@ -217,10 +237,11 @@ namespace DK
 
             var cage = body.gameObject;
             cage.AddComponent<MeshFilter>().sharedMesh = Models.Cage;
-            cage.AddComponent<MeshRenderer>().sharedMaterial = _iron != null ? _iron : _iron = new Material(Resources.Load<Shader>("Shaders/DKEntity"));
+            cage.AddComponent<MeshRenderer>().sharedMaterial = Iron;
         }
 
         Material _iron;
+        Material Iron => _iron != null ? _iron : _iron = new Material(Resources.Load<Shader>("Shaders/DKEntity"));
 
         void OnCaptive(Captive captive, Fate fate)
         {
@@ -380,14 +401,26 @@ namespace DK
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
+        /// <summary>
+        /// What the music goes by. Raiders in the dungeon are half of it, and the rest is a commander
+        /// among them, a storm, or a heart that will not take much more.
+        /// </summary>
+        float Tension()
+        {
+            if (_game.Director.Finished) return 0f;
+            bool raided = _game.Heroes.HeroCount > 0 || _rival != null && _rival.Phase == RivalPhase.Marching;
+            if (!raided) return _game.Heroes.LordSent ? 1f : 0f;
+            if (_game.Heroes.LordSent || _game.Heroes.IsStormed || _game.Heart.Damage > 0.5f) return 1f;
+            foreach (var hero in _game.Heroes.Heroes) if (HeroCatalog.Commands(hero.Kind)) return 1f;
+            return 0.5f;
+        }
+
         /// <summary>All of them in one mesh, remade every frame: a dozen quads, one draw.</summary>
         void LateUpdate()
         {
             ShakeDust();
             HideRival();
-            _sound.Dread = Mathf.MoveTowards(_sound.Dread,
-                _game.Heroes.LordSent && !_game.Director.Finished ? 1f : _game.Heroes.HeroCount > 0 || _rival != null && _rival.Phase == RivalPhase.Marching ? 0.5f : 0f,
-                Time.unscaledDeltaTime * 0.4f);
+            _sound.Dread = Mathf.MoveTowards(_sound.Dread, Tension(), Time.unscaledDeltaTime * 0.4f);
 
             _v.Clear();
             _c.Clear();

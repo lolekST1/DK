@@ -316,6 +316,13 @@ namespace DK
         /// <summary>How far whatever this map counts has got. Empty where it is only a matter of outliving somebody.</summary>
         string GoalLine()
         {
+            if (_game.Plan.Endless)
+            {
+                var kept = RunSettings.Records;
+                int most = _game.Plan.Day == 0 ? kept.BestOf(_game.Plan.Kind, true)?.MostRaids ?? 0 : kept.Data.Day == _game.Plan.Day ? kept.Data.DayMostRaids : 0;
+                return T("Raids ", "Najazdy ") + Records.RaidsHeld(_game.Dungeon.State) + (most > 0 ? T(", best ", ", rekord ") + most : "");
+            }
+
             int now = _game.Director.Progress, all = _game.Plan.GoalAmount;
             if (all <= 0) return string.Empty;
 
@@ -362,7 +369,7 @@ namespace DK
                 if (_game.Heart.IsHeldUp)
                     return T("Nobody will carry the heart past a hero. Clear the way.", "Nikt nie przeniesie serca obok bohatera. Trzeba oczyścić drogę.");
 
-                if (_game.Heart.IsMoving || _game.Plan.Storms && heroes.WavesUntilLord == 0)
+                if (_game.Heart.IsMoving || _game.Plan.Storms && heroes.WavesUntilLord == 0 || heroes.IsStormed)
                     return T("They are after the heart and not the gold. Put creatures between them and it.", "Idą prosto po serce i nie obchodzi ich złoto. Zagródź im drogę stworami.");
 
                 int loot = 0;
@@ -425,6 +432,10 @@ namespace DK
                 return T($"{economy.Gold} of the {_game.Plan.GoalAmount} gold that wins this map. The High Marshal comes after {heroes.WavesUntilLord} more raids.",
                          $"Do zwycięstwa: {economy.Gold} z {_game.Plan.GoalAmount} szt. złota. Najazdów do przybycia Marszałka: {heroes.WavesUntilLord}.");
 
+            if (_game.Plan.Endless)
+                return heroes.WavesSent == 0 ? _game.Plan.GoalText + "."
+                    : T($"Fame so far: {Records.FameOf(_game.Dungeon.State)}. Every raid is stronger than the last.", $"Zdobyta sława: {Records.FameOf(_game.Dungeon.State)}. Każdy najazd jest silniejszy od poprzedniego.");
+
             if (heroes.WavesSent > 0 && !heroes.LordSent)
                 return heroes.WavesUntilLord > 0
                     ? T(heroes.WavesUntilLord + (heroes.WavesUntilLord == 1 ? " more raid" : " more raids") + ", and then for the heart comes " + Boss + ".",
@@ -466,7 +477,7 @@ namespace DK
                     : T(plan.Members.Count + " heroes come in through the gate", "Przez bramę wchodzi drużyna bohaterów: " + plan.Members.Count), UiKit.Blood);
                 if (plan.Members.Count == 1) return;
                 foreach (var hero in plan.Members)
-                    if (hero.Level > 0) Say(T(hero.Epithet + " is with them", "Jest wśród nich " + hero.Epithet), UiKit.Blood);
+                    if (hero.Level > 0 || !plan.Lord && HeroCatalog.Commands(hero.Kind)) Say(T(hero.Epithet + " is with them", "Jest wśród nich " + hero.Epithet), UiKit.Blood);
             };
             heroes.HeroGone += (h, killed, loot) => Say(h.Record.Name + (killed && IsHeld(h.Record) ? T(" is in your prison", h.Record.Female ? " trafiła do Twojego więzienia" : " trafił do Twojego więzienia")
                 : killed ? T(" has fallen", h.Record.Female ? " poległa" : " poległ")
@@ -863,7 +874,7 @@ namespace DK
         }
 
         /// <summary>A line taller where there is something to count.</summary>
-        float MapTall => _game.Plan.GoalAmount > 0 ? 360f : 326f;
+        float MapTall => _game.Plan.GoalAmount > 0 || _game.Plan.Endless ? 360f : 326f;
 
         void BuildMeters()
         {

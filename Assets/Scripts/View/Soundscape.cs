@@ -40,7 +40,7 @@ namespace DK
         const int Voices = 14;
 
         static AudioClip[] _bank;
-        static AudioClip _drone;
+        static AudioClip _drone, _calm, _march, _doom;
 
         readonly AudioSource[] _voices = new AudioSource[Voices];
         readonly float[] _lastPlayed = new float[Enum.GetValues(typeof(Sfx)).Length];
@@ -58,7 +58,19 @@ namespace DK
             }
         }
 
-        /// <summary>How tense it is, 0 to 1. Leans on the drone.</summary>
+        /// <summary>Whether anything is played over the drone, which is a sound of the place and always there.</summary>
+        public static bool Music
+        {
+            get => PlayerPrefs.GetInt("dk.music", 1) == 1;
+            set => PlayerPrefs.SetInt("dk.music", value ? 1 : 0);
+        }
+
+        AudioSource _lute, _drums, _horns;
+
+        /// <summary>
+        /// How tense it is, 0 to 1. A lute while nothing is happening, drums once there is a raid,
+        /// and horns over the drums when it is the heart they are after.
+        /// </summary>
         public float Dread;
 
         public void Configure(CameraRig rig)
@@ -73,17 +85,32 @@ namespace DK
                 _voices[i].playOnAwake = false;
             }
 
-            _ambient = gameObject.AddComponent<AudioSource>();
-            _ambient.clip = _drone;
-            _ambient.loop = true;
-            _ambient.volume = 0f;
-            _ambient.Play();
+            _ambient = Looped(_drone);
+            // All started together and never stopped, so that they stay in step with each other.
+            _lute = Looped(_calm);
+            _drums = Looped(_march);
+            _horns = Looped(_doom);
+        }
+
+        AudioSource Looped(AudioClip clip)
+        {
+            var source = gameObject.AddComponent<AudioSource>();
+            source.clip = clip;
+            source.loop = true;
+            source.volume = 0f;
+            source.Play();
+            return source;
         }
 
         void Update()
         {
             _ambient.volume = Mathf.MoveTowards(_ambient.volume, 0.34f + Dread * 0.26f, Time.unscaledDeltaTime * 0.15f);
             _ambient.pitch = Mathf.MoveTowards(_ambient.pitch, 1f + Dread * 0.06f, Time.unscaledDeltaTime * 0.02f);
+
+            float on = Music ? 1f : 0f;
+            _lute.volume = on * 0.30f * Mathf.Clamp01(1f - Dread * 2.5f);
+            _drums.volume = on * 0.42f * Mathf.Clamp01(Dread * 2f);
+            _horns.volume = on * 0.34f * Mathf.Clamp01(Dread * 2f - 1f);
         }
 
         /// <summary>Heard from where the camera is looking: quieter and to one side when it is elsewhere.</summary>
@@ -317,12 +344,77 @@ namespace DK
             }
 
             var data = new float[(int)(Loop * Rate / 2)];
+            for (int i = 0; i < data.Length; i++) data[i] = Drone(i * 2f / Rate);
+            _drone = Looping("Drone", data);
+
+            // The rest is notes, in D minor like the drone: 32 beats to the same twenty seconds.
+            const float Beat = Loop / 32f;
+            const float D = 146.8f, E = 164.8f, F = 174.6f, G = 196f, A = 220f, Bb = 233.1f, C = 261.6f, D2 = 293.7f, F2 = 349.2f;
+
+            float Pluck(float hz, float t) => (Sin(hz, t) + 0.5f * Sin(hz * 2f, t) * Mathf.Exp(-t * 3f) + 0.3f * Sin(hz * 3f, t) * Mathf.Exp(-t * 6f)) * Mathf.Exp(-t * 2.2f) * Mathf.Min(1f, t * 200f);
+            var lute = new float[data.Length];
+            (float beat, float hz)[] tune =
+            {
+                (0f, D), (1f, A), (2f, D2), (3.5f, C), (4f, A), (6f, F), (8f, Bb / 2f), (9f, F), (10f, Bb), (11.5f, A), (12f, G), (14f, E),
+                (16f, D), (17f, A), (18f, F2), (19.5f, D2), (20f, C), (22f, A), (24f, G / 2f), (25f, D), (26f, Bb), (27.5f, G), (28f, A), (29f, E), (30f, A / 2f),
+            };
+            foreach (var (beat, hz) in tune) Mix(lute, beat * Beat, 2.4f, 1f, t => Pluck(hz, t));
+            _calm = Looping("Calm", lute);
+
+            float Drum(float t) => Mathf.Sin(6.2831853f * (78f * t - 60f * t * t)) * Mathf.Exp(-t * 11f) * Mathf.Min(1f, t * 300f);
+            float Tom(float t) => Sin(148f - t * 90f, t) * Mathf.Exp(-t * 17f) * Mathf.Min(1f, t * 300f);
+            float Low(float hz, float t) => (Sin(hz, t) + 0.6f * Sin(hz * 2f, t) + 0.35f * Sin(hz * 3f, t)) * Mathf.Exp(-t * 5f) * Mathf.Min(1f, t * 90f);
+            var march = new float[data.Length];
+            float[] roots = { D / 2f, D / 2f, Bb / 4f, C / 4f, D / 2f, D / 2f, G / 4f, A / 4f };
+            for (int bar = 0; bar < 8; bar++)
+            {
+                float at = bar * 4f;
+                foreach (float hit in new[] { 0f, 1.5f, 2f }) Mix(march, (at + hit) * Beat, 0.5f, hit == 0f ? 1f : 0.7f, Drum);
+                foreach (float hit in new[] { 1f, 3f, 3.5f }) Mix(march, (at + hit) * Beat, 0.35f, 0.5f, Tom);
+                for (int i = 0; i < 8; i++) Mix(march, (at + i * 0.5f) * Beat, 0.5f, i % 4 == 0 ? 0.55f : 0.35f, t => Low(roots[bar], t));
+            }
+
+            _march = Looping("March", march);
+
+            float Brass(float hz, float t, float hold)
+            {
+                float sum = 0f, env = Mathf.Min(1f, t * 5f) * Mathf.Clamp01((hold - t) * 3f);
+                for (int h = 1; h < 7; h++) sum += Sin(hz * h * (1f + 0.0011f * h), t) / h * Mathf.Min(1f, 0.3f + t * 1.6f);
+                return sum * env;
+            }
+
+            var doom = new float[data.Length];
+            (float beat, float length, float hz)[] call =
+            {
+                (0f, 3f, D), (3f, 1f, F), (4f, 4f, E), (8f, 3f, Bb), (11f, 1f, A), (12f, 4f, G), (16f, 3f, D2), (19f, 1f, C), (20f, 4f, A), (24f, 3f, G), (27f, 1f, F), (28f, 4f, E),
+            };
+            foreach (var (beat, length, hz) in call)
+            {
+                float hold = length * Beat;
+                Mix(doom, beat * Beat, hold, 1f, t => Brass(hz, t, hold) + 0.8f * Brass(hz / 2f, t, hold));
+            }
+
+            _doom = Looping("Doom", doom);
+        }
+
+        /// <summary>Adds a note. What hangs over the end comes in again at the start, so there is no seam.</summary>
+        static void Mix(float[] into, float at, float seconds, float loudness, Func<float, float> wave)
+        {
+            int from = (int)(at * Rate / 2), length = (int)(seconds * Rate / 2);
+            for (int i = 0; i < length; i++) 
+                // The last hundredth of a second fades, or a note that is cut short clicks.
+                into[(from + i) % into.Length] += wave(i * 2f / Rate) * loudness * Mathf.Min(1f, (length - i) / (Rate / 200f));
+        }
+
+        static AudioClip Looping(string name, float[] data)
+        {
             float peak = 0.001f;
-            for (int i = 0; i < data.Length; i++) peak = Mathf.Max(peak, Mathf.Abs(data[i] = Drone(i * 2f / Rate)));
+            foreach (float sample in data) peak = Mathf.Max(peak, Mathf.Abs(sample));
             for (int i = 0; i < data.Length; i++) data[i] *= 0.8f / peak;
-            _drone = AudioClip.Create("Drone", data.Length, 1, Rate / 2, false);
-            _drone.SetData(data, 0);
-            _drone.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            var clip = AudioClip.Create(name, data.Length, 1, Rate / 2, false);
+            clip.SetData(data, 0);
+            clip.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            return clip;
         }
 
         static float Fanfare(float t, float[] notes, float gap)
