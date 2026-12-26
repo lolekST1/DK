@@ -36,6 +36,10 @@
     note.textContent = polish ? "Zapalamy pochodnie" : "Lighting the torches";
     // Right click belongs to the Hand.
     canvas.addEventListener("contextmenu", e => e.preventDefault());
+    // A browser may refuse to lend the mouse, most often right after Escape. The game does without,
+    // but Unity would put the refusal up as an error in the player's face.
+    const lock = canvas.requestPointerLock;
+    canvas.requestPointerLock = (...how) => { lock.apply(canvas, how)?.catch?.(() => {}); };
     createUnityInstance(canvas, {
       dataUrl: "Build/WebGL.data.unityweb",
       frameworkUrl: "Build/WebGL.framework.js.unityweb",
