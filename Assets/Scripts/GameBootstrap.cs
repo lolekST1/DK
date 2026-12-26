@@ -115,6 +115,7 @@ namespace DK
             Rig.Configure(camera, Grid);
 
             var light = Make<DungeonLight>("Light");
+            light.Theirs = Dungeon.Rival?.Rooms;
             light.Configure(Grid, Rooms, Fog);
             Make<RockView>("Rock").Configure(Grid, light, Fog);
 
@@ -122,6 +123,13 @@ namespace DK
             var rooms = Make<RoomView>("Furniture");
             rooms.Plan = Plan;
             rooms.Configure(Grid, Rooms, Spillage, Larder, Workshop, Fog, light, Heart, _fx);
+            if (Dungeon.Rival != null)
+            {
+                var theirs = Make<RoomView>("Rival furniture");
+                theirs.Foreign = true;
+                theirs.Configure(Grid, Dungeon.Rival.Rooms, null, Dungeon.Rival.Larder, null, Fog, light, Dungeon.Rival.Heart, _fx);
+            }
+
             foreach (var imp in Imps) Embody(imp);
             Dungeon.ImpSummoned += Embody;
 
@@ -133,12 +141,15 @@ namespace DK
 
             Tools = Make<PlayerTools>("PlayerTools");
             Tools.Plan = Plan;
+            Tools.Prison = Dungeon.Prison;
+            Tools.Possession = Dungeon.Possession;
             Tools.Configure(Grid, Rooms, Economy, Hand, Spells, Defences, Research, Fog, light, camera);
             Make<HandView>("Hand").Configure(Tools, Hand, Rig);
 
             var hud = Make<GameHud>("HUD");
             hud.Configure(this);
             Make<GameMenu>("Menu").Configure(this, hud);
+            Make<PossessionView>("Possession view").Configure(this, hud);
             Make<IncidentPanel>("Incidents view").Configure(this, hud);
             if (RunSettings.Started) Make<Tutorial>("Tutorial").Configure(this, hud);
             if (RunSettings.Started) Make<Autosave>("Autosave").Configure(this, hud);

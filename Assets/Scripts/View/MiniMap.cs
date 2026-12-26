@@ -113,13 +113,13 @@ namespace DK
 
             foreach (var view in ActorView.All)
             {
-                if (view.Source == null) continue;
-                bool hero = view.Source is HeroAI, imp = view.Source is ImpAI;
-                if (hero && !blink) continue;
+                if (view.Source == null || view.Source is CaptiveBody || view.Hidden) continue;
+                bool hero = view.Source is HeroAI, imp = view.Source is ImpAI, rival = view.Source is ICombatant who && who.Side == Side.Rival;
+                if ((hero || rival) && !blink) continue;
 
                 var at = view.transform.position / GridManager.TileSize * Scale;
                 int size = hero ? 5 : 3;
-                Block((int)at.x - size / 2, (int)at.z - size / 2, size, hero ? new Color32(110, 190, 255, 255)
+                Block((int)at.x - size / 2, (int)at.z - size / 2, size, hero ? new Color32(110, 190, 255, 255) : rival ? new Color32(235, 90, 255, 255)
                     : imp ? new Color32(255, 140, 80, 255) : new Color32(120, 235, 90, 255));
             }
 
@@ -141,6 +141,11 @@ namespace DK
             var piece = _game.Defences.At(new Vector2Int(x, z));
             if (piece != null) return piece.IsDoor ? new Color32(236, 226, 206, 255) : new Color32(255, 84, 60, 255);
 
+            // One colour for all of it: whose it is matters more than what it is.
+            var theirs = _game.Dungeon.Rival;
+            if (theirs != null && theirs.Rooms.GetRoom(x, z) != RoomType.None)
+                return theirs.Rooms.GetRoom(x, z) == RoomType.DungeonHeart ? new Color32(214, 60, 255, 255) : new Color32(120, 52, 150, 255);
+
             switch (_game.Rooms.GetRoom(x, z))
             {
                 case RoomType.DungeonHeart: return new Color32(214, 38, 30, 255);
@@ -154,6 +159,7 @@ namespace DK
                 case RoomType.Portal: return new Color32(168, 78, 240, 255);
                 case RoomType.HeroGate: return new Color32(90, 160, 240, 255);
                 case RoomType.Bridge: return new Color32(150, 104, 62, 255);
+                case RoomType.Prison: return new Color32(104, 88, 128, 255);
                 default: return Floor;
             }
         }

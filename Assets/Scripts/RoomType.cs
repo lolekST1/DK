@@ -21,5 +21,8 @@ namespace DK
 
         /// <summary>Planks over water. The one thing built where there is no floor yet.</summary>
         Bridge,
+
+        /// <summary>Where beaten heroes are kept, see <see cref="DK.Prison"/>.</summary>
+        Prison,
     }
 }

@@ -14,6 +14,9 @@ namespace DK
         Bones,
         Drake,
         Wraith,
+
+        /// <summary>A hero talked round in the prison. The portal never sends one, so it is not in <see cref="CreatureCatalog.All"/>.</summary>
+        Turncoat,
     }
 
     /// <summary>
@@ -146,6 +149,35 @@ namespace DK
             CreatureKind.Drake,
             CreatureKind.Wraith,
         };
+
+        /// <summary>
+        /// A hero keeps the trade they came with and is paid for it like somebody who knows
+        /// what the other side offers. The better the sword, the dearer.
+        /// </summary>
+        public static Entry Turned(HeroKind was)
+        {
+            var hero = HeroCatalog.Get(was);
+            return new Entry
+            {
+                Name = T("Turned " + hero.Name.ToLowerInvariant(), "Odstępca (" + hero.Name.ToLowerInvariant() + ")"),
+                Wage = 20 + hero.Health / 8,
+                MoveSpeed = hero.MoveSpeed,
+                FatiguePerSecond = 1f / 90f,
+                RestPerSecond = 1f / 15f,
+                HungerPerSecond = 1f / 90f,
+                Health = hero.Health,
+                Damage = hero.Damage,
+                AttackInterval = hero.AttackInterval,
+                Reach = hero.Reach,
+                Favourite = was == HeroKind.Wizard ? JobKind.Research : was == HeroKind.Sapper ? JobKind.Manufacture : JobKind.Guard,
+                Wits = was == HeroKind.Wizard ? 1f : was == HeroKind.Priest ? 0.6f : 0f,
+                Craft = was == HeroKind.Sapper ? 1f : 0f,
+
+                // Some of those were friends once.
+                Dislikes = CreatureKind.Wraith,
+                Skin = hero.Colour,
+            };
+        }
 
         public static Entry Get(CreatureKind kind)
         {
@@ -303,6 +335,12 @@ namespace DK
                         Skin = new Color(0.42f, 0.70f, 0.72f),
                     };
 
+                case CreatureKind.Turncoat:
+                    // For whoever only wants to know what they are called: the rest depends on the trade.
+                    var turned = Turned(HeroKind.Knight);
+                    turned.Name = T("Turncoat", "Odstępca");
+                    return turned;
+
                 default:
                     return new Entry
                     {
@@ -336,6 +374,8 @@ namespace DK
         }
 
         public static string NameOf(CreatureKind kind) => Get(kind).Name;
+
+        public static string NameOf(CreatureKind kind, HeroKind was) => (kind == CreatureKind.Turncoat ? Turned(was) : Get(kind)).Name;
 
         public static int WageOf(CreatureKind kind) => Get(kind).Wage;
     }

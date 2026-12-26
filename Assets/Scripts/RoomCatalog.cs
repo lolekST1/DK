@@ -129,6 +129,15 @@ namespace DK
                         FloorColor = new Color(0.42f, 0.29f, 0.17f),
                     };
 
+                case RoomType.Prison:
+                    return new Entry
+                    {
+                        Name = T("Prison", "Więzienie"),
+                        CostPerTile = 80,
+                        PlayerBuildable = true,
+                        FloorColor = new Color(0.24f, 0.26f, 0.28f),
+                    };
+
                 case RoomType.Portal:
                     return new Entry
                     {

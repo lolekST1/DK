@@ -136,6 +136,9 @@ namespace DK
 
         // ---------------------------------------------------------------- queries
 
+        /// <summary>A reason why nothing may be put on a tile, or null. For another keeper's floor.</summary>
+        public Func<Vector2Int, string> Veto;
+
         /// <summary>Multiplies what a trap does.</summary>
         public float TrapFactor = 1f;
 
@@ -155,6 +158,7 @@ namespace DK
 
             if (_research != null && Research.Needs(kind, out var topic) && !_research.Knows(topic)) reason = T("the library has not worked it out yet", "biblioteka jeszcze tego nie opracowała");
             else if (!_grid.IsConnectedToBase(cell)) reason = T("needs dug-out floor", "tu trzeba najpierw wykopać podłogę");
+            else if (Veto?.Invoke(cell) is string why) reason = why;
             else if (At(cell) != null) reason = T("something stands here already", "to miejsce jest już zajęte");
             else if (HeroOn(cell)) reason = T("somebody is standing on it", "ktoś tu właśnie stoi");
             else if (_rooms.GetRoom(cell) != RoomType.None) reason = T("not inside a room", "nie da się tego postawić w pokoju");
@@ -242,7 +246,7 @@ namespace DK
             if (_grid == null) return;
 
             float dt = Time.deltaTime;
-            bool raid = _battlefield.CountOf(Side.Hero) > 0;
+            bool raid = _battlefield.HasEnemyOf(Side.Dungeon);
 
             for (int i = _data.Pieces.Count - 1; i >= 0; i--)
             {
@@ -283,7 +287,7 @@ namespace DK
             for (int i = _battlefield.Combatants.Count - 1; i >= 0; i--)
             {
                 var hero = _battlefield.Combatants[i];
-                if (hero.Side == Side.Hero && hero.IsAlive && Distance(hero.Cell, trap.Cell) <= entry.Radius)
+                if (hero.Side != Side.Dungeon && !hero.IsStructure && hero.IsAlive && Distance(hero.Cell, trap.Cell) <= entry.Radius)
                     hero.TakeDamage(Mathf.RoundToInt(entry.Damage * TrapFactor), null);
             }
         }
@@ -291,7 +295,7 @@ namespace DK
         bool HeroOn(Vector2Int cell)
         {
             foreach (var other in _battlefield.Combatants)
-                if (other.Side == Side.Hero && other.IsAlive && other.Cell == cell) return true;
+                if (other.Side != Side.Dungeon && !other.IsStructure && other.IsAlive && other.Cell == cell) return true;
 
             return false;
         }

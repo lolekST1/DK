@@ -13,8 +13,12 @@ namespace DK
         public static readonly Vector2Int[] Sides =
             { new Vector2Int(1, 0), new Vector2Int(-1, 0), new Vector2Int(0, 1), new Vector2Int(0, -1) };
 
-        /// <summary>The cheapest way to the first cell that will do, without the one it starts from, or null.</summary>
-        public static List<Vector2Int> Route(GridManager grid, Vector2Int start, Predicate<Vector2Int> there, int floor, int rock)
+        /// <summary>
+        /// The cheapest way to the first cell that will do, without the one it starts from, or null.
+        /// It keeps off whatever is shunned.
+        /// </summary>
+        public static List<Vector2Int> Route(GridManager grid, Vector2Int start, Predicate<Vector2Int> there, int floor, int rock,
+                                             Predicate<Vector2Int> shunned = null)
         {
             var from = new Dictionary<Vector2Int, Vector2Int>();
             var cost = new Dictionary<Vector2Int, int> { [start] = 0 };
@@ -39,6 +43,7 @@ namespace DK
                     var next = at + side;
                     bool walkable = grid.IsWalkable(next);
                     if (!walkable && (!grid.IsDiggable(next.x, next.y) || grid.GetTileState(next.x, next.y) == TileState.GemSeam)) continue;
+                    if (shunned != null && shunned(next)) continue;
 
                     int price = nearest.cost + (walkable ? floor : rock);
                     if (cost.TryGetValue(next, out int known))

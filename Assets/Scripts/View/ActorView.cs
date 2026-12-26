@@ -22,6 +22,7 @@ namespace DK
         ImpAI _imp;
         CreatureAI _creature;
         HeroAI _hero;
+        RivalDigger _digger;
         ModelKind _kind;
         Fx _fx;
 
@@ -48,6 +49,22 @@ namespace DK
 
         ICombatant _aim;
 
+        /// <summary>Not drawn: the camera is behind its eyes.</summary>
+        public bool Hidden
+        {
+            get => _hidden;
+            set
+            {
+                _hidden = value;
+                foreach (var part in GetComponentsInChildren<MeshRenderer>(true)) part.enabled = !value;
+            }
+        }
+
+        bool _hidden;
+
+        /// <summary>Off the ground, for whoever looks out of it.</summary>
+        public float EyeHeight => _height * _baseScale * 0.86f;
+
         public static ActorView Create(Component source, ModelKind kind, Transform parent, Fx fx, Color tint)
         {
             var go = new GameObject(kind + " body");
@@ -57,6 +74,7 @@ namespace DK
             view._imp = source as ImpAI;
             view._creature = source as CreatureAI;
             view._hero = source as HeroAI;
+            view._digger = source as RivalDigger;
             // One off a save has swung before, and is not to be seen doing it all again.
             view._seenSwings = view._creature != null ? view._creature.Swings : view._hero != null ? view._hero.Swings : 0;
             view._seenPrayers = view._hero != null ? view._hero.Prayers : 0;
@@ -111,7 +129,7 @@ namespace DK
             _legL = AddPart("LegL", model.LegL, _rig);
             _legR = AddPart("LegR", model.LegR, _rig);
 
-            if (_imp != null || _hero != null && !HeroCatalog.Commands(_hero.Kind))
+            if (_imp != null || _digger != null || _hero != null && !HeroCatalog.Commands(_hero.Kind))
             {
                 _sack = AddPart("Sack", new Models.Part { Mesh = Models.Sack, Joint = new Vector3(0f, _height * 0.59f, _kind == ModelKind.Sapper ? -0.26f : -0.14f) },
                                 _body, model.Body.Joint);
@@ -147,7 +165,7 @@ namespace DK
             health = 1f;
             level = 0;
             hostile = _hero != null;
-            if (_dead || _gone || Source == null) return false;
+            if (_dead || _gone || _hidden || Source == null) return false;
 
             if (_hero != null)
             {
@@ -155,7 +173,15 @@ namespace DK
                 return true;
             }
 
+            if (_digger != null)
+            {
+                hostile = true;
+                health = _digger.Health / (float)RivalDigger.MaxHealth;
+                return health < 1f;
+            }
+
             if (_creature == null) return false;
+            hostile = _creature.Side == Side.Rival;
             health = _creature.Health / (float)Mathf.Max(1, _creature.MaxHealth);
             level = _creature.Level;
             return health < 1f || level > 0;
@@ -176,10 +202,10 @@ namespace DK
             float dt = Time.deltaTime;
             bool held = (_imp != null && _imp.IsHeld) || (_creature != null && _creature.IsHeld);
 
-            if (_creature != null && !_creature.IsAlive || _hero != null && _hero.Health <= 0)
+            if (_creature != null && !_creature.IsAlive || _hero != null && _hero.Health <= 0 || _digger != null && !_digger.IsAlive)
             {
                 _dead = true;
-                if (_fx != null) _fx.Burst(FxKind.Dust, transform.position + Vector3.up * 0.1f, 6, new Color(0.25f, 0.22f, 0.2f, 0.5f), 0.7f, 0.3f, 1f, 0.2f);
+                if (_fx != null && !_hidden) _fx.Burst(FxKind.Dust, transform.position + Vector3.up * 0.1f, 6, new Color(0.25f, 0.22f, 0.2f, 0.5f), 0.7f, 0.3f, 1f, 0.2f);
                 return;
             }
 
@@ -309,7 +335,7 @@ namespace DK
                 {
                     resting = true;
                     _moteTimer -= dt;
-                    if (_moteTimer <= 0f && _fx != null)
+                    if (_moteTimer <= 0f && _fx != null && !_hidden)
                     {
                         _moteTimer = 0.7f;
                         bool mending = _creature.Health < _creature.MaxHealth;
@@ -376,11 +402,17 @@ namespace DK
                 }
             }
 
-            if (_hero != null && _hero.IsTunnelling)
+            if (_digger != null)
+            {
+                bool loaded = _digger.Gold > 0;
+                if (_sack.gameObject.activeSelf != loaded) _sack.gameObject.SetActive(loaded);
+            }
+
+            if (_hero != null && _hero.IsTunnelling || _digger != null && _digger.State == DiggerState.Digging)
             {
                 float before = _chipTimer;
                 Hack(dt, ref left, ref right, ref lean);
-                if ((int)before != (int)_chipTimer && _fx != null)
+                if ((int)before != (int)_chipTimer && _fx != null && !_hidden)
                     _fx.Burst(FxKind.Dust, transform.position + transform.forward * 0.5f + Vector3.up * 0.4f, 4, new Color(0.35f, 0.30f, 0.26f, 0.6f), 0.9f, 0.22f, 0.8f, 0.4f, 0.2f);
             }
 

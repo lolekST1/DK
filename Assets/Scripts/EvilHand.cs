@@ -60,11 +60,14 @@ namespace DK
             return true;
         }
 
+        /// <summary>Tiles it cannot reach whatever they are joined to, or null when there are none.</summary>
+        public Predicate<Vector2Int> Barred;
+
         /// <summary>
         /// Only onto floor joined to the heart. Dropping into a sealed cavern would strand the
         /// creature, and hand the player a free way past the rock they are meant to dig.
         /// </summary>
-        public bool CanDropAt(Vector2Int cell) => _grid.IsConnectedToBase(cell);
+        public bool CanDropAt(Vector2Int cell) => _grid.IsConnectedToBase(cell) && (Barred == null || !Barred(cell));
 
         /// <summary>Lets go of whatever was picked up last.</summary>
         public bool TryDrop(Vector2Int cell)

@@ -9,7 +9,8 @@ namespace DK
     public static partial class Models
     {
         // Both enums are in the same order as their stretch of ModelKind.
-        public static ModelKind Of(CreatureKind kind) => ModelKind.Beetle + (int)kind;
+        // A turncoat goes on looking like what they were.
+        public static ModelKind Of(CreatureKind kind, HeroKind was) => kind == CreatureKind.Turncoat ? Of(was) : ModelKind.Beetle + (int)kind;
 
         public static ModelKind Of(HeroKind kind) => ModelKind.Knight + (int)kind;
 
@@ -444,6 +445,35 @@ namespace DK
         });
 
         /// <summary>A standard to stand under. Also the picture for calling everybody to one.</summary>
+        /// <summary>Seen through somebody else's.</summary>
+        public static Mesh IconEye => Prop("IconEye", 0.02f, c => c.Soft(0.02f)
+            .Paint(0.40f, 0.11f, 0.13f, 0.4f).Ball(0f, 0f, 0.02f, 0.40f, 0.22f, 0.10f)
+            .Soft(0.006f).Paint(0.95f, 0.90f, 0.78f, 0.6f).Ball(0f, 0f, -0.04f, 0.31f, 0.15f, 0.09f)
+            .Paint(1f, 0.52f, 0.08f, 0.9f, 1.4f).Ball(0f, 0f, -0.11f, 0.125f, 0.125f, 0.045f)
+            .Paint(0.03f, 0.01f, 0.01f, 0.9f).Ball(0f, 0f, -0.15f, 0.032f, 0.105f, 0.025f));
+
+        /// <summary>Round whoever is kept, bars and a lid. Wide enough to look out of.</summary>
+        public static Mesh Cage => Prop("Cage", 0.024f, c =>
+        {
+            c.Soft(0.006f).Paint(0.30f, 0.29f, 0.32f, 1.7f);
+            for (int i = 0; i < 8; i++)
+            {
+                var a = Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward * 0.40f;
+                var b = Quaternion.Euler(0f, i * 45f + 45f, 0f) * Vector3.forward * 0.40f;
+                c.Limb(a.x, 0f, a.z, a.x, 0.86f, a.z, 0.021f, 0.021f)
+                 .Limb(a.x, 0.03f, a.z, b.x, 0.03f, b.z, 0.026f, 0.026f).Limb(a.x, 0.86f, a.z, b.x, 0.86f, b.z, 0.026f, 0.026f)
+                 .Limb(a.x, 0.86f, a.z, 0f, 1.04f, 0f, 0.021f, 0.021f);
+            }
+
+            return c.Ball(0f, 1.05f, 0f, 0.05f).Paint(0.62f, 0.45f, 0.18f, 1.7f).Box(0f, 0.42f, 0.40f, 0.055f, 0.065f, 0.035f, 0.012f);
+        });
+
+        /// <summary>A post with irons on it, in the corner of every tile of a prison.</summary>
+        public static Mesh Shackles => Prop("Shackles", 0.02f, c => c.Soft(0.008f)
+            .Paint(0.26f, 0.23f, 0.23f, 0.35f).Box(0f, 0.26f, 0f, 0.055f, 0.26f, 0.055f, 0.015f).Box(0f, 0.53f, 0f, 0.075f, 0.03f, 0.075f, 0.012f)
+            .Paint(0.45f, 0.44f, 0.48f, 1.7f).Balls(0.075f, 0.43f, 0.05f, 0.03f, 0.03f, 0.03f).Limbs(0.075f, 0.43f, 0.05f, 0.10f, 0.20f, 0.08f, 0.017f, 0.017f)
+            .Balls(0.10f, 0.17f, 0.08f, 0.045f, 0.028f, 0.045f));
+
         public static Mesh Banner => Prop("Banner", 0.02f, c => c.Soft(0.008f)
             .Paint(0.24f, 0.22f, 0.24f, 0.4f).Ball(0f, 0.02f, 0f, 0.12f, 0.05f, 0.12f)
             .Paint(0.33f, 0.20f, 0.10f, 0.3f).Limb(0f, 0.03f, 0f, 0f, 0.92f, 0f, 0.020f, 0.016f).Limb(-0.17f, 0.84f, 0.02f, 0.17f, 0.84f, 0.02f, 0.014f, 0.014f)

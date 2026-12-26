@@ -26,6 +26,9 @@ namespace DK
         /// <summary>Behind the title screen: ignores the player and circles slowly.</summary>
         public bool Orbiting;
 
+        /// <summary>Set while the camera is in somebody's head, and whoever set it is moving it.</summary>
+        public bool Lent;
+
         /// <summary>Set while a menu is up.</summary>
         public bool Locked;
 
@@ -69,7 +72,7 @@ namespace DK
                 _targetYaw += dt * 3.5f;
                 _targetDistance = 10.5f;
             }
-            else if (!Locked)
+            else if (!Locked && !Lent)
             {
                 if (Input.GetKey(KeyCode.Q)) _targetYaw -= RotationDegreesPerSecond * dt;
                 if (Input.GetKey(KeyCode.E)) _targetYaw += RotationDegreesPerSecond * dt;
@@ -116,6 +119,13 @@ namespace DK
             Mathf.Clamp(at.x, _panBounds.min.x, _panBounds.max.x), 0f,
             Mathf.Clamp(at.z, _panBounds.min.z, _panBounds.max.z));
 
+        /// <summary>Where to be, at once, when the camera comes back.</summary>
+        public void Follow(Vector3 at, float yaw)
+        {
+            _target = transform.position = Clamp(at);
+            _yaw = _targetYaw = yaw;
+        }
+
         void Apply()
         {
             transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
@@ -123,6 +133,7 @@ namespace DK
             var rotation = Quaternion.Euler(pitch, 0f, 0f);
             float t = Time.unscaledTime * 31f;
             var knock = new Vector3(Mathf.PerlinNoise(t, 0f) - 0.5f, Mathf.PerlinNoise(0f, t) - 0.5f, 0f) * _shake;
+            if (Lent) return;
             Camera.transform.localRotation = rotation;
             Camera.transform.localPosition = rotation * (Vector3.back * _distance + knock);
         }

@@ -16,6 +16,7 @@ namespace DK
         Mesh _bars;
         Material _barMaterial;
         int _lastGold;
+        Rival _rival;
 
         static readonly Color Stone = new Color(0.42f, 0.34f, 0.27f, 1f);
 
@@ -60,6 +61,23 @@ namespace DK
             foreach (var creature in game.Creatures.Creatures) Embody(creature);
             foreach (var hero in game.Heroes.Heroes) Embody(hero);
 
+            _rival = game.Dungeon.Rival;
+            if (_rival != null)
+            {
+                foreach (var creature in _rival.Creatures.Creatures) Embody(creature);
+                foreach (var digger in _rival.Crew) Embody(digger);
+                _rival.Creatures.CreatureArrived += OnCreatureArrived;
+                _rival.DiggerHired += digger => Embody(digger);
+                _rival.PhaseChanged += phase =>
+                {
+                    if (phase == RivalPhase.Tunnelling) sound.Play(Sfx.Rubble, 0.9f);
+                    if (phase == RivalPhase.Marching) sound.Play(Sfx.Alarm);
+                };
+            }
+
+            foreach (var captive in game.Dungeon.Prison.Captives) Embody(captive);
+            game.Dungeon.Prison.Changed += OnCaptive;
+
             BuildBars();
         }
 
@@ -69,12 +87,15 @@ namespace DK
             ActorView.Loosed -= OnLoosed;
             Destroy(_bars);
             Destroy(_barMaterial);
+            Destroy(_iron);
         }
 
         Vector3 At(int x, int z) => _game.Grid.CellToWorld(x, z);
 
         void OnLoosed(ActorView who, Vector3 to)
         {
+            // Hidden is also whoever the player is looking out of, and that one's arrows are seen.
+            if (who.Hidden && who.Source is CreatureAI { Side: Side.Rival }) return;
             Missile.Throw(who.Kind, who.Chest + who.transform.forward * 0.25f + Vector3.up * 0.1f, to, transform, _fx);
         }
 
@@ -104,8 +125,8 @@ namespace DK
 
         void OnDug(int x, int z, TileState was)
         {
-            // Bridged, not dug.
-            if (was == TileState.Water) return;
+            // Bridged, not dug. Or by somebody else, too far off to be seen or heard.
+            if (was == TileState.Water || _rival != null && !_game.Fog.IsExplored(x, z)) return;
 
             var at = At(x, z) + Vector3.up * 0.4f;
             _fx.Burst(FxKind.Chips, at, 16, Stone * 0.75f, 2.4f, 0.12f, 1.0f, 0.5f, 0.35f);
@@ -138,6 +159,8 @@ namespace DK
 
         void OnHit(ICombatant victim, int amount)
         {
+            if (_rival != null && !_game.Fog.IsExplored(victim.Cell)) return;
+
             var view = ActorView.Of(victim);
             if (view != null) view.Hit();
             var at = view != null ? view.Chest : victim.Position + Vector3.up * 0.9f;
@@ -163,7 +186,55 @@ namespace DK
 
         ActorView Embody(HeroAI hero) => ActorView.Create(hero, Models.Of(hero.Kind), transform, _fx, Color.clear);
 
-        ActorView Embody(CreatureAI creature) => ActorView.Create(creature, Models.Of(creature.Kind), transform, _fx, Color.clear);
+        ActorView Embody(CreatureAI creature) => ActorView.Create(creature, Models.Of(creature.Kind, creature.Was), transform, _fx,
+            creature.Side == Side.Rival ? RoomView.ForeignTint : creature.Kind == CreatureKind.Turncoat ? new Color(1.3f, 0.16f, 0.12f, 0.38f) : Color.clear);
+
+        ActorView Embody(RivalDigger digger) => ActorView.Create(digger, ModelKind.Imp, transform, _fx, RoomView.ForeignTint);
+
+        /// <summary>What the other keeper's people do in the dark is not for the player to see.</summary>
+        void HideRival()
+        {
+            if (_rival == null) return;
+
+            foreach (var view in ActorView.All)
+            {
+                if (view.Source == null || !(view.Source is ICombatant who) || who.Side != Side.Rival) continue;
+                bool dark = !_game.Fog.IsExplored(who.Cell);
+                if (view.Hidden != dark) view.Hidden = dark;
+            }
+        }
+
+        readonly Dictionary<Captive, CaptiveBody> _captives = new Dictionary<Captive, CaptiveBody>();
+
+        void Embody(Captive captive)
+        {
+            var body = new GameObject("Captive").AddComponent<CaptiveBody>();
+            body.transform.SetParent(transform, false);
+            body.transform.SetPositionAndRotation(At(captive.Cell.x, captive.Cell.y), Quaternion.Euler(0f, 180f, 0f));
+            body.Captive = captive;
+            _captives[captive] = body;
+            ActorView.Create(body, Models.Of(captive.Who.Kind), transform, _fx, new Color(0.35f, 0.36f, 0.45f, 0.35f));
+
+            var cage = body.gameObject;
+            cage.AddComponent<MeshFilter>().sharedMesh = Models.Cage;
+            cage.AddComponent<MeshRenderer>().sharedMaterial = _iron != null ? _iron : _iron = new Material(Resources.Load<Shader>("Shaders/DKEntity"));
+        }
+
+        Material _iron;
+
+        void OnCaptive(Captive captive, Fate fate)
+        {
+            var at = At(captive.Cell.x, captive.Cell.y);
+            if (fate == Fate.Taken) Embody(captive);
+            else if (_captives.TryGetValue(captive, out var body))
+            {
+                _captives.Remove(captive);
+                Destroy(body.gameObject);
+            }
+
+            _fx.Burst(FxKind.Dust, at, 7, new Color(0.34f, 0.31f, 0.30f, 0.5f), 1.1f, 0.3f, 0.8f, 0.05f, 0.3f);
+            _sound.Play(fate == Fate.Ransomed ? Sfx.Coins : Sfx.Clash, at, 0.8f);
+        }
 
         void OnRaid(HeroAI hero)
         {
@@ -222,6 +293,7 @@ namespace DK
         void OnCreatureArrived(CreatureAI creature)
         {
             Embody(creature);
+            if (!_game.Fog.IsExplored(creature.CurrentCell)) return;
 
             var at = creature.transform.position;
             _light.Flash(at + Vector3.up, new Color(3f, 0.9f, 6f), 5f, 1f);
@@ -312,8 +384,9 @@ namespace DK
         void LateUpdate()
         {
             ShakeDust();
+            HideRival();
             _sound.Dread = Mathf.MoveTowards(_sound.Dread,
-                _game.Heroes.LordSent && !_game.Director.Finished ? 1f : _game.Heroes.HeroCount > 0 ? 0.5f : 0f,
+                _game.Heroes.LordSent && !_game.Director.Finished ? 1f : _game.Heroes.HeroCount > 0 || _rival != null && _rival.Phase == RivalPhase.Marching ? 0.5f : 0f,
                 Time.unscaledDeltaTime * 0.4f);
 
             _v.Clear();
@@ -367,6 +440,12 @@ namespace DK
             _t.Add(n); _t.Add(n + 1); _t.Add(n + 2);
             _t.Add(n); _t.Add(n + 2); _t.Add(n + 3);
         }
+    }
+
+    /// <summary>Somebody in a cell, for the body to follow: there is no AI in there, only a line on a list.</summary>
+    public class CaptiveBody : MonoBehaviour
+    {
+        public Captive Captive;
     }
 
     /// <summary>The standard creatures are called to. Stands as long as they will.</summary>

@@ -22,6 +22,7 @@ namespace DK
         public readonly Research Research;
         public readonly Workshop Workshop;
         public readonly Larder Larder;
+        public readonly Prison Prison;
         public readonly Defences Defences;
         public readonly CreatureManager Creatures;
         public readonly HeroManager Heroes;
@@ -30,6 +31,10 @@ namespace DK
         public readonly GameDirector Director;
         public readonly EvilHand Hand;
         public readonly Spellbook Spells;
+        public readonly Possession Possession;
+
+        /// <summary>The other keeper, or null on a map without one.</summary>
+        public readonly Rival Rival;
 
         readonly Transform _root;
         readonly List<ImpAI> _imps = new List<ImpAI>();
@@ -56,7 +61,7 @@ namespace DK
             Rooms.Configure(Grid, state.Rooms);
             Spillage = Make<LooseGold>("LooseGold");
             Spillage.Configure(Grid, state.Loose);
-            if (fresh) MapMaker.LayOut(plan, Grid, Rooms, state.Finds);
+            if (fresh) MapMaker.LayOut(plan, Grid, Rooms, state.Finds, state.Rival);
 
             Fog = new Exploration(Grid, state.Fog, plan.Dark ? 1 : Exploration.Sight);
             var refuge = state.Finds.Find(f => f.Kind == FindKind.Refuge);
@@ -74,6 +79,7 @@ namespace DK
             Rooms.Vetoes.Add((_, room) => plan.Banned.Contains(room) ? Lang.T("not on this map", "na tej mapie niedostępne") : null);
             Rooms.Vetoes.Add(Research.Veto);
             Workshop = new Workshop(Rooms, state.Workshop);
+            Prison = new Prison(Rooms, state.Prison);
             Larder = Make<Larder>("Larder");
             Larder.Configure(Rooms, state.Larder);
             Defences = Make<Defences>("Defences");
@@ -86,7 +92,7 @@ namespace DK
             Creatures.PaydayInterval = plan.PaydayInterval;
             Creatures.MaxCreatures = plan.MaxCreatures;
             if (fresh) state.Creatures.Souls = new Dice(plan.Seed);
-            Creatures.Configure(Grid, Rooms, Economy, Battlefield, new JobBoard(Rooms, Economy, Research, Workshop), Larder,
+            Creatures.Configure(Grid, Rooms, Economy, Battlefield, new JobBoard(Rooms, Economy, Research, Workshop, Prison), Larder,
                                 Defences, state.Creatures);
 
             Heroes = Make<HeroManager>("HeroManager");
@@ -101,9 +107,11 @@ namespace DK
             Heroes.Council = plan.Council;
             Heroes.WarBehind = plan.WarBehind;
             Heroes.Purse = plan.Purse;
+            Heroes.Prison = Prison;
             Heroes.HeartExposed = () => Heart.IsMoving;
             Heart.SetOut += () => Heroes.Alarm(SecondsToAlarm);
             Heroes.Configure(Grid, Rooms, Economy, Spillage, Battlefield, Heart, Defences, plan.Seed, state.Heroes);
+            Prison.Connect(Creatures, Heroes, Spillage);
             Creatures.HeroesSlain = () => Heroes.Repelled;
             Discoveries = new Discoveries(Grid, Rooms, Spillage, Fog, Creatures, Heroes, state.Finds);
             if (plan.Loud)
@@ -130,15 +138,19 @@ namespace DK
             Hand = new EvilHand(Grid, state.Held);
             Spells = Make<Spellbook>("Spellbook");
             Spells.Configure(Grid, Economy, Heroes, Creatures, Fog, () => _imps.Count, SummonImp, Research, state.Spells);
+            Possession = Make<Possession>("Possession");
+            Possession.Configure(Economy);
             Incidents = Make<Incidents>("Incidents");
             if (plan.Incidents)
                 Incidents.Configure(Grid, Rooms, Spillage, Economy, Creatures, Heroes, Research, Workshop, Defences, IsOccupied, plan.Seed, state.Incident);
+            if (plan.Rival) Rival = new Rival(this, fresh);
             if (fresh) return;
 
             // Everybody is back, so they can be told about each other.
             Battlefield.Resume(state.Combatants);
             Creatures.Resume();
             Heroes.Resume();
+            Rival?.Creatures.Resume();
             Hand.Resume(id => _imps.Find(imp => imp.Id == id) as IGrabbable ?? Rooms.Worker(id) as IGrabbable);
         }
 
@@ -164,6 +176,7 @@ namespace DK
                     int count = 0;
                     foreach (var creature in Creatures.Creatures) if (creature.Level >= MapPlan.ChampionLevel) count++;
                     return count;
+                case Goal.Conquer: return Mathf.FloorToInt(100f * Rival.Heart.Damage);
                 default: return 0;
             }
         }
@@ -177,6 +190,7 @@ namespace DK
             foreach (var imp in _imps) imp.Store();
             foreach (var creature in Creatures.Creatures) creature.Store();
             foreach (var hero in Heroes.Heroes) hero.Store();
+            Rival?.Store();
             Battlefield.Store(State.Combatants);
             Heart.Store();
             return State;
@@ -185,12 +199,12 @@ namespace DK
         /// <summary>Everything that wants its Update called, in the order it was made.</summary>
         public readonly List<MonoBehaviour> Managers = new List<MonoBehaviour>();
 
-        T Make<T>(string name) where T : MonoBehaviour
+        internal T Make<T>(string name) where T : MonoBehaviour
         {
             var go = new GameObject(name);
             go.transform.SetParent(_root, false);
             var made = go.AddComponent<T>();
-            if (!(made is ImpAI)) Managers.Add(made);
+            if (!(made is ImpAI || made is RivalDigger)) Managers.Add(made);
             return made;
         }
 
@@ -243,7 +257,7 @@ namespace DK
             foreach (var imp in _imps) if (imp.CurrentCell == cell) return true;
             foreach (var creature in Creatures.Creatures) if (creature.CurrentCell == cell) return true;
             foreach (var hero in Heroes.Heroes) if (hero.CurrentCell == cell) return true;
-            return false;
+            return Rival != null && Rival.IsOccupied(cell);
         }
     }
 }

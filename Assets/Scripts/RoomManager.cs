@@ -61,7 +61,7 @@ namespace DK
 
         public GridManager Grid => _grid;
 
-        public Vector2Int HeartCell => _grid != null ? _grid.BaseCell : default;
+        public Vector2Int HeartCell { get; private set; }
 
         /// <summary>Where creatures walk in. Only meaningful once <see cref="HasPortal"/>.</summary>
         public Vector2Int PortalCell { get => _data.PortalCell; private set => _data.PortalCell = value; }
@@ -107,9 +107,11 @@ namespace DK
 
         // ---------------------------------------------------------------- setup
 
-        public void Configure(GridManager grid, RoomData data = null)
+        /// <summary>The heart goes in the middle of the map unless told otherwise.</summary>
+        public void Configure(GridManager grid, RoomData data = null, Vector2Int? heart = null)
         {
             _grid = grid;
+            HeartCell = heart ?? grid.BaseCell;
             _data = data ?? new RoomData();
 
             if (_data.Rooms.Length > 0)
@@ -155,7 +157,7 @@ namespace DK
 
         void BuildHeart()
         {
-            Inherit(_grid.BaseCell, HeartRadius, RoomType.DungeonHeart);
+            Inherit(HeartCell, HeartRadius, RoomType.DungeonHeart);
 
             // Seed capital lives in the heart like everything else, so the HUD reads honestly
             // from the very first frame.
@@ -254,8 +256,7 @@ namespace DK
         public bool CanBuild(int x, int z, RoomType type) => CanBuild(x, z, type, out _);
 
         bool CanBridge(int x, int z) => _grid.GetTileState(x, z) == TileState.Water &&
-            (_grid.IsConnectedToBase(x + 1, z) || _grid.IsConnectedToBase(x - 1, z) ||
-             _grid.IsConnectedToBase(x, z + 1) || _grid.IsConnectedToBase(x, z - 1));
+            Array.Exists(Tunnel.Sides, side => _grid.Joined(HeartCell, new Vector2Int(x, z) + side));
 
         /// <summary>
         /// Whether this tile holds a room the player is allowed to tear out. A bridge stays: it
@@ -486,7 +487,7 @@ namespace DK
 
             if (suits != null && TryClaimLair(worker, suits) || TryClaimLair(worker, null)) return _workerLair[worker];
 
-            return _workerFallback.TryGetValue(worker, out var fallback) ? fallback : _grid.BaseCell;
+            return _workerFallback.TryGetValue(worker, out var fallback) ? fallback : HeartCell;
         }
 
         bool TryClaimLair(int worker, Func<Vector2Int, bool> suits)

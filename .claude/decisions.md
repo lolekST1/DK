@@ -41,3 +41,21 @@ data | decyzja | uzasadnienie | jak cofnąć
 2026-12-25 | Dowódcy nie da się przekupić listem z powierzchni | 120 sztuk złota zastępowało walkę z nim | `CanBeBetrayed` i `Betray` w `HeroManager.cs`
 2026-12-25 | Na ekranie zdobyczy widać 12 najlepszych stworów | więcej się nie mieści, a słabszych i tak nikt nie zabiera | `shown` w `CampaignPages.cs`
 2026-12-25 | W Bezsłonecznej Sztolni odkopanie komnaty ściąga szturm | samo kopanie w ciemności nie stawiało przed wyborem | `Loud` w `Lands.cs`
+2026-12-25 | Gra jest publikowana na GitHub Pages z gałęzi `gh-pages` | gotowy build nie musi leżeć w historii `main` | wyłączyć Pages w ustawieniach repo i usunąć gałąź
+2026-12-25 | Więzienie mieści o jednego jeńca mniej, niż ma pól | strażnik musi mieć gdzie stanąć, inaczej nikt by jeńców nie przekonywał | `Capacity` w `Prison.cs`
+2026-12-25 | Przeciągnięcie jeńca wymaga wolnego legowiska, a nie miejsca w limicie portalu | przy pełnym limicie nikt nigdy nie zmieniał strony | `HasWork` w `Prison.cs`
+2026-12-25 | Okup to 60 szt. złota za poziom, a sprzedany bohater wraca z najazdem | szybkie złoto ma mieć cenę | `RansomPerLevel` w `Prison.cs`
+2026-12-25 | Więzienie nie wymaga badań, a dowódców nie da się uwięzić | pierwszy najazd ma już stawiać przed wyborem, a finał nie może skończyć się w celi | `RoomCatalog.cs`, `TryTake` w `Prison.cs`
+2026-12-25 | Wcielenie to narzędzie, a nie zaklęcie z biblioteki | ma być dostępne od pierwszego stwora, a ceną jest 2 szt. złota na sekundę i brak rozkazów | `Possession.cs`
+2026-12-25 | Cios zadany z wnętrza stwora jest mocniejszy o połowę | bez premii wcielenie byłoby samą stratą złota i czasu | `Force` w `Possession.cs`
+2026-12-25 | Rywal mieszka na piątej mapie, Dwa Trony, a nie w kampanii ani na starych mapach | wyważonych map nie trzeba ruszać, a gracz sam wybiera taką partię | `MapKind.Thrones` w `MapPlan.cs`
+2026-12-25 | Rywal zaczyna wojnę po rozejmie: 14, 10 albo 7 minut zależnie od trudności | bez rozejmu atakował w 4. minucie, zanim gracz miał kogokolwiek | `RivalTruce` w `MapPlan.cs`
+2026-12-25 | Trudność zmienia liczebność garnizonu rywala (6, 8, 11), a nie jego ceny ani złoto | ma być mocniejszy bez oszukiwania | `RivalGarrison` w `MapPlan.cs`
+2026-12-25 | Do końca rozejmu każdy władca kopie tylko na swojej połowie | wcześniejsze spotkanie rozstrzygał przypadek | `Shuns` w `Rival.cs`
+2026-12-25 | Rywal od początku wie, gdzie leży serce gracza | inaczej musiałby przekopać całą mapę na ślepo; to jego jedyna przewaga | `Rival.cs`
+2026-12-25 | Przy sercu rywala nie można budować ani upuszczać stworów, a piorun nie rani serca | wygrana ma wymagać wyprawy, nie jednego zaklęcia | `Barred` w `EvilHand.cs`, `Spellbook.cs`
+2026-12-25 | Stwory obu władców widzą się z 9 pól, a stwory rywala atakują serce tylko na rozkaz | bez tego wojnę zaczynał przypadkowy spacerowicz; stwory gracza biją serce, gdy są blisko, bo to gracz je tam prowadzi | `FeudRange` w `Battlefield.cs`
+2026-12-25 | Mapa Dwa Trony ma o 3 punkty procentowe więcej złota w skale | dwóch władców dzieli się jedną mapą i na części ziaren brakowało na wypłaty | `GoldChance` w `MapPlan.cs`
+2026-12-25 | Bohater zabity przez stwora rywala liczy się graczowi i może trafić do jego więzienia | rzadki przypadek, a osobne liczenie wymagałoby zmian w kronice bohaterów | `HeroManager.cs`
+2026-12-25 | Rywala nie widać i nie słychać w nieodkrytej części mapy, a jego komnaty na mapce mają jeden kolor | odkrywanie ma mieć sens, a ważniejsze jest czyje to niż co to | `HideRival` w `Stagehand.cs`, `Colour` w `MiniMap.cs`
+2026-12-25 | Testy wojny z rywalem idą w osobnym procesie obok reszty | razem trwały ponad dwie minuty | `run.ps1`, przełącznik `-War`

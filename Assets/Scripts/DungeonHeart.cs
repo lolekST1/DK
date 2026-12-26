@@ -20,10 +20,10 @@ namespace DK
         /// </summary>
         public const int DefaultHealth = 400;
 
-        /// <summary>Everybody on the battlefield has a number, and there is only one heart.</summary>
+        /// <summary>Everybody on the battlefield has a number, and the player's heart always has the first.</summary>
         public const int Number = 1;
 
-        int ICombatant.Id => Number;
+        int ICombatant.Id => _data.Id == 0 ? Number : _data.Id;
 
         public int MaxHealth { get => _data.MaxHealth; private set => _data.MaxHealth = value; }
 
@@ -34,7 +34,8 @@ namespace DK
         /// <summary>0 when untouched, 1 when destroyed.</summary>
         public float Damage => MaxHealth > 0 ? 1f - Health / (float)MaxHealth : 1f;
 
-        Side ICombatant.Side => Side.Dungeon;
+        /// <summary>Whose it is. Set before <see cref="Configure"/>.</summary>
+        public Side Side { get; set; }
 
         /// <summary>The heart's centre tile — what a besieger walks to.</summary>
         public Vector2Int Cell => _data.Cell;

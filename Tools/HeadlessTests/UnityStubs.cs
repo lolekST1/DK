@@ -38,6 +38,8 @@ namespace UnityEngine
         // Actually normalises. Returning `this` made every walker crawl to a halt as it
         // approached a waypoint — step length was scaled by the remaining distance — which
         // is a movement bug that only ever existed in the tests.
+        public static float Dot(Vector3 a, Vector3 b) => a.x * b.x + a.y * b.y + a.z * b.z;
+
         public Vector3 normalized
         {
             get

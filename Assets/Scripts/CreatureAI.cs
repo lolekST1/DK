@@ -16,6 +16,9 @@ namespace DK
         Fighting,
         Leaving,
         Held,
+
+        /// <summary>The player is in there, see <see cref="Possession"/>.</summary>
+        Possessed,
     }
 
     /// <summary>
@@ -27,6 +30,12 @@ namespace DK
     public class CreatureAI : MonoBehaviour, ICombatant, IGrabbable
     {
         public CreatureKind Kind { get => _data.Kind; private set => _data.Kind = value; }
+
+        /// <summary>What a turncoat used to be.</summary>
+        public HeroKind Was => _data.Was;
+
+        /// <summary>What to call one like it.</summary>
+        public string KindName => _stats.Name;
 
         public CreatureState State { get => _data.State; private set => _data.State = value; }
 
@@ -93,7 +102,8 @@ namespace DK
 
         public bool IsAlive => Health > 0;
 
-        Side ICombatant.Side => Side.Dungeon;
+        /// <summary>Which keeper it works for. Set before <see cref="Configure"/>.</summary>
+        public Side Side { get; set; }
 
         Vector2Int ICombatant.Cell => CurrentCell;
 
@@ -128,7 +138,7 @@ namespace DK
         /// <summary>What is left out does not exist for it: no board, no work; no larder, no hunger.</summary>
         public void Configure(GridManager grid, RoomManager rooms, Battlefield battlefield, CreatureKind kind,
                               Vector2Int spawnCell, JobBoard jobs = null, Larder larder = null,
-                              Defences defences = null, Soul soul = null, CreatureData saved = null)
+                              Defences defences = null, Soul soul = null, CreatureData saved = null, HeroKind was = default)
         {
             _grid = grid;
             _rooms = rooms;
@@ -136,14 +146,17 @@ namespace DK
             _jobs = jobs;
             _larder = larder;
             _defences = defences;
-            _data = saved ?? new CreatureData { Id = grid.NewId(), Kind = kind, HasSoul = soul != null };
-            _stats = CreatureCatalog.Get(Kind);
+            _data = saved ?? new CreatureData { Id = grid.NewId(), Kind = kind, Was = was, HasSoul = soul != null };
+            _stats = Kind == CreatureKind.Turncoat ? CreatureCatalog.Turned(Was) : CreatureCatalog.Get(Kind);
             _walker = new GridWalker(grid, transform, _data) { MoveSpeed = _stats.MoveSpeed };
+            _canGetAt = CanGetAt;
 
             if (saved == null) Arrive(spawnCell, soul);
             else
             {
                 _data.Place(transform);
+                // Whoever was inside it was the player before the save, not after it.
+                if (State == CreatureState.Possessed) State = CreatureState.Idle;
                 if (_data.Job != JobKind.None) _job = _jobs.Take(this, _data.Job, _data.Seat);
             }
 
@@ -154,7 +167,7 @@ namespace DK
         void Arrive(Vector2Int spawnCell, Soul soul)
         {
             if (soul != null) _data.Soul = soul;
-            _data.Home = _grid.IsWalkable(spawnCell) ? spawnCell : _grid.BaseCell;
+            _data.Home = _grid.IsWalkable(spawnCell) ? spawnCell : _rooms != null ? _rooms.HeartCell : _grid.BaseCell;
             Health = MaxHealth;
 
             // Derived from the spawn, not from GetHashCode. Object hash codes are not
@@ -172,7 +185,7 @@ namespace DK
         public CreatureData Store()
         {
             _data.Store(transform);
-            _data.Enemy = _enemy != null ? _enemy.Id : 0;
+            _data.Enemy = _enemy != null && _enemy.IsAlive ? _enemy.Id : 0;
             return _data;
         }
 
@@ -192,7 +205,7 @@ namespace DK
             if (_battlefield != null) _battlefield.ReportHit(this, amount);
 
             // Being hit is reason enough to stop sleeping and turn round.
-            if (IsAlive && State != CreatureState.Leaving && from != null && from.IsAlive)
+            if (IsAlive && State != CreatureState.Leaving && State != CreatureState.Possessed && from != null && from.IsAlive)
                 Engage(from);
         }
 
@@ -265,6 +278,9 @@ namespace DK
                     break;
                 case CreatureState.Leaving:
                     TickLeaving(dt);
+                    break;
+                case CreatureState.Possessed:
+                    _data.SwingTimer -= dt;
                     break;
             }
         }
@@ -347,6 +363,25 @@ namespace DK
             if (_rooms != null && _rooms.HasPortal) _walker.SetPath(_rooms.PortalCell);
         }
 
+        /// <summary>
+        /// One frame of its way. The doors on the map are the player's: their own creatures walk
+        /// through, and the other keeper's have to break them down first.
+        /// </summary>
+        bool Walk(float dt)
+        {
+            var door = Side == Side.Rival && _defences != null ? _defences.At(_walker.NextCell) : null;
+            if (door == null || !door.IsDoor || door.Cell == CurrentCell) return _walker.Advance(dt);
+
+            _walker.FaceTowards(door.Position, dt);
+            _data.SwingTimer -= dt;
+            if (_data.SwingTimer > 0f) return true;
+
+            _data.SwingTimer = _stats.AttackInterval;
+            Swings++;
+            door.TakeDamage(Damage, this);
+            return true;
+        }
+
         /// <summary>Back to deciding, straight away.</summary>
         void Rethink()
         {
@@ -407,7 +442,7 @@ namespace DK
                 return;
             }
 
-            if (_walker.Advance(dt)) return;
+            if (Walk(dt)) return;
 
             State = CurrentCell == HomeCell ? CreatureState.Sleeping : CreatureState.Idle;
         }
@@ -443,7 +478,7 @@ namespace DK
         void TickEating(float dt)
         {
             if (TryFindFight()) return;
-            if (_walker.Advance(dt)) return;
+            if (Walk(dt)) return;
 
             // Somebody may have cleaned the tile out while it was on its way.
             if (_larder.StockAt(_data.Meal) < 1 || CurrentCell != _data.Meal)
@@ -469,7 +504,7 @@ namespace DK
                 return;
             }
 
-            if (_walker.Advance(dt)) return;
+            if (Walk(dt)) return;
 
             State = CreatureState.Idle;
             _data.DecisionCooldown = 1.2f;
@@ -477,7 +512,7 @@ namespace DK
 
         void TickLeaving(float dt)
         {
-            if (_walker.Advance(dt)) return;
+            if (Walk(dt)) return;
 
             // Reached the portal, or could not path to it at all. Either way it is done here:
             // a creature stuck forever in a walled-off dungeon would just accumulate.
@@ -541,7 +576,7 @@ namespace DK
                 return;
             }
 
-            if (_walker.Advance(dt)) return;
+            if (Walk(dt)) return;
 
             if (_rooms.GetRoom(CurrentCell) != _job.Room || !_job.Work(this, dt)) Rethink();
         }
@@ -552,7 +587,7 @@ namespace DK
         /// </summary>
         public void Rally(Vector2Int cell)
         {
-            if (!IsAlive || State == CreatureState.Leaving || State == CreatureState.Held) return;
+            if (!IsAlive || State == CreatureState.Leaving || State == CreatureState.Held || State == CreatureState.Possessed) return;
             if (State == CreatureState.Fighting && _enemy != null && _enemy.IsAlive && CanHit(_enemy)) return;
             if (!_walker.SetPath(cell)) return;
 
@@ -567,7 +602,7 @@ namespace DK
             if (TryFindFight()) return;
 
             _data.RallyTimer -= dt;
-            if (!_walker.Advance(dt) && _data.RallyTimer <= 0f) Rethink();
+            if (!Walk(dt) && _data.RallyTimer <= 0f) Rethink();
         }
 
         // ---------------------------------------------------------------- fighting
@@ -602,7 +637,7 @@ namespace DK
                 return;
             }
 
-            if (_walker.Advance(dt))
+            if (Walk(dt))
             {
                 // The hero is walking too, so a route laid once goes stale. Re-lay it a couple
                 // of times a second rather than only on arrival, or the chase trails behind.
@@ -624,12 +659,12 @@ namespace DK
             }
         }
 
-        void Strike(ICombatant enemy)
+        void Strike(ICombatant enemy, float force = 1f)
         {
             var record = enemy is HeroAI hero ? hero.Record : null;
             bool oldFoe = Soul != null && Soul.Knows(record);
 
-            enemy.TakeDamage(oldFoe ? Mathf.RoundToInt(Damage * Soul.OldFoeBonus) : Damage, this);
+            enemy.TakeDamage(Mathf.RoundToInt(Damage * force * (oldFoe ? Soul.OldFoeBonus : 1f)), this);
             if (Soul != null && Health > 0 && enemy is HeroAI fallen && fallen.Health <= 0) Soul.Slew(record);
         }
 
@@ -641,13 +676,35 @@ namespace DK
         bool TryFindFight()
         {
             if (_battlefield == null || State == CreatureState.Leaving) return false;
-            if (_battlefield.CountOf(Side.Hero) == 0) return false;
+            if (!_battlefield.HasEnemyOf(Side)) return false;
 
             bool holding = State == CreatureState.Rallying || _job != null && _job.Kind == JobKind.Guard;
             int range = holding ? CreatureCatalog.GuardRange : Plan.Dark ? CreatureCatalog.DarkRange : CreatureCatalog.AlertRange;
-            if (_battlefield.TryFindNearestEnemy(this, range, out var enemy)) return Engage(enemy);
+            if (_battlefield.TryFindNearestEnemy(this, range, false, out var enemy, _canGetAt)) return Engage(enemy);
+            if (Plan.Dark && !holding && TryFindLit(out enemy)) return Engage(enemy);
 
-            return Plan.Dark && !holding && TryFindLit(out enemy) && Engage(enemy);
+            return TryFindHeart(out enemy) && Engage(enemy);
+        }
+
+        // Kept, because it is asked about every frame.
+        Predicate<ICombatant> _canGetAt;
+
+        bool CanGetAt(ICombatant enemy) => CanHit(enemy) || _grid.Joined(CurrentCell, enemy.Cell);
+
+        /// <summary>
+        /// With nobody left in the way, another keeper's heart is next. The other keeper's
+        /// creatures wait to be sent, or a war would start with somebody out for a walk.
+        /// </summary>
+        bool TryFindHeart(out ICombatant heart)
+        {
+            heart = null;
+            if (Side == Side.Rival && State != CreatureState.Rallying) return false;
+
+            foreach (var other in _battlefield.Combatants)
+                if (other is DungeonHeart && other.Side != Side && other.IsAlive &&
+                    Battlefield.InReach(this, other, Battlefield.FeudRange) && CanGetAt(other)) heart = other;
+
+            return heart != null;
         }
 
         /// <summary>In the dark everybody still sees whoever walks into the light of a guard post or of the heart.</summary>
@@ -732,7 +789,7 @@ namespace DK
         public bool IsHeld => State == CreatureState.Held;
 
         /// <summary>One that has given up and is walking out cannot be talked round by force.</summary>
-        public bool CanBeGrabbed => IsAlive && !HasLeft && State != CreatureState.Leaving && !IsHeld;
+        public bool CanBeGrabbed => Side == Side.Dungeon && IsAlive && !HasLeft && State != CreatureState.Leaving && State != CreatureState.Possessed && !IsHeld;
 
         /// <summary>
         /// Lifts it off the floor. It comes off the battlefield too, so a hero mid-swing loses
@@ -774,6 +831,80 @@ namespace DK
             Health = Mathf.Max(1, Health - Mathf.Max(1, MaxHealth / 20));
             Annoy(0.04f);
             if (State == CreatureState.Sleeping) State = CreatureState.Idle;
+        }
+
+        // ---------------------------------------------------------------- the player inside
+
+        /// <summary>From here on it does nothing by itself, until <see cref="Release"/>.</summary>
+        public void Possess()
+        {
+            LeaveWork();
+            _walker.Stop();
+            _enemy = null;
+            _data.SwingTimer = 0f;
+            State = CreatureState.Possessed;
+        }
+
+        public void Release()
+        {
+            if (State == CreatureState.Possessed) Rethink();
+        }
+
+        /// <summary>How near a wall it can get, in tiles.</summary>
+        const float Girth = 0.24f;
+
+        /// <summary>Turns it to face <paramref name="yaw"/> and walks it: x is sideways, y is ahead. Slides along what it cannot walk through.</summary>
+        public void Steer(Vector2 move, float yaw, float dt)
+        {
+            if (State != CreatureState.Possessed) return;
+
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            move = Vector2.ClampMagnitude(move, 1f);
+            var step = transform.rotation * new Vector3(move.x, 0f, move.y) * (_stats.MoveSpeed * Hustle * dt);
+
+            // Never more than a fraction of a tile at once, or a slow frame walks through a wall.
+            int parts = Mathf.Max(1, Mathf.CeilToInt(step.magnitude / 0.2f));
+            for (int i = 0; i < parts; i++)
+            {
+                var at = transform.position;
+                if (Fits(at + new Vector3(step.x / parts, 0f, 0f))) at.x += step.x / parts;
+                if (Fits(at + new Vector3(0f, 0f, step.z / parts))) at.z += step.z / parts;
+                transform.position = at;
+            }
+        }
+
+        bool Fits(Vector3 at) =>
+            _grid.IsWalkable(_grid.WorldToCell(at + new Vector3(Girth, 0f, Girth))) && _grid.IsWalkable(_grid.WorldToCell(at + new Vector3(-Girth, 0f, Girth))) &&
+            _grid.IsWalkable(_grid.WorldToCell(at + new Vector3(Girth, 0f, -Girth))) && _grid.IsWalkable(_grid.WorldToCell(at + new Vector3(-Girth, 0f, -Girth)));
+
+        /// <summary>Hits the nearest of whatever it is looking at and can reach. True when there was anybody.</summary>
+        public bool StrikeAhead(float force)
+        {
+            if (State != CreatureState.Possessed || _data.SwingTimer > 0f) return false;
+
+            ICombatant target = null;
+            float nearest = float.MaxValue;
+            foreach (var other in _battlefield.Combatants)
+            {
+                if (other.Side == Side || !other.IsAlive || !CanHit(other)) continue;
+
+                var to = other.Position - transform.position;
+                to.y = 0f;
+                float distance = to.magnitude;
+                if (distance >= nearest || distance > 0.5f && Vector3.Dot(to.normalized, transform.forward) < 0.6f) continue;
+
+                nearest = distance;
+                target = other;
+            }
+
+            // An arrow needs somebody to go to. A fist does not.
+            if (target == null && _stats.Reach > 1) return false;
+
+            _data.SwingTimer = _stats.AttackInterval;
+            _enemy = target;
+            Swings++;
+            if (target != null) Strike(target, force);
+            return target != null;
         }
 
         /// <summary>Closes wounds outside a lair. Returns how many points actually went in.</summary>
