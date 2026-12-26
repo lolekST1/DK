@@ -186,8 +186,11 @@ namespace DK
         public Image Face;
         public TextMeshProUGUI Caption;
         public bool Hovered { get; private set; }
+
+        /// <summary>Above one in any channel means picked: an image cannot be brighter than its picture, so that is a glow over it.</summary>
         public Color Tint = Color.white;
 
+        Image _glow;
         float _lit;
 
         public void OnPointerEnter(PointerEventData _) => Hovered = true;
@@ -206,6 +209,15 @@ namespace DK
         {
             _lit = Mathf.MoveTowards(_lit, Hovered ? 1f : 0f, Time.unscaledDeltaTime * 7f);
             Face.color = Tint * (0.82f + 0.18f * _lit) + new Color(0f, 0f, 0f, 1f);
+
+            float over = Tint.maxColorComponent;
+            if (over > 1.5f && _glow == null)
+            {
+                _glow = UiKit.Paint(UiKit.Fill(transform, "Glow", 5f), null, Color.clear);
+                _glow.transform.SetAsFirstSibling();
+            }
+
+            if (_glow != null) _glow.color = over > 1.5f ? new Color(Tint.r / over, Tint.g / over, Tint.b / over, 0.07f) : Color.clear;
             transform.localScale = Vector3.one * (1f + 0.035f * _lit);
             if (Caption != null) Caption.color = Color.Lerp(UiKit.Bone, UiKit.Gold, _lit);
         }

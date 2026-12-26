@@ -301,6 +301,8 @@ namespace DK
 
         bool Besieges => _stats.GoesForTheHeart || _data.Cornered || _data.Storming;
 
+        public bool IsStorming => _data.Storming;
+
         /// <summary>Sends it for the heart instead of the gold. Whoever already has some goes home with it.</summary>
         public void Storm() => _data.Storming = CarriedGold <= 0 && !IsFleeing;
 

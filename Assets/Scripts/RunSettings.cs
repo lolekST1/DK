@@ -15,6 +15,13 @@ namespace DK
         public static MapKind Map = MapKind.Hollow;
         public static int Seed = ClassicSeed;
 
+        /// <summary>What the next single map is played under.</summary>
+        public static bool Endless;
+        public static readonly System.Collections.Generic.List<Burden> Burdens = new System.Collections.Generic.List<Burden>();
+
+        /// <summary>The daily map to play instead of all of the above, or 0.</summary>
+        public static int Day;
+
         /// <summary>False on the first load, when the title screen should be up.</summary>
         public static bool Started;
 
@@ -41,19 +48,30 @@ namespace DK
             set => _campaign = value;
         }
 
+        static Records _records;
+
+        /// <summary>The book of what has been done so far, for as long as the browser keeps it.</summary>
+        public static Records Records => _records ??= Records.Load();
+
         public static GameState TakeState()
         {
             var state = Loaded;
             Loaded = null;
-            if (state != null || !Started) Land = LandId.None;
+            if (state != null || !Started) (Land, Day) = (LandId.None, 0);
             if (state == null)
                 // Behind the title it is always the same quiet corner of the smallest map.
-                return new GameState(Started ? MapCatalog.Make(Map, Difficulty, Seed) : MapCatalog.Make(MapKind.Hollow, Difficulty.Keeper, ClassicSeed));
+                return new GameState(Started && Day > 0 ? MapCatalog.Daily(Day) : Started ? MapCatalog.Make(Map, Difficulty, Seed, Endless, Burdens) : MapCatalog.Make(MapKind.Hollow, Difficulty.Keeper, ClassicSeed));
 
             // So that playing it again means this one.
-            (Map, Difficulty, Seed) = (state.Map.Kind, state.Map.Difficulty, state.Map.Seed);
-            Land = state.Map.Land;
             Started = true;
+            Land = state.Map.Land;
+            Day = state.Map.Day;
+            // The day and the campaign bring their own rules, and leave alone what was chosen for single maps.
+            if (Day > 0 || Land != LandId.None) return state;
+
+            (Map, Difficulty, Seed, Endless) = (state.Map.Kind, state.Map.Difficulty, state.Map.Seed, state.Map.Endless);
+            Burdens.Clear();
+            Burdens.AddRange(state.Map.Burdens);
             return state;
         }
 

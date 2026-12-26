@@ -36,6 +36,9 @@ namespace DK
         /// <summary>The other keeper, or null on a map without one.</summary>
         public readonly Rival Rival;
 
+        /// <summary>What will be told about all this.</summary>
+        public readonly Annals Annals;
+
         readonly Transform _root;
         readonly List<ImpAI> _imps = new List<ImpAI>();
         readonly List<Vector2Int> _homes;
@@ -100,11 +103,12 @@ namespace DK
             Heroes.RaidInterval = plan.RaidInterval;
             Heroes.DigInAfter = plan.DigInAfter;
             Heroes.MaxHeroes = plan.MaxHeroes;
-            Heroes.WavesBeforeLord = plan.RaidsBeforeLord;
+            Heroes.WavesBeforeLord = plan.Endless ? int.MaxValue : plan.RaidsBeforeLord;
             Heroes.Strength = plan.HeroStrength;
             Heroes.Boss = plan.Boss;
             Heroes.Storms = plan.Storms;
             Heroes.Council = plan.Council;
+            Heroes.Endless = plan.Endless;
             Heroes.WarBehind = plan.WarBehind;
             Heroes.Purse = plan.Purse;
             Heroes.Prison = Prison;
@@ -144,6 +148,7 @@ namespace DK
             if (plan.Incidents)
                 Incidents.Configure(Grid, Rooms, Spillage, Economy, Creatures, Heroes, Research, Workshop, Defences, IsOccupied, plan.Seed, state.Incident);
             if (plan.Rival) Rival = new Rival(this, fresh);
+            Annals = new Annals(this);
             if (fresh) return;
 
             // Everybody is back, so they can be told about each other.

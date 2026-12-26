@@ -38,6 +38,15 @@ public class RobotPlayer
     /// <summary>The top difficulty.</summary>
     public static void Merciless() => _difficulty = Difficulty.Overlord;
 
+    static bool _endless;
+    static Burden[] _burdens = new Burden[0];
+
+    public static void Handicap(bool endless, string burdens)
+    {
+        _endless = endless;
+        if (burdens != "") _burdens = Array.ConvertAll(burdens.Split(','), Enum.Parse<Burden>);
+    }
+
     readonly Plan _plan;
     readonly System.Random _random;
     readonly Dictionary<MonoBehaviour, Action> _actors = new Dictionary<MonoBehaviour, Action>();
@@ -70,7 +79,7 @@ public class RobotPlayer
     public Outcome Result => _director.Result;
 
     public RobotPlayer(Plan plan, int seed, MapKind map = MapKind.Hollow)
-        : this(plan, new GameState(MapCatalog.Make(map, _difficulty, seed))) { }
+        : this(plan, new GameState(MapCatalog.Make(map, _difficulty, seed, _endless, _burdens))) { }
 
     public RobotPlayer(Plan plan, GameState state)
     {
@@ -657,9 +666,9 @@ public static partial class TestHarness
             for (int seed = 1; seed <= seeds; seed++)
             {
                 var robot = new RobotPlayer(RobotPlayer.Plans().Find(p => p.Name == name), seed * 101, Enum.Parse<MapKind>(map));
-                robot.Play(60f, verbose ? r => Console.WriteLine(r.Describe()) : (Action<RobotPlayer>)null);
+                robot.Play(robot.Dungeon.Plan.Endless ? 150f : 60f, verbose ? r => Console.WriteLine(r.Describe()) : (Action<RobotPlayer>)null);
                 if (robot.Result == Outcome.Won) won++;
-                Console.WriteLine(robot.Describe());
+                Console.WriteLine(robot.Describe() + " | fame " + Records.FameOf(robot.Dungeon.State));
             }
 
             Console.WriteLine($"  -> {name}: {won} of {seeds}");

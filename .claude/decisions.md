@@ -59,3 +59,15 @@ data | decyzja | uzasadnienie | jak cofnąć
 2026-12-25 | Bohater zabity przez stwora rywala liczy się graczowi i może trafić do jego więzienia | rzadki przypadek, a osobne liczenie wymagałoby zmian w kronice bohaterów | `HeroManager.cs`
 2026-12-25 | Rywala nie widać i nie słychać w nieodkrytej części mapy, a jego komnaty na mapce mają jeden kolor | odkrywanie ma mieć sens, a ważniejsze jest czyje to niż co to | `HideRival` w `Stagehand.cs`, `Colour` w `MiniMap.cs`
 2026-12-25 | Testy wojny z rywalem idą w osobnym procesie obok reszty | razem trwały ponad dwie minuty | `run.ps1`, przełącznik `-War`
+2026-12-26 | Tryb bez końca nie ma zwycięstwa i nie działa na mapie Dwa Trony | liczy się, ile najazdów przetrwa serce, a z rywalem jedno z serc i tak musi pęknąć | `CanBeEndless` w `MapPlan.cs`
+2026-12-26 | W trybie bez końca co piąty najazd prowadzi dowódca, a po dziesiątym co drugi idzie wprost po serce | sam wzrost liczby bohaterów byłby nudny, a złodzieje złota nigdy nie skończyliby gry | `PlanEndless` w `HeroManager.cs`
+2026-12-26 | W trybie bez końca bohaterowie sami przekopują się po 8 minutach na każdej mapie | bez tego zamknięta brama dawałaby grę, której nie da się przegrać | `SecondsToOpenGate` w `MapPlan.cs`
+2026-12-26 | Sześć utrudnień do wyboru, tylko w pojedynczych lochach | krainy kampanii mają własne reguły i własny balans | `Burdens.cs`
+2026-12-26 | Premie do sławy (20 do 60%) wynikają z pomiaru, o ile wcześniej pada z danym utrudnieniem dobry robot | nagroda ma odpowiadać trudności, a nie przeczuciu | `WorthOf` w `Burdens.cs`
+2026-12-26 | Mapa dnia powstaje z daty UTC, zawsze jest bez końca, z dwoma utrudnieniami i na średnim poziomie | wszyscy grają tę samą bez serwera, a jedna zasada pozwala porównywać wyniki | `Daily` w `MapPlan.cs`
+2026-12-26 | Mapę dnia można powtarzać, liczy się najlepsza próba | zakaz i tak dałoby się obejść, a wyniki zostają tylko w przeglądarce gracza | `Settle` w `Records.cs`
+2026-12-26 | Nie ma wspólnej tabeli wyników | wymagałaby serwera i danych graczy, czego plan nie przewiduje | osobne zadanie
+2026-12-26 | Rekordy i osiągnięcia zapisują się dopiero na końcu rozgrywki, osobno od zapisów gry | jedno miejsce rozliczenia i brak nabijania wyniku wczytywaniem | `Conclude` w `GameBootstrap.cs`
+2026-12-26 | Nagrodą za utrudnienia jest sława i osiągnięcia, a nie premie do następnych gier | stałe premie psułyby porównywanie wyników i mapę dnia | `Records.cs`
+2026-12-26 | Kronika zapisuje fakty, a nie gotowe zdania, i pokazuje 9 najciekawszych na ekranie końcowym | dzięki temu działa w obu językach i nie jest listą poległych | `Annals.cs`
+2026-12-26 | Muzyka to trzy pętle syntezowane przy starcie, z osobnym wyłącznikiem w menu pauzy | bez plików dźwiękowych i licencji, tak jak reszta dźwięków | `Soundscape.cs`

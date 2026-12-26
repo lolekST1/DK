@@ -119,12 +119,7 @@ namespace DK
             }
 
             Line(T("Or a single dungeon: pick a place to dig, then how the land above will treat you.", "Możesz też rozegrać pojedynczy loch: wybierz miejsce, a potem kliknij, jak potraktuje Cię świat na powierzchni."), 25f, new Vector2(0f, -8f), UiKit.Ash);
-            // Named in the language it leads to, for whoever cannot read this one.
-            Choice(T("Polski", "English"), -285f, () =>
-            {
-                RunSettings.ChooseLanguage(!Polish);
-                ToTitle();
-            });
+            ShowMore(-285f);
             Controls(-370f);
         }
 
@@ -137,8 +132,8 @@ namespace DK
             Open(0.62f);
             GameClock.Stopped = true;
             Heading(T("Paused", "Pauza"), 92f, new Vector2(0f, 420f), UiKit.Gold);
-            Line(_game.Plan.Name + ", " + Challenge.Get(_game.Plan.Difficulty).Name + T(", map ", ", mapa ") + _game.Seed + ", " + Clock(_game.Director.Elapsed),
-                 27f, new Vector2(0f, 352f), UiKit.Ash);
+            Line(_game.Plan.Name + ", " + Challenge.Get(_game.Plan.Difficulty).Name + T(", map ", ", mapa ") + _game.Seed + ", " + Clock(_game.Director.Elapsed) +
+                 (_game.Plan.Burdens.Count > 0 ? T(", burdens: ", ", utrudnienia: ") + string.Join(", ", _game.Plan.Burdens.ConvertAll(Burdens.NameOf)).ToLowerInvariant() : ""), 27f, new Vector2(0f, 352f), UiKit.Ash);
             Line(_game.Plan.GoalText, 27f, new Vector2(0f, 312f), UiKit.Bone);
             Choice(T("Back to the dungeon", "Wróć do lochu"), 240f, Close);
             Choice(note ?? T("Save the game", "Zapisz grę"), 164f, () => Pause(_game.Save(SaveSlot.Manual) ? T("Saved", "Zapisano") : T("Could not be saved", "Nie udało się zapisać")));
@@ -165,15 +160,18 @@ namespace DK
             var plan = _game.Plan;
             var campaign = plan.Land != LandId.None ? RunSettings.Campaign : null;
             bool crowned = won && campaign != null && campaign.IsOver;
-            Heading(crowned ? T("The world above is yours", "Powierzchnia należy do Ciebie") : won ? T("The dungeon is yours", "Loch należy do Ciebie") : T("The heart is broken", "Serce pękło"), 104f, new Vector2(0f, 300f), won ? UiKit.Gold : UiKit.Blood);
+            Heading(crowned ? T("The world above is yours", "Powierzchnia należy do Ciebie") : won ? T("The dungeon is yours", "Loch należy do Ciebie") : T("The heart is broken", "Serce pękło"), 104f, new Vector2(0f, 400f), won ? UiKit.Gold : UiKit.Blood);
             Line(crowned ? T("Seven lands, four commanders, and nobody left up there who would dare to come down.", "Siedem krain i czworo dowódców za Tobą, a na górze nie ma już nikogo, kto odważyłby się zejść pod ziemię.")
                  : won && plan.Land != LandId.None ? T("Another land is yours: ", "Zdobyta kraina: ") + plan.Name + "."
                  : plan.Land != LandId.None ? T("Not this time. What it takes: ", "Tym razem się nie udało. Zadanie w tej krainie: ") + plan.GoalText + "."
+                 : plan.Endless ? Records.RaidsHeld(_game.Dungeon.State) is int held && held > 0
+                     ? T($"It outlived {held} {(held == 1 ? "raid" : "raids")} before somebody got to it.", $"Zanim ktoś się do niego przedarł, loch przetrwał {held} {Plural(held, "najazd", "najazdy", "najazdów")}.")
+                     : T("The very first raid was enough.", "Wystarczył już pierwszy najazd.")
                  : plan.Rival ? won ? T("The other heart is dust, and there is nobody left down here to share the gold with.", "Serce rywala rozpadło się w pył i nie musisz już z nikim dzielić się złotem tej góry.")
                                     : T("The mountain belongs to one keeper now, and it is somebody else.", "Góra ma odtąd jednego władcę i jest nim ktoś inny.")
                  : won && !_game.Heroes.LordDefeated ? T("The vault is full, and nobody up there can afford another raid.", "Skarbiec pęka w szwach, a na powierzchni nikogo już nie stać na kolejny najazd.")
                  : won ? T("The High Marshal lies dead in your halls, and nobody is left to send another.", "Wielki Marszałek poległ w Twoich komnatach i nie ma już kto przysłać następnego.") : T("The High Marshal will sleep well tonight.", "Wielki Marszałek będzie dziś spał spokojnie."),
-                 34f, new Vector2(0f, 212f), UiKit.Bone);
+                 34f, new Vector2(0f, 312f), UiKit.Bone);
 
             var heroes = _game.Heroes;
 
@@ -187,15 +185,17 @@ namespace DK
             for (int i = 0; i < names.Length; i++)
             {
                 float x = (i - 2) * 230f;
-                Heading(values[i], 58f, new Vector2(x, 95f), UiKit.Gold);
-                Line(names[i], 26f, new Vector2(x, 42f), UiKit.Ash);
+                Heading(values[i], 58f, new Vector2(x, 205f), UiKit.Gold);
+                Line(names[i], 26f, new Vector2(x, 152f), UiKit.Ash);
             }
 
+            ShowVerdict();
+            const float Aside = 470f;
             if (plan.Land != LandId.None)
-                Choice(won && campaign?.Spoils != null ? T("Divide the spoils", "Podziel zdobycze") : T("Map of the world", "Mapa świata"), -70f, ShowCampaign);
-            else Choice(T("Dig a new map", "Nowa mapa"), -70f, () => Begin(true));
-            if (CanRepeat) Choice(T("Start this map again", "Ta sama mapa od nowa"), -150f, () => Begin(false));
-            Choice(T("Title screen", "Ekran tytułowy"), -230f, ToTitle);
+                Choice(won && campaign?.Spoils != null ? T("Divide the spoils", "Podziel zdobycze") : T("Map of the world", "Mapa świata"), -70f, ShowCampaign, Aside);
+            else Choice(T("Dig a new map", "Nowa mapa"), -70f, () => Begin(true), Aside);
+            if (CanRepeat) Choice(T("Start this map again", "Ta sama mapa od nowa"), -150f, () => Begin(false), Aside);
+            Choice(T("Title screen", "Ekran tytułowy"), -230f, ToTitle, Aside);
         }
 
         // ---------------------------------------------------------------- pieces
@@ -233,7 +233,12 @@ namespace DK
             }
 
             RunSettings.Land = LandId.None;
-            if (newMap) RunSettings.NewMap();
+            if (newMap)
+            {
+                RunSettings.NewMap();
+                RunSettings.Day = 0;
+            }
+
             RunSettings.Started = true;
             _game.Director.Restart();
         }
@@ -263,8 +268,8 @@ namespace DK
             UiKit.Rect(_page, "Line", new Vector2(0.5f, 0.5f), at, new Vector2(1500f, size * 1.6f)),
             text, size, colour, TextAlignmentOptions.Center));
 
-        void Choice(string text, float y, System.Action click) => UiKit.Button(
-            UiKit.Rect(_page, text, new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(460f, 68f)), text, 32f, click);
+        void Choice(string text, float y, System.Action click, float x = 0f) => UiKit.Button(
+            UiKit.Rect(_page, text, new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(460f, 68f)), text, 32f, click);
 
         void Controls(float y)
         {
@@ -287,6 +292,15 @@ namespace DK
                 };
                 TintVolume(button);
             }
+
+            var music = UiKit.Button(UiKit.Rect(_page, "Music", new Vector2(0.5f, 0.5f), new Vector2(345f, y), new Vector2(200f, 44f)), "", 24f, null);
+            void Name() => music.Caption.text = Soundscape.Music ? T("Music: on", "Muzyka: tak") : T("Music: off", "Muzyka: nie");
+            music.Clicked = () =>
+            {
+                Soundscape.Music = !Soundscape.Music;
+                Name();
+            };
+            Name();
         }
 
         static void TintVolume(UiButton button)

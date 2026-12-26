@@ -29,7 +29,8 @@ the button on the title screen switches it; the choice is remembered.
 ### Controls
 
 The game opens on a title screen with a campaign, five single maps and three difficulties; clicking a difficulty
-starts the run, and no two maps come out the same. Every tool has a button at the bottom of the screen — click it, or use the key. A price turns red when
+starts the run, and no two maps come out the same. The row below has today's map, the rules of single
+maps, the book of deeds and the language. Every tool has a button at the bottom of the screen — click it, or use the key. A price turns red when
 the vault cannot cover it.
 
 | Input | Action |
@@ -128,6 +129,9 @@ Assets/Scripts/
   MapPlan.cs          What makes a map: size, terrain, goal, raids, forbidden rooms, events
   Lands.cs            The twelve lands: plan, texts, ways between them
   Campaign.cs         What is won, who comes along, upgrades and heroes who got away
+  Burdens.cs          What a player can take on before a run, as changes to the plan
+  Records.cs          Fame, the best of each map, feats and daily maps; outlives every save
+  Annals.cs           What will be told about a run, kept as facts and worded when shown
   MapMaker.cs         Lays a plan out from a seed: lakes, lava, granite, things to find
   Discoveries.cs      Hoards, old rooms, prisoners and tombs, sprung when dug into
   Incidents.cs        Things that come up and want an answer within forty seconds
@@ -184,9 +188,10 @@ Assets/Scripts/View/  Everything seen and heard. Reads the rules above, never th
   PossessionView.cs   The view from behind a creature's eyes, and its controls
   Stagehand.cs        Turns game events into sparks, sounds, shakes and health bars
   Fx.cs               Pooled particles
-  Soundscape.cs       Every sound, synthesised at startup
+  Soundscape.cs       Every sound and the music, synthesised at startup
   GameMenu.cs         Title, pause, save and load, end of run
   CampaignPages.cs    Map of the world and the page of spoils
+  RecordsPages.cs     Rules of a run, today's map, the book of deeds, fame and chronicle at the end
   Parchment.cs        The parchment the map of the world is drawn on
   Autosave.cs         Writes the run down every two minutes and when the player looks away
   IncidentPanel.cs    The question an event asks, its answers and the clock
@@ -256,6 +261,35 @@ Granite cannot be dug. A fire trap beside lava needs no crates. Digging into a h
 finds a hoard, an old room that is yours from then on, a prisoner who joins you, or a tomb with
 gold and guards in it. Before the first raid a tomb has only the gold.
 
+### Reasons to come back
+
+**Without end.** The rules page of the title screen turns off the last raid. Every fifth raid then
+has a commander at its head, companies go on growing after the tenth until ten heroes come at once, everybody in them
+grows stronger with each raid, and past the tenth every other raid goes for the heart instead of the gold.
+There is no winning it; what counts is how many raids the heart outlives. Two Thrones is left out,
+because one of the two keepers has to fall.
+
+**Burdens.** Six of them, each a change to the `MapPlan` and nothing else, each worth more fame: no
+torches, commanders ahead of their time, greedy creatures, barren rock, raids that come faster, no
+library. They work with or without an end, but not in the campaign, whose lands have rules of their own.
+
+**Today's map.** `MapCatalog.Daily` works the map, the seed and two burdens out of the date in UTC, so
+everybody digs in the same rock without a server. It can be tried as often as you like and the best
+try of the day counts.
+
+**The book of deeds.** `Records` keeps the best run of every map, thirteen feats and the daily maps, in
+the browser and apart from the saves. Fame is 40 for a raid lived through, 10 for a hero beaten, 30 for
+a chamber opened and 500 for a win, times the difficulty and the burdens. It is entered when a run
+ends, so leaving one early leaves no trace.
+
+**The chronicle.** `Annals` listens to the rules and writes down what is worth telling: the first hero
+slain, a veteran who came back once too often, a creature lost, a heart that nearly broke. The nine
+best lines are shown when the run is over. A commander who falls leaves a banner beside the heart.
+
+**Music.** A lute while nothing is happening, drums when raiders are in the dungeon, horns over them when
+it is the heart they are after. Four loops of the same length, started together, so they stay in step.
+It can be switched off on its own in the pause menu.
+
 ### Prison
 
 A hero beaten while a cell stands free is taken instead of killed. A creature sent to guard the
@@ -318,6 +352,7 @@ least two of three sensible plans have to win. `-Robots 3 -Plan turtle` plays on
 and prints how it went; add `-Merciless` for the hard setting. `-Land GraniteMarch` plays one land,
 `-Map Thrones` plays against the other keeper, `-War` runs only the checks of that keeper,
 and `-Campaign 0` and `-Campaign 1` play the whole campaign, one side of every fork each.
+`-Endless` takes the last raid away and `-Under "Dark,Greed"` adds burdens.
 
 Wounds only close in a lair. A creature that comes out of a fight badly hurt goes to bed
 unprompted and sleeps itself whole, which is what the quiet between raids is for — and a
@@ -592,6 +627,10 @@ It compiles the rule classes against stub Unity types (the view is left to Unity
   the crew's banked gold matching what it mined.
 
 This covers logic only. Rendering, input, and the WebGL build still need the Editor.
+
+`StageFiveChecks` covers runs without end, burdens, the daily map, the chronicle and the records: that
+every burden changes something, that thirty raids do not end a run and a good player still loses it, that
+a date always gives the same map, and that a torn book of records is replaced rather than trusted.
 
 ## Out of scope for this prototype
 
