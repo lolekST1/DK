@@ -74,11 +74,17 @@ namespace DK
 
         void OnDestroy() => Destroy(_look);
 
+        /// <summary>What the run came to, once it is over.</summary>
+        public Verdict Verdict { get; private set; }
+
         /// <summary>Before anything is shown, so the end screen already knows what there is to choose from.</summary>
         void Conclude(Outcome outcome)
         {
             var campaign = Plan.Land != LandId.None ? RunSettings.Campaign : null;
             if (campaign != null && campaign.Conclude(Dungeon.Store())) campaign.Save();
+
+            Verdict = RunSettings.Records.Settle(Dungeon.Store(), campaign != null && campaign.IsOver);
+            RunSettings.Records.Save();
         }
 
         /// <summary>Writes the run down as it stands. False when there is nowhere to keep it.</summary>

@@ -73,3 +73,6 @@ Thumbs.db
 
 # Burst leaves this behind after every WebGL build
 /Data/
+
+# The test framework leaves these behind while a build is running
+/Assets/Resources/PerformanceTestRun*.json*

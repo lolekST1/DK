@@ -166,6 +166,9 @@ namespace DK
             new[] { HeroKind.Knight, HeroKind.Knight, HeroKind.Priest, HeroKind.Wizard, HeroKind.Archer },
         };
 
+        /// <summary>After this many raids there is nothing new to send, only more of it.</summary>
+        public static int LongestWar => Companies.Length;
+
         readonly HeroChronicle _chronicle;
         readonly int[] _order;
 
@@ -182,7 +185,7 @@ namespace DK
                 if (random.Next(2) == 0) (_order[i], _order[i + 1]) = (_order[i + 1], _order[i]);
         }
 
-        public WavePlan Plan(int wave, bool lord, HeroKind boss = HeroKind.Lord)
+        public WavePlan Plan(int wave, bool lord, HeroKind boss = HeroKind.Lord, int more = 0, int most = 0)
         {
             var plan = new WavePlan { Lord = lord };
 
@@ -212,6 +215,11 @@ namespace DK
             }
 
             if (!lord && _chronicle.TakeRumour()) plan.Members.Add(_chronicle.Recruit(HeroKind.Thief));
+
+            // Last, and only while there is room at the gate: whoever does not fit is never seen
+            // again, and that must not be somebody with a grudge.
+            var trades = Companies[Companies.Length - 1];
+            for (int i = 0; i < more && plan.Members.Count < most; i++) plan.Members.Add(_chronicle.Recruit(trades[i % trades.Length]));
             return plan;
         }
     }

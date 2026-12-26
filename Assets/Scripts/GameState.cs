@@ -32,6 +32,7 @@ namespace DK
         /// <summary>Seconds played, at whatever speed they were played.</summary>
         public float Elapsed;
         public Outcome Result;
+        public List<Entry> Annals = new List<Entry>();
 
         public GameState() { }
 

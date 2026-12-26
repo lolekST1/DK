@@ -46,7 +46,7 @@ namespace DK
 
         /// <summary>See the fields of the same names in <see cref="MapPlan"/>.</summary>
         public HeroKind Boss = HeroKind.Lord;
-        public bool Storms, Council;
+        public bool Storms, Council, Endless;
         public int WarBehind, Purse;
 
         /// <summary>Set while the heart is out in the open, which nobody up there means to miss.</summary>
@@ -75,6 +75,9 @@ namespace DK
         public Battlefield Battlefield => _battlefield;
 
         public HeroChronicle Chronicle { get; private set; }
+
+        /// <summary>Whether anybody in the dungeon has come for the heart who would usually come for the gold.</summary>
+        public bool IsStormed => _heroes.Exists(h => h.IsStorming);
 
         /// <summary>The next raid, once it is close enough for word to have come. Otherwise null.</summary>
         public WavePlan NextWave => _data.HasNextWave ? _data.NextWave : null;
@@ -248,6 +251,8 @@ namespace DK
         /// </summary>
         WavePlan PlanWave()
         {
+            if (Endless) return PlanEndless();
+
             bool last = WavesSent >= WavesBeforeLord;
             var plan = _planner.Plan(WavesSent + WarBehind, last && !Storms && !LordSent, Boss);
             plan.Storm = last && Storms;
@@ -259,12 +264,31 @@ namespace DK
             return plan;
         }
 
+        /// <summary>
+        /// Without end: every fifth raid has a commander at its head, one after another, and past
+        /// the companies there are the raids go on growing by a head for every two of them, until the dungeon
+        /// holds no more. From there on only their strength grows.
+        /// </summary>
+        WavePlan PlanEndless()
+        {
+            int every = Council ? 3 : 5;
+            var plan = _planner.Plan(WavesSent, false, Boss, Mathf.Max(0, WavesSent - WavePlanner.LongestWar + 1) / 2, MaxHeroes - 1);
+            if (WavesSent % every == every - 1)
+                plan.Members.Insert(0, Chronicle.Recruit(Everybody[WavesSent / every % Everybody.Length]));
+            // Past the war as it is known up there, some of them no longer come for the gold.
+            plan.Storm = WavesSent >= WavePlanner.LongestWar && WavesSent % 2 == 1;
+            return plan;
+        }
+
+        static readonly HeroKind[] Everybody = { HeroKind.Paymaster, HeroKind.Huntress, HeroKind.Breaker, HeroKind.Lord };
+
         static readonly HeroKind[] Others = { HeroKind.Paymaster, HeroKind.Huntress, HeroKind.Breaker };
 
         /// <summary>What is left of a commander who has already been beaten once.</summary>
         const float BeatenBefore = 0.4f;
 
         float StrengthOf(HeroKind kind) =>
+            Endless && HeroCatalog.Commands(kind) ? Strength * (BeatenBefore + GrowthPerWave * WavesSent) :
             !HeroCatalog.Commands(kind) ? Strength * (1f + GrowthPerWave * (WavesSent + WarBehind))
             : kind == Boss ? Strength : Strength * BeatenBefore;
 

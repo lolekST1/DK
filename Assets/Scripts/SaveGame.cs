@@ -119,7 +119,7 @@ namespace DK
             if (!state.Finds.TrueForAll(f => Inside(f.Cell)) || !state.Defences.Pieces.TrueForAll(p => Inside(p.Cell) && Known(p.Kind))) return false;
             if (!Inside(state.Rooms.PortalCell) || !Inside(state.Rooms.HeroGateCell) || !Inside(state.Heart.Cell)) return false;
             var map = state.Map;
-            if (!Known(map.Kind) || !Known(map.Land) || !Known(map.Goal) || !Known(map.Boss) || !Known(map.Difficulty) || !map.Known.TrueForAll(Known) ||
+            if (!Known(map.Kind) || !Known(map.Land) || !Known(map.Goal) || !Known(map.Boss) || !Known(map.Difficulty) || !map.Known.TrueForAll(Known) || !map.Burdens.TrueForAll(Known) || !state.Annals.TrueForAll(e => Known(e.What)) ||
                 !map.Upgrades.TrueForAll(Known) || !map.Company.TrueForAll(c => Known(c.Kind))) return false;
             // A heart that has never been anywhere keeps no path and no position.
             var heart = state.Heart;

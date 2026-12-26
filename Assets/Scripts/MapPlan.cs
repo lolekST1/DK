@@ -53,6 +53,9 @@ namespace DK
 
         /// <summary>Break the other keeper's heart. Counts the damage in hundredths.</summary>
         Conquer,
+
+        /// <summary>Nothing to reach. See <see cref="MapPlan.Endless"/>.</summary>
+        Endure,
     }
 
     /// <summary>A creature that comes along from the land before.</summary>
@@ -177,6 +180,18 @@ namespace DK
         public int RivalGarrison = 9;
         public float RivalTruce = 600f;
 
+        /// <summary>
+        /// The raids never stop and never stop growing, so the only question is how many of them
+        /// the heart will outlive.
+        /// </summary>
+        public bool Endless;
+
+        /// <summary>What the keeper took on of their own accord. The figures already reckon with it.</summary>
+        public List<Burden> Burdens = new List<Burden>();
+
+        /// <summary>Which daily map this is, or 0. See <see cref="Records.DayOf"/>.</summary>
+        public int Day;
+
         // ---------------------------------------------------------------- what only the campaign uses
 
         /// <summary>Which land of which campaign this is. <see cref="LandId.None"/> is a map played for itself.</summary>
@@ -225,7 +240,9 @@ namespace DK
         public int HeartHealth = DungeonHeart.DefaultHealth;
         public float WageFactor = 1f, MendFactor = 1f, TrapFactor = 1f, BookFactor = 1f;
 
-        public string Name => Land == LandId.None ? MapCatalog.NameOf(Kind) : Lands.Get(Land).Name;
+        public string Name => Land != LandId.None ? Lands.Get(Land).Name
+            : Day > 0 ? T("Daily map: ", "Mapa dnia: ") + MapCatalog.NameOf(Kind)
+            : MapCatalog.NameOf(Kind) + (Endless ? T(", without end", ", bez końca") : "");
 
         public string GoalText
         {
@@ -245,6 +262,7 @@ namespace DK
                     case Goal.MoveHeart: return T("Carry the heart to its new chamber", "Przenieś serce lochu do nowej komnaty");
                     case Goal.Scholar: return T($"Work out {GoalAmount} subjects in the library", $"Opracuj w bibliotece zagadnienia w liczbie {GoalAmount}");
                     case Goal.Champions: return T($"Train {GoalAmount} creatures to level {ChampionLevel}", $"Wyszkol na poziom {ChampionLevel} stwory w liczbie {GoalAmount}");
+                    case Goal.Endure: return T("Outlive as many raids as you can", "Przetrwaj jak najwięcej najazdów");
                     case Goal.Conquer: return T("Break the other keeper's heart", "Zniszcz serce lochu, w którym rządzi rywal");
                     default:
                         return Boss == HeroKind.Lord
@@ -293,6 +311,40 @@ namespace DK
                              "Niewielki loch w zwykłej skale, w którym najłatwiej się wszystkiego nauczyć");
             }
         }
+
+        /// <summary>On the Thrones there is an enemy to beat, and no time to wait for others.</summary>
+        public static bool CanBeEndless(MapKind kind) => kind != MapKind.Thrones;
+
+        /// <summary>
+        /// The map everybody plays on that day: the same rock, the same two burdens and the same
+        /// raids, worked out from the date alone, so nobody has to be asked for it.
+        /// </summary>
+        public static MapPlan Daily(int day)
+        {
+            var dice = new Dice(day * 31 + 7);
+            var maps = Array.FindAll(All, CanBeEndless);
+            var kind = maps[dice.Next(maps.Length)];
+            int first = dice.Next(Burdens.All.Length), second = (first + 1 + dice.Next(Burdens.All.Length - 1)) % Burdens.All.Length;
+            var plan = Make(kind, Difficulty.Keeper, 1 + dice.Next(999999), true, new[] { Burdens.All[first], Burdens.All[second] });
+            plan.Day = day;
+            return plan;
+        }
+
+        public static MapPlan Make(MapKind kind, Difficulty difficulty, int seed, bool endless, IEnumerable<Burden> burdens)
+        {
+            var plan = Make(kind, difficulty, seed);
+            foreach (var burden in burdens) Burdens.Put(burden, plan);
+            if (!endless || !CanBeEndless(kind)) return plan;
+
+            plan.Endless = true;
+            plan.Goal = Goal.Endure;
+            plan.GoalAmount = 0;
+            // A gate nobody opens would be a run nobody loses.
+            if (plan.DigInAfter <= 0f) plan.DigInAfter = SecondsToOpenGate;
+            return plan;
+        }
+
+        const float SecondsToOpenGate = 480f;
 
         public static MapPlan Make(MapKind kind, Difficulty difficulty, int seed)
         {
