@@ -1,6 +1,6 @@
 # Plan rozwoju gry
 
-Stan na 26.12.2026. Wszystkie pięć etapów jest zbudowanych razem z przebudowami, ale żaden nie przeszedł jeszcze próby z żywymi graczami. Etap 5 czeka na wydanie.
+Stan na 26.12.2026. Wszystkie pięć etapów jest zbudowanych razem z przebudowami, ale żaden nie przeszedł jeszcze próby z żywymi graczami. Etap 5 wydany 26.12.2026.
 
 ## Cel
 
