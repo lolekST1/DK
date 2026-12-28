@@ -150,7 +150,20 @@ public static partial class TestHarness
 
         SaveGame.Forget(SaveSlot.Auto);
         SaveGame.Forget(SaveSlot.Manual);
-        Check(SaveGame.Latest(_ => true) == null, "with nothing saved there is nothing to go on with");
+        Check(SaveGame.Latest(_ => true) == null && !SaveGame.HasAny, "with nothing saved there is nothing to go on with");
+        foreach (var slot in SaveGame.ByHand)
+        {
+            dungeon.State.SavedAt = slot.ToString();
+            SaveGame.Save(slot, dungeon.State);
+        }
+
+        Check(SaveGame.ByHand.Length == 5 && Array.TrueForAll(SaveGame.ByHand, s => SaveGame.Load(s).SavedAt == s.ToString()), "five runs are kept side by side");
+        int kept = PlayerPrefs.GetString("dk.save.manual", "").Length;
+        Check(kept > 0 && kept * 7 < 500000, $"and all the slots together fit where a browser keeps them ({kept / 1024} KB each)");
+        foreach (var slot in SaveGame.ByHand) SaveGame.Forget(slot);
+        PlayerPrefs.SetString("dk.save.manual", SaveGame.Write(dungeon.State));
+        Check(SaveGame.Load(SaveSlot.Manual) != null, "a save from before they were packed still loads");
+        SaveGame.Forget(SaveSlot.Manual);
         dungeon.State.SavedAt = "2026-01-01T10:00:00";
         SaveGame.Save(SaveSlot.Manual, dungeon.State);
         dungeon.State.SavedAt = "2026-01-01T11:00:00";
@@ -418,8 +431,11 @@ public static partial class TestHarness
         cave.Incidents.Begin(IncidentKind.CaveIn);
         cells = new List<Vector2Int>(cave.Incidents.Cells);
         cave.Spillage.Drop(cells[1], 30);
+        var fallen = new List<Vector2Int>();
+        cave.Incidents.Fell += fallen.AddRange;
         Check(cave.Incidents.Choose(1) && !cave.Grid.IsWalkable(cells[0]) && !cave.Grid.IsWalkable(cells[2]), "left alone, it comes down");
         Check(cave.Grid.IsWalkable(cells[1]) && cave.Spillage.AmountAt(cells[1]) == 30, "but not on what lies there");
+        Check(fallen.Count == 2 && !fallen.Contains(cells[1]), "and the crash is told of only where rock fell");
     }
 
     static float Learned(Dungeon dungeon)

@@ -56,6 +56,7 @@ namespace DK
                 game.Rig.Shake(0.3f);
             };
             game.Incidents.Begun += () => sound.Play(game.Incidents.Current == IncidentKind.CaveIn ? Sfx.Rubble : Sfx.Portal, 0.8f);
+            game.Incidents.Fell += OnRoofFell;
 
             // A loaded run comes with everybody in it, and nobody makes an entrance.
             foreach (var creature in game.Creatures.Creatures) Embody(creature);
@@ -301,6 +302,30 @@ namespace DK
                 _fx.Burst(FxKind.Dust, at, 1, new Color(0.55f, 0.46f, 0.38f, 0.5f), 0.2f, 0.22f, 1.1f, -0.9f, 0.2f);
                 if (Random.value < 0.3f) _fx.Ring(At(cell.x, cell.y) + Vector3.up * 0.05f, 0.7f, new Color(1.6f, 0.5f, 0.15f, 1f), 0.5f);
             }
+        }
+
+        /// <summary>One crash and one jolt, however many tiles came down.</summary>
+        void OnRoofFell(IReadOnlyList<Vector2Int> cells)
+        {
+            var middle = Vector3.zero;
+            int seen = 0;
+            foreach (var cell in cells)
+            {
+                if (!_game.Fog.IsExplored(cell)) continue;
+
+                // From above: the rock is back already, and would hide anything thrown inside it.
+                var at = At(cell.x, cell.y) + Vector3.up * 1.3f;
+                _fx.Burst(FxKind.Chips, at, 22, Stone * 1.4f, 2.2f, 0.15f, 1.3f, 0.2f, 0.45f);
+                _fx.Burst(FxKind.Dust, at, 26, new Color(0.75f, 0.66f, 0.56f, 0.8f), 1.5f, 0.6f, 2.2f, 0.1f, 0.5f);
+                // No torch is left there to show it by.
+                _light.Flash(at, new Color(1.5f, 1.2f, 0.9f), 2.6f, 1.2f);
+                middle += at;
+                seen++;
+            }
+
+            if (seen == 0) return;
+            _sound.Play(Sfx.Rubble, middle / seen);
+            _game.Rig.Shake(0.25f);
         }
 
         void OnHeroGone(HeroAI hero, bool killed, int loot)

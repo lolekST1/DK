@@ -69,12 +69,17 @@ namespace DK
             Line(T("Dig deep. Pay well. Leave nobody to tell the tale", "Kop głęboko, płać uczciwie i nie zostawiaj świadków"), 32f, new Vector2(0f, 342f), UiKit.Bone);
 
             var last = SaveGame.Latest(RunSettings.Counts);
+            float wide = last != null ? 500f : 576f;
             if (last != null)
-                UiKit.Button(UiKit.Rect(_page, "Continue", middle, new Vector2(-296f, 262f), new Vector2(576f, 72f)),
-                             T("Go on: ", "Kontynuuj: ") + last.Map.Name + ", " + Clock(last.Elapsed), 28f, () => _game.Load(last));
+            {
+                UiKit.Button(UiKit.Rect(_page, "Continue", middle, new Vector2(-406f, 262f), new Vector2(wide, 72f)),
+                             T("Go on: ", "Kontynuuj: ") + last.Map.Name + ", " + Clock(last.Elapsed), 26f, () => _game.Load(last));
+                UiKit.Button(UiKit.Rect(_page, "Load", middle, new Vector2(0f, 262f), new Vector2(280f, 72f)),
+                             T("Load a game", "Wczytaj grę"), 28f, () => ShowSlots(false, ShowTitle));
+            }
 
             var campaign = RunSettings.Campaign;
-            UiKit.Button(UiKit.Rect(_page, "Campaign", middle, new Vector2(last != null ? 296f : 0f, 262f), new Vector2(576f, 72f)),
+            UiKit.Button(UiKit.Rect(_page, "Campaign", middle, new Vector2(last != null ? 406f : 0f, 262f), new Vector2(wide, 72f)),
                          campaign == null ? T("Begin the campaign", "Rozpocznij kampanię") : campaign.IsOver ? T("The campaign: won", "Kampania ukończona")
                          : T($"The campaign: land {campaign.Step + 1} of {Lands.Steps}", $"Kampania: kraina {campaign.Step + 1} z {Lands.Steps}"), 32f, ShowCampaign).Tint = Chosen;
 
@@ -136,9 +141,8 @@ namespace DK
                  (_game.Plan.Burdens.Count > 0 ? T(", burdens: ", ", utrudnienia: ") + string.Join(", ", _game.Plan.Burdens.ConvertAll(Burdens.NameOf)).ToLowerInvariant() : ""), 27f, new Vector2(0f, 352f), UiKit.Ash);
             Line(_game.Plan.GoalText, 27f, new Vector2(0f, 312f), UiKit.Bone);
             Choice(T("Back to the dungeon", "Wróć do lochu"), 240f, Close);
-            Choice(note ?? T("Save the game", "Zapisz grę"), 164f, () => Pause(_game.Save(SaveSlot.Manual) ? T("Saved", "Zapisano") : T("Could not be saved", "Nie udało się zapisać")));
-            var saved = SaveGame.Load(SaveSlot.Manual);
-            if (saved != null && RunSettings.Counts(saved)) Choice(T("Load: ", "Wczytaj: ") + saved.Map.Name + ", " + Clock(saved.Elapsed), 88f, () => _game.Load(saved));
+            Choice(note ?? T("Save the game", "Zapisz grę"), 164f, () => ShowSlots(true, Pause));
+            if (SaveGame.HasAny) Choice(T("Load a game", "Wczytaj grę"), 88f, () => ShowSlots(false, Pause));
             else Line(T("Nothing saved yet", "Brak zapisanej gry"), 26f, new Vector2(0f, 88f), UiKit.Ash);
             if (_game.Plan.Land != LandId.None) Choice(T("Map of the world", "Mapa świata"), 12f, ToWorld);
             else Choice(T("Dig a new map", "Nowa mapa"), 12f, () => Begin(true));

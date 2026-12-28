@@ -71,6 +71,9 @@ namespace DK
         /// <summary>Carries what came of it, and whether that is good news.</summary>
         public event Action<string, bool> Settled;
 
+        /// <summary>The roof is down, on these tiles and no others.</summary>
+        public event Action<IReadOnlyList<Vector2Int>> Fell;
+
         public void Configure(GridManager grid, RoomManager rooms, LooseGold loose, ResourceManager economy, CreatureManager creatures,
                               HeroManager heroes, Research research, Workshop workshop, Defences defences,
                               Func<Vector2Int, bool> occupied, int seed, IncidentData data = null)
@@ -310,15 +313,10 @@ namespace DK
         {
             if (_data.Cells.Exists(cell => _occupied(cell))) return false;
 
-            bool fell = false;
-            foreach (var cell in _data.Cells)
-            {
-                if (!IsClear(cell)) continue;
-                _grid.Collapse(cell);
-                fell = true;
-            }
-
-            return fell;
+            var fallen = _data.Cells.FindAll(IsClear);
+            foreach (var cell in fallen) _grid.Collapse(cell);
+            if (fallen.Count > 0) Fell?.Invoke(fallen);
+            return fallen.Count > 0;
         }
 
         bool IsClear(Vector2Int cell) =>
