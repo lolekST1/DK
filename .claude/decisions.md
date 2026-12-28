@@ -71,3 +71,5 @@ data | decyzja | uzasadnienie | jak cofnąć
 2026-12-26 | Nagrodą za utrudnienia jest sława i osiągnięcia, a nie premie do następnych gier | stałe premie psułyby porównywanie wyników i mapę dnia | `Records.cs`
 2026-12-26 | Kronika zapisuje fakty, a nie gotowe zdania, i pokazuje 9 najciekawszych na ekranie końcowym | dzięki temu działa w obu językach i nie jest listą poległych | `Annals.cs`
 2026-12-26 | Muzyka to trzy pętle syntezowane przy starcie, z osobnym wyłącznikiem w menu pauzy | bez plików dźwiękowych i licencji, tak jak reszta dźwięków | `Soundscape.cs`
+2026-12-28 | Napisy jednowierszowe w menu zmniejszają się, gdy nie mieszczą się na stronie | długi tekst nie zawinie się już na sąsiedni wiersz | `Line` w `GameMenu.cs`
+2026-12-28 | Podpowiedzi narzędzi, rady i opisy bohaterów po polsku to pełniejsze zdania, a angielskie zostają bez zmian | urywane zdania brzmiały jak kalka z angielskiego | teksty w `GameHud.cs`
