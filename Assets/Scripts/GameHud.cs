@@ -41,7 +41,7 @@ namespace DK
             new ToolSpec { Tool = PlayerTool.Lightning, Name = T("Lightning", "Piorun"), Blurb = T("Burns every hero near the spot.", "Razi wszystkich bohaterów w pobliżu wskazanego miejsca.") },
             new ToolSpec { Tool = PlayerTool.Heal, Name = T("Heal", "Uzdrowienie"), Blurb = T("Closes the wounds of every creature near the spot.", "Leczy rany wszystkich stworów w pobliżu wskazanego miejsca.") },
             new ToolSpec { Tool = PlayerTool.Rally, Name = T("Rally", "Zbiórka"), Blurb = T("Plants a banner, and your creatures leave what they are doing and gather there.", "Wbija w ziemię sztandar, a stwory rzucają swoje zajęcia i gromadzą się wokół niego.") },
-            new ToolSpec { Tool = PlayerTool.Possess, Name = T("Possess", "Wcielenie"), Blurb = T("Climb into one of your creatures and fight with its claws, half as hard again. It costs 2 gold a second, and nobody gives orders while you are gone.", "Wejdź w skórę stwora i walcz jego pazurami, a ciosy będą o połowę mocniejsze. Kosztuje 2 szt. złota na sekundę i nikt w tym czasie nie wydaje rozkazów.") },
+            new ToolSpec { Tool = PlayerTool.Possess, Name = T("Possess", "Wcielenie"), Blurb = T("Climb into a creature to fight or an imp to dig, half as hard again. It costs 2 gold a second, and nobody gives orders while you are gone.", "Wejdź w skórę stwora, by walczyć, albo chochlika, by kopać, a ciosy będą o połowę mocniejsze. Kosztuje 2 szt. złota na sekundę i nikt w tym czasie nie wydaje rozkazów.") },
             new ToolSpec { Tool = PlayerTool.SummonImp, Name = T("Summon imp", "Nowy chochlik"), Blurb = T("One more pair of hands. Each costs more than the last.", "Przyda się jeszcze jedna para rąk, choć każda następna kosztuje więcej.") },
         };
 
@@ -65,8 +65,14 @@ namespace DK
 
         class Toast
         {
-            public TextMeshProUGUI Text;
+            public RectTransform Root;
+            public CanvasGroup Group;
+            public TextMeshProUGUI Show;
+            public Vector2Int? Cell;
+            public Component Who;
+            public bool Stays;
             public float Age;
+            public float Life => Stays ? 60f : 7f;
         }
 
         const float ToolSize = 68f;
@@ -74,7 +80,8 @@ namespace DK
 
         /// <summary>Between rooms, things that are put on the floor, and spells.</summary>
         const float GroupGap = 14f;
-        const float ToastLife = 4.5f;
+        const float ToastWide = 760f, ToastTall = 40f;
+        const int MostToasts = 6;
 
         GameBootstrap _game;
         RectTransform _root;
@@ -93,6 +100,7 @@ namespace DK
         GameObject _moveHeart, _toolbar;
         TextMeshProUGUI _goal;
         float _refreshTimer, _shownGold, _frameTime;
+        bool _lastStand;
 
         static readonly StringBuilder Builder = new StringBuilder(160);
 
@@ -127,6 +135,7 @@ namespace DK
             BuildWave();
             BuildMeters();
             BuildLines();
+            BuildGoal();
             BuildCard();
 
             // The tools ask the HUD whether the pointer is busy, so a click on a button does
@@ -213,8 +222,15 @@ namespace DK
             {
                 if (hero == null || hero.Bribed == null || hero.Bribed == _bought) continue;
                 _bought = hero.Bribed;
-                Say(_bought.Soul.Name + T(" has taken the Crown's money", " bierze pieniądze Korony i odchodzi"), UiKit.Blood);
+                Say(_bought.Soul.Name + T(" has taken the Crown's money", " bierze pieniądze Korony i odchodzi"), UiKit.Blood, null, _bought);
             }
+
+            // Once a raid, however often they are sent back to work and called again.
+            bool desperate = false;
+            foreach (var imp in _game.Imps) desperate |= imp.State == ImpState.Defending;
+            if (desperate && !_lastStand)
+                Say(T("Your imps have dropped their work to defend the heart", "Chochliki rzuciły robotę i bronią serca"), UiKit.Blood, _game.Heart.Cell);
+            _lastStand = desperate || _lastStand && _game.Heroes.HeroCount > 0;
 
             _raid.text = RaidLine();
             _raid.color = _game.Heroes.HeroCount > 0 ? UiKit.Blood : UiKit.Ash;
@@ -313,7 +329,7 @@ namespace DK
 
         string Boss => HeroCatalog.NameOf(_game.Plan.Boss);
 
-        /// <summary>How far whatever this map counts has got. Empty where it is only a matter of outliving somebody.</summary>
+        /// <summary>How far whatever this map counts has got, or how long until the one to outlive.</summary>
         string GoalLine()
         {
             if (_game.Plan.Endless)
@@ -324,7 +340,9 @@ namespace DK
             }
 
             int now = _game.Director.Progress, all = _game.Plan.GoalAmount;
-            if (all <= 0) return string.Empty;
+            if (all <= 0)
+                return _game.Heroes.LordSent ? T("The commander is here", "Dowódca już tu jest")
+                    : T("Raids before the commander: ", "Najazdy przed dowódcą: ") + _game.Heroes.WavesUntilLord;
 
             switch (_game.Plan.Goal)
             {
@@ -348,8 +366,11 @@ namespace DK
             var rooms = _game.Rooms;
             var economy = _game.Economy;
 
-            var body = _game.Dungeon.Possession.Body;
-            if (body != null)
+            var inside = _game.Dungeon.Possession.Body;
+            if (inside is ImpAI)
+                return T("An imp.   WASD to walk, mouse to look and to dig the rock ahead, Esc to come back",
+                         "Chochlik.   WASD: ruch, mysz: rozglądanie się i kopanie skały przed sobą, Esc: powrót");
+            if (inside is CreatureAI body)
                 return T($"{body.Soul.Name}: {body.Health} of {body.MaxHealth} health.   WASD to walk, mouse to look and strike, Esc to come back",
                          $"{body.Soul.Name}: {body.Health} z {body.MaxHealth} zdrowia.   WASD: ruch, mysz: rozglądanie się i ciosy, Esc: powrót");
 
@@ -422,7 +443,6 @@ namespace DK
 
             if (rival != null) return _game.Plan.GoalText + ".";
 
-            // What a land counts is over the map all the time.
             if (_game.Plan.Storms)
                 return heroes.WavesUntilLord == 0 && heroes.WavesSent > 0
                     ? T("They have stopped caring about the gold. Every raid from now on is after the heart.", "Złoto przestało ich obchodzić i od tej pory każdy najazd idzie prosto po serce.")
@@ -461,51 +481,55 @@ namespace DK
             var creatures = _game.Creatures;
             var heroes = _game.Heroes;
             creatures.CreatureArrived += c => { if (c.Kind != CreatureKind.Turncoat) Say(T($"{c.Soul.Name} the {CreatureCatalog.NameOf(c.Kind)} has come through the portal",
-                                                      $"Przez portal przybywa {c.Soul.Name} ({CreatureCatalog.NameOf(c.Kind).ToLowerInvariant()})"), UiKit.Bone); };
+                                                      $"Przez portal przybywa {c.Soul.Name} ({CreatureCatalog.NameOf(c.Kind).ToLowerInvariant()})"), UiKit.Bone, CellOf(c), c); };
             creatures.CreatureLeft += (c, why) => Say(T($"{c.Soul.Name} the {c.KindName} is gone: {why}",
-                                                          $"{c.Soul.Name}, {c.KindName.ToLowerInvariant()}, opuszcza loch: {why}"), UiKit.Blood);
+                                                          $"{c.Soul.Name}, {c.KindName.ToLowerInvariant()}, opuszcza loch: {why}"), UiKit.Blood, CellOf(c));
             creatures.Payday += paid =>
             {
                 if (creatures.CreatureCount == 0) return;
-                Say(paid ? T("Payday. Everybody is content", "Wypłata. Wszyscy są zadowoleni") : T("Payday, and not enough gold to go round", "Wypłata, a złota nie starcza dla wszystkich"), paid ? UiKit.Gold : UiKit.Blood);
+                Say(paid ? T("Payday. Everybody is content", "Wypłata. Wszyscy są zadowoleni") : T("Payday, and not enough gold to go round", "Wypłata, a złota nie starcza dla wszystkich"), paid ? UiKit.Gold : UiKit.Blood, RoomCell(RoomType.Treasury));
             };
             heroes.WaveArrived += plan =>
             {
+                var first = heroes.HeroCount > 0 ? heroes.Heroes[heroes.HeroCount - 1] : null;
+                var gate = first != null ? CellOf(first) : _game.Rooms.HeroGateCell;
                 Say(plan.Lord ? Boss + T(" has come for the heart", " przychodzi po serce")
                     : plan.Storm ? T("They are storming the heart", "Szturm na serce lochu")
                     : plan.Members.Count == 1 ? T(plan.Members[0].Epithet + " comes in through the gate", "Przez bramę wchodzi " + plan.Members[0].Epithet)
-                    : T(plan.Members.Count + " heroes come in through the gate", "Przez bramę wchodzi drużyna bohaterów: " + plan.Members.Count), UiKit.Blood);
+                    : T(plan.Members.Count + " heroes come in through the gate", "Przez bramę wchodzi drużyna bohaterów: " + plan.Members.Count), UiKit.Blood, gate, first);
                 if (plan.Members.Count == 1) return;
                 foreach (var hero in plan.Members)
-                    if (hero.Level > 0 || !plan.Lord && HeroCatalog.Commands(hero.Kind)) Say(T(hero.Epithet + " is with them", "Jest wśród nich " + hero.Epithet), UiKit.Blood);
+                    if (hero.Level > 0 || !plan.Lord && HeroCatalog.Commands(hero.Kind)) Say(T(hero.Epithet + " is with them", "Jest wśród nich " + hero.Epithet), UiKit.Blood, gate, first);
             };
             heroes.HeroGone += (h, killed, loot) => Say(h.Record.Name + (killed && IsHeld(h.Record) ? T(" is in your prison", h.Record.Female ? " trafiła do Twojego więzienia" : " trafił do Twojego więzienia")
                 : killed ? T(" has fallen", h.Record.Female ? " poległa" : " poległ")
                 : loot > 0 ? T($" got away with {loot} gold and will be back", $" ucieka z łupem ({loot} szt. złota) i wróci")
-                : T(" has fled and will be back", " ucieka i jeszcze wróci")), killed ? UiKit.Gold : UiKit.Blood);
+                : T(" has fled and will be back", " ucieka i jeszcze wróci")), killed ? UiKit.Gold : UiKit.Blood, CellOf(h));
             _game.Dungeon.Prison.Changed += (captive, fate) =>
             {
                 string name = captive.Who.Name;
-                if (fate == Fate.Turned) Say(name + T(" works for you now", " od dziś służy Tobie"), UiKit.Gold);
-                if (fate == Fate.Ransomed) Say(T($"{Prison.RansomOf(captive)} gold for {name}, who will be back", $"Okup: {Prison.RansomOf(captive)} szt. złota. {name} jeszcze tu wróci"), UiKit.Gold);
-                if (fate == Fate.Freed) Say(name + T(" is out of the cell", captive.Who.Female ? " uciekła z celi" : " uciekł z celi"), UiKit.Blood);
+                if (fate == Fate.Turned) Say(name + T(" works for you now", " od dziś służy Tobie"), UiKit.Gold, captive.Cell);
+                if (fate == Fate.Ransomed) Say(T($"{Prison.RansomOf(captive)} gold for {name}, who will be back", $"Okup: {Prison.RansomOf(captive)} szt. złota. {name} jeszcze tu wróci"), UiKit.Gold, captive.Cell);
+                if (fate == Fate.Freed) Say(name + T(" is out of the cell", captive.Who.Female ? " uciekła z celi" : " uciekł z celi"), UiKit.Blood, captive.Cell);
             };
-            _game.Research.Learned += topic => Say(T("Your scribes have mastered ", "Skrybowie opanowali nowy temat: ") + NameOf(topic), new Color(0.60f, 0.82f, 1f));
+            _game.Research.Learned += topic => Say(T("Your scribes have mastered ", "Skrybowie opanowali nowy temat: ") + NameOf(topic), new Color(0.60f, 0.82f, 1f), RoomCell(RoomType.Library));
             _game.Defences.Removed += (piece, byHero) =>
             {
-                if (byHero) Say(T("They have wrecked your ", "Bohaterowie zniszczyli: ") + Defences.Get(piece.Kind).Name.ToLowerInvariant(), UiKit.Blood);
+                if (byHero) Say(T("They have wrecked your ", "Bohaterowie zniszczyli: ") + Defences.Get(piece.Kind).Name.ToLowerInvariant(), UiKit.Blood, piece.Cell);
             };
-            _game.Heroes.DugThrough += _ => Say(T("The heroes have dug their way in", "Bohaterowie przekopali się do lochu"), UiKit.Blood);
-            _game.Dungeon.Discoveries.Opened += find => Say(Found(find), find.Kind == FindKind.Tomb ? UiKit.Blood : UiKit.Gold);
+            _game.Heroes.DugThrough += cell => Say(T("The heroes have dug their way in", "Bohaterowie przekopali się do lochu"), UiKit.Blood, cell);
+            _game.Dungeon.Discoveries.Opened += find => Say(Found(find), find.Kind == FindKind.Tomb ? UiKit.Blood : UiKit.Gold, find.Cell);
             var rival = _game.Dungeon.Rival;
             if (rival != null)
             {
                 var before = rival.Phase;
+                // Where it is headed, because where it comes from is for the player to find.
+                var home = _game.Rooms.HeartCell;
                 rival.PhaseChanged += phase =>
                 {
-                    if (phase == RivalPhase.Tunnelling) Say(T("Somebody is digging towards you", "Ktoś kopie w Twoją stronę"), UiKit.Blood);
-                    else if (phase == RivalPhase.Marching) Say(T("The other keeper attacks", "Rywal rusza do ataku"), UiKit.Blood);
-                    else if (before == RivalPhase.Marching) Say(T("The other keeper's attack has failed", "Atak rywala został odparty"), UiKit.Gold);
+                    if (phase == RivalPhase.Tunnelling) Say(T("Somebody is digging towards you", "Ktoś kopie w Twoją stronę"), UiKit.Blood, home);
+                    else if (phase == RivalPhase.Marching) Say(T("The other keeper attacks", "Rywal rusza do ataku"), UiKit.Blood, home);
+                    else if (before == RivalPhase.Marching) Say(T("The other keeper's attack has failed", "Atak rywala został odparty"), UiKit.Gold, home);
                     before = phase;
                 };
             }
@@ -513,11 +537,16 @@ namespace DK
             _game.Fog.Revealed += (x, z) =>
             {
                 var cell = new Vector2Int(x, z);
-                if (rival != null && cell == rival.Heart.Cell) Say(T("You have found the other keeper's heart", "Serce rywala odnalezione"), new Color(0.80f, 0.55f, 1f));
-                if (cell == _game.Rooms.PortalCell) Say(T("You have found the portal", "Portal odnaleziony"), new Color(0.80f, 0.55f, 1f));
-                if (cell == _game.Rooms.HeroGateCell) Say(T("A hero gate. They will come through it", "To brama bohaterów. Tędy będą wchodzić"), new Color(0.55f, 0.80f, 1f));
+                if (rival != null && cell == rival.Heart.Cell) Say(T("You have found the other keeper's heart", "Serce rywala odnalezione"), new Color(0.80f, 0.55f, 1f), cell);
+                if (cell == _game.Rooms.PortalCell) Say(T("You have found the portal", "Portal odnaleziony"), new Color(0.80f, 0.55f, 1f), cell);
+                if (cell == _game.Rooms.HeroGateCell) Say(T("A hero gate. They will come through it", "To brama bohaterów. Tędy będą wchodzić"), new Color(0.55f, 0.80f, 1f), cell);
             };
         }
+
+        Vector2Int CellOf(Component who) => _game.Grid.WorldToCell(who.transform.position);
+
+        /// <summary>Any tile of a room, or the heart where there is none.</summary>
+        Vector2Int RoomCell(RoomType type) => _game.Rooms.CountOf(type) > 0 ? _game.Rooms.TilesOf(type)[0] : _game.Rooms.HeartCell;
 
         bool IsHeld(HeroRecord who)
         {
@@ -545,36 +574,74 @@ namespace DK
             }
         }
 
-        public void Say(string message, Color colour)
+        /// <summary>
+        /// Leaves a message at the top of the screen. One about something that happened somewhere stays
+        /// until it is read, or for a good while, and a click on it takes the camera there: to whoever it
+        /// is about while they are still around, and otherwise to where it was.
+        /// </summary>
+        public void Say(string message, Color colour, Vector2Int? cell = null, Component who = null)
         {
-            if (_toasts.Count >= 4) Drop(0);
+            if (_toasts.Count >= MostToasts) Drop(0);
 
-            var rect = UiKit.Rect(_toastRoot, "Toast", new Vector2(0.5f, 1f), Vector2.zero, new Vector2(900f, 40f));
-            var text = UiKit.Shadowed(UiKit.Label(rect, message, 30f, colour, TextAlignmentOptions.Center));
-            _toasts.Add(new Toast { Text = text });
+            var rect = UiKit.Rect(_toastRoot, "Message", new Vector2(0.5f, 1f), Vector2.zero, new Vector2(ToastWide, ToastTall));
+            var toast = new Toast { Root = rect, Group = rect.gameObject.AddComponent<CanvasGroup>(), Cell = cell, Who = who, Stays = cell != null || who != null };
+            UiKit.Button(rect, null, 0f, () => Read(toast)).Face.sprite = UiKit.Slot;
+            UiKit.Paint(UiKit.Rect(rect, "Unread", new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(8f, 8f)), null, colour);
+
+            var text = UiKit.Label(UiKit.Rect(rect, "Text", new Vector2(0f, 0.5f), new Vector2(32f, 0f), new Vector2(ToastWide - 122f, ToastTall)), message, 24f, colour);
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 13f;
+            text.fontSizeMax = 24f;
+            toast.Show = UiKit.Label(UiKit.Rect(rect, "Show", new Vector2(1f, 0.5f), new Vector2(-14f, 0f), new Vector2(76f, ToastTall)),
+                                     T("show", "pokaż"), 19f, UiKit.Ash, TextAlignmentOptions.Right);
+            _toasts.Add(toast);
+        }
+
+        void Read(Toast toast)
+        {
+            if (PlaceOf(toast) is Vector3 place) _game.Rig.LookAt(place);
+            int at = _toasts.IndexOf(toast);
+            if (at >= 0) Drop(at);
+        }
+
+        /// <summary>Where a message leads, or null. Never into the dark, or it would give away what the fog hides.</summary>
+        Vector3? PlaceOf(Toast toast)
+        {
+            var grid = _game.Grid;
+            if (toast.Who != null && _game.Fog.IsExplored(grid.WorldToCell(toast.Who.transform.position))) return toast.Who.transform.position;
+            if (toast.Cell is Vector2Int cell && _game.Fog.IsExplored(cell)) return grid.CellToWorld(cell);
+            return null;
         }
 
         void Drop(int index)
         {
-            Destroy(_toasts[index].Text.gameObject);
+            Destroy(_toasts[index].Root.gameObject);
             _toasts.RemoveAt(index);
         }
 
         void TickToasts(float dt)
         {
+            // Nobody reads them behind a menu, and nobody can click them from inside a creature.
+            bool inside = _game.Dungeon.Possession.IsActive;
             for (int i = _toasts.Count - 1; i >= 0; i--)
             {
-                _toasts[i].Age += dt;
-                if (_toasts[i].Age > ToastLife) Drop(i);
+                var toast = _toasts[i];
+                if (!MenuOpen && !(inside && toast.Stays)) toast.Age += dt;
+                if (toast.Age > toast.Life) Drop(i);
             }
+
+            // Close under the health bars, whichever of them are up.
+            float top = _lord.Root.activeSelf ? 140f : _heart.Root.activeSelf ? 82f : 18f;
+            _toastRoot.anchoredPosition = new Vector2(0f, Mathf.MoveTowards(_toastRoot.anchoredPosition.y, -top, 400f * dt));
 
             for (int i = 0; i < _toasts.Count; i++)
             {
                 var toast = _toasts[i];
-                toast.Text.alpha = Mathf.Min(1f, Mathf.Min(toast.Age * 5f, (ToastLife - toast.Age) * 1.5f));
-                var goal = new Vector2(0f, -38f * (_toasts.Count - 1 - i));
-                toast.Text.rectTransform.anchoredPosition =
-                    Vector2.Lerp(toast.Text.rectTransform.anchoredPosition, goal, 1f - Mathf.Exp(-10f * dt));
+                toast.Group.alpha = Mathf.Min(1f, Mathf.Min(toast.Age * 5f + 0.1f, (toast.Life - toast.Age) * 1.5f));
+                toast.Show.enabled = PlaceOf(toast) != null;
+                var goal = new Vector2(0f, -(ToastTall + 4f) * (_toasts.Count - 1 - i));
+                toast.Root.anchoredPosition = Vector2.Lerp(toast.Root.anchoredPosition, goal, 1f - Mathf.Exp(-10f * dt));
             }
         }
 
@@ -869,12 +936,31 @@ namespace DK
             MiniMap.Create(map, _game);
             _raid = UiKit.Label(UiKit.Rect(panel, "Raid", new Vector2(0.5f, 1f), new Vector2(0f, -12f), new Vector2(254f, 38f)),
                                 "", 24f, UiKit.Ash, TextAlignmentOptions.Center);
-            _goal = UiKit.Label(UiKit.Rect(panel, "Goal", new Vector2(0.5f, 1f), new Vector2(0f, -44f), new Vector2(254f, 34f)),
-                                "", 24f, UiKit.Gold, TextAlignmentOptions.Center);
         }
 
-        /// <summary>A line taller where there is something to count.</summary>
-        float MapTall => _game.Plan.GoalAmount > 0 || _game.Plan.Endless ? 360f : 326f;
+        const float MapTall = 326f;
+
+        /// <summary>What wins this map and how far it has got, in sight all the time.</summary>
+        void BuildGoal()
+        {
+            const float Width = 370f, Inner = Width - 40f, Top = 84f;
+            var topLeft = new Vector2(0f, 1f);
+            var panel = UiKit.Rect(_root, "Goal", Vector2.one, new Vector2(-18f, -Top), new Vector2(Width, 100f));
+            UiKit.Paint(panel, UiKit.Panel, Color.white, true);
+            UiKit.Label(UiKit.Rect(panel, "Title", topLeft, new Vector2(20f, -10f), new Vector2(Inner, 32f)),
+                        T("Your task", "Cel misji"), 25f, UiKit.Gold, TextAlignmentOptions.Left, true);
+            var text = UiKit.Label(UiKit.Rect(panel, "Text", topLeft, new Vector2(20f, -44f), new Vector2(Inner, 30f)),
+                                   _game.Plan.GoalText + ".", 21f, UiKit.Bone, TextAlignmentOptions.TopLeft);
+            float tall = text.GetPreferredValues(text.text, Inner, 0f).y;
+            text.rectTransform.sizeDelta = new Vector2(Inner, tall);
+            _goal = UiKit.Label(UiKit.Rect(panel, "Progress", topLeft, new Vector2(20f, -48f - tall), new Vector2(Inner, 30f)),
+                                "", 22f, UiKit.Gold);
+            panel.sizeDelta = new Vector2(Width, tall + 90f);
+            GoalBottom = Top + tall + 90f;
+        }
+
+        /// <summary>How far down the task reaches. Whatever else wants that corner goes under it.</summary>
+        public float GoalBottom { get; private set; }
 
         void BuildMeters()
         {
@@ -906,8 +992,8 @@ namespace DK
         {
             _status = UiKit.Shadowed(UiKit.Label(UiKit.Rect(_root, "Status", new Vector2(0.5f, 0f), new Vector2(90f, ToolSize + 50f), new Vector2(1400f, 40f)),
                                                  "", 27f, UiKit.Bone, TextAlignmentOptions.Center));
-            _toastRoot = UiKit.Rect(_root, "Toasts", new Vector2(0.5f, 1f), new Vector2(0f, -150f), new Vector2(900f, 160f));
-            _diagnostics = UiKit.Shadowed(UiKit.Label(UiKit.Rect(_root, "Diagnostics", Vector2.one, new Vector2(-20f, -90f), new Vector2(900f, 30f)),
+            _toastRoot = UiKit.Rect(_root, "Toasts", new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(ToastWide, 0f));
+            _diagnostics = UiKit.Shadowed(UiKit.Label(UiKit.Rect(_root, "Diagnostics", Vector2.one, new Vector2(-300f, -30f), new Vector2(900f, 30f)),
                                                       "", 20f, UiKit.Ash, TextAlignmentOptions.Right));
             _diagnostics.gameObject.SetActive(false);
 

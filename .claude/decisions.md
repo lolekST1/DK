@@ -73,3 +73,11 @@ data | decyzja | uzasadnienie | jak cofnąć
 2026-12-26 | Muzyka to trzy pętle syntezowane przy starcie, z osobnym wyłącznikiem w menu pauzy | bez plików dźwiękowych i licencji, tak jak reszta dźwięków | `Soundscape.cs`
 2026-12-28 | Napisy jednowierszowe w menu zmniejszają się, gdy nie mieszczą się na stronie | długi tekst nie zawinie się już na sąsiedni wiersz | `Line` w `GameMenu.cs`
 2026-12-28 | Podpowiedzi narzędzi, rady i opisy bohaterów po polsku to pełniejsze zdania, a angielskie zostają bez zmian | urywane zdania brzmiały jak kalka z angielskiego | teksty w `GameHud.cs`
+2026-12-28 | Chochlik z graczem w środku kopie każdą skałę przed sobą, także nieoznaczoną, ale nie walczy | chochliki nie biorą udziału w walkach, więc bohaterowie też ich nie biją | `StrikeAhead` w `ImpAI.cs`
+2026-12-28 | Dłoń przy krawędzi okienka zamienia się w zwykłą strzałkę | interfejs rysuje się nad lochem i zasłaniał dłoń | `IsCovered` w `HandView.cs`
+2026-12-28 | Cel misji ma stały panel w prawym górnym rogu, a licznik celu przeniósł się tam znad mapy; okienka zdarzeń otwierają się pod nim | cel ma być widoczny zawsze, bez wchodzenia w pauzę | `BuildGoal` w `GameHud.cs`
+2026-12-28 | Łapa pochyla się w ruchu, dociska palec przy kliknięciu i bębni palcami w bezruchu | lekka animacja na życzenie, bez wpływu na celowanie | `_lean`, `_press` i `drum` w `HandView.cs`
+2026-12-28 | Utrata blokady myszy w przeglądarce kończy wcielenie | przeglądarka przechwytuje Esc, więc gra nie dostaje klawisza | `stickyCursorLock` w `PossessionView.cs`
+2026-12-28 | Wiadomości o wydarzeniach zostają u góry 60 s (najwyżej 6), klik przenosi kamerę i zdejmuje wiadomość; potwierdzenia bez miejsca znikają po 7 s | tak działa lista nieprzeczytanych, a menu i wcielenie wstrzymują odliczanie | `Life`, `MostToasts` i `Say` w `GameHud.cs`
+2026-12-28 | Wiadomość nie prowadzi w nieodkryte miejsce, a o ruchach rywala prowadzi do własnego serca | klik nie może zdradzać tego, co kryje mgła | `PlaceOf` w `GameHud.cs`
+2026-12-28 | Chochliki bronią serca dopiero, gdy bohater w nie bije, a w pobliżu nie ma stwora albo została połowa zdrowia; same nie giną, więc biją słabo (2 na sekundę) | ostateczna obrona na prośbę, bez robienia z chochlików darmowej załogi | `Besieger` w `DungeonHeart.cs`, `Blow` w `ImpAI.cs`

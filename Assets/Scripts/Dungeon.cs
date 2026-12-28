@@ -218,6 +218,7 @@ namespace DK
         ImpAI AddImp(Vector2Int home, ImpData saved = null)
         {
             var imp = Make<ImpAI>("Imp_" + _imps.Count);
+            imp.Heart = Heart;
             imp.Configure(Grid, Economy, Rooms, Spillage, home, saved);
             _imps.Add(imp);
             return imp;

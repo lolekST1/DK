@@ -12,6 +12,12 @@ namespace DK
         FetchGold,
         ReturnToBase,
         Held,
+
+        /// <summary>The player is in there, see <see cref="Possession"/>.</summary>
+        Possessed,
+
+        /// <summary>Swinging its pick at whoever is breaking the heart.</summary>
+        Defending,
     }
 
     /// <summary>
@@ -26,7 +32,7 @@ namespace DK
     /// Gold still has to be walked into a vault to count, which is what makes building a
     /// treasury urgent.
     /// </summary>
-    public class ImpAI : MonoBehaviour, IGrabbable
+    public class ImpAI : MonoBehaviour, IPossessable
     {
         public float MoveSpeed = 3.0f;
         public float TurnSpeed = 12f;
@@ -65,6 +71,9 @@ namespace DK
 
         public int Id => _data.Id;
 
+        /// <summary>What it drops everything for. Null leaves it to its digging.</summary>
+        public DungeonHeart Heart;
+
         ImpData _data = new ImpData();
         GridManager _grid;
         ResourceManager _resources;
@@ -94,6 +103,8 @@ namespace DK
             {
                 _data = saved;
                 _data.Place(transform);
+                // Whoever was inside it was the player before the save, not after it.
+                Release();
                 return;
             }
 
@@ -126,6 +137,15 @@ namespace DK
             _data.Hustle = Mathf.Max(0f, _data.Hustle - dt);
             _data.RepathCooldown -= dt;
 
+            if (State != ImpState.Defending && !IsPossessed && Heart != null && Heart.Besieger != null &&
+                _grid.Joined(CurrentCell, Heart.Cell))
+            {
+                LeaveWork();
+                _data.DigTimer = 0f;
+                _data.RepathCooldown = 0f;
+                State = ImpState.Defending;
+            }
+
             switch (State)
             {
                 case ImpState.Idle:
@@ -145,6 +165,12 @@ namespace DK
                     break;
                 case ImpState.ReturnToBase:
                     TickReturnToBase(dt);
+                    break;
+                case ImpState.Possessed:
+                    _swingTimer -= dt;
+                    break;
+                case ImpState.Defending:
+                    TickDefending(dt);
                     break;
             }
         }
@@ -372,6 +398,46 @@ namespace DK
             State = ImpState.Idle;
         }
 
+        /// <summary>
+        /// The blows carry no name, so whoever takes them goes on with the heart. A crew cannot be
+        /// killed, and that is why it hits so softly: it buys time against a commander and sees off a
+        /// knight or two, but it is no garrison.
+        /// </summary>
+        void TickDefending(float dt)
+        {
+            var foe = Heart != null ? Heart.Besieger : null;
+            if (foe == null)
+            {
+                LeaveWork();
+                _data.DigTimer = 0f;
+                _data.RepathCooldown = 0f;
+                State = ImpState.Idle;
+                return;
+            }
+
+            var away = foe.CurrentCell - CurrentCell;
+            if (Mathf.Abs(away.x) + Mathf.Abs(away.y) <= 1)
+            {
+                FaceTowards(foe.transform.position, dt);
+                _data.DigTimer += dt * Pace;
+                if (_data.DigTimer < BlowSeconds) return;
+
+                _data.DigTimer = 0f;
+                Swings++;
+                foe.TakeDamage(Blow, null);
+                return;
+            }
+
+            if (FollowPath(dt) || _data.RepathCooldown > 0f) return;
+
+            _data.RepathCooldown = 0.3f;
+            SetPath(foe.CurrentCell);
+        }
+
+        /// <summary>What one imp's pick does to a hero, and how often.</summary>
+        public const int Blow = 2;
+        const float BlowSeconds = 1f;
+
         // ---------------------------------------------------------------- helpers
 
         /// <summary>
@@ -565,26 +631,31 @@ namespace DK
         float Pace => _data.Hustle > 0f ? CreatureAI.SlapSpeed : 1f;
 
         /// <summary>How far through the current tile it is, 0 to 1.</summary>
-        public float DigProgress => State == ImpState.Digging ? Mathf.Clamp01(_data.DigTimer / DigDuration) : 0f;
+        public float DigProgress => State == ImpState.Digging || IsPossessed ? Mathf.Clamp01(_data.DigTimer / DigDuration) : 0f;
 
         /// <summary>At the one kind of rock that never gives way.</summary>
         public bool IsAtGems => HasDigTarget && _grid.GetTileState(_data.DigTarget.x, _data.DigTarget.y) == TileState.GemSeam;
 
         public bool IsHeld => State == ImpState.Held;
 
-        public bool CanBeGrabbed => !IsHeld;
+        public bool CanBeGrabbed => !IsHeld && !IsPossessed;
 
         /// <summary>Lifts it off the floor. Its claims go back, so the crew picks the work up.</summary>
         public void PickUp()
         {
-            if (IsHeld) return;
+            if (!CanBeGrabbed) return;
 
+            LeaveWork();
+            State = ImpState.Held;
+        }
+
+        void LeaveWork()
+        {
             ReleaseTarget();
             ReleaseFetchTarget();
             _data.Path.Clear();
             _data.PathIndex = 0;
             _data.HasHaulTarget = false;
-            State = ImpState.Held;
         }
 
         public void DropAt(Vector2Int cell)
@@ -599,6 +670,85 @@ namespace DK
         public void Slap()
         {
             if (!IsHeld) _data.Hustle = CreatureAI.SlapSeconds;
+        }
+
+        // ---------------------------------------------------------------- the player inside
+
+        /// <summary>One swing of the pick.</summary>
+        const float SwingSeconds = 0.42f;
+
+        /// <summary>How far in front of it the pick gets, in tiles.</summary>
+        const float PickReach = 0.8f;
+
+        float _swingTimer;
+
+        public bool IsPossessed => State == ImpState.Possessed;
+
+        public int Swings { get; private set; }
+
+        public void Possess()
+        {
+            LeaveWork();
+            _data.DigTimer = 0f;
+            _swingTimer = 0f;
+            State = ImpState.Possessed;
+        }
+
+        public void Release()
+        {
+            if (!IsPossessed) return;
+
+            HasDigTarget = false;
+            _data.RepathCooldown = 0f;
+            State = ImpState.Idle;
+        }
+
+        public void Steer(Vector2 move, float yaw, float dt)
+        {
+            if (IsPossessed) Possession.Walk(_grid, transform, move, yaw, MoveSpeed * Pace * dt);
+        }
+
+        /// <summary>
+        /// Swings the pick at the rock it is facing, marked or not. With the player inside it
+        /// is no fighter, so heroes are let be.
+        /// </summary>
+        public bool StrikeAhead(float force)
+        {
+            if (!IsPossessed || _swingTimer > 0f) return false;
+
+            _swingTimer = SwingSeconds / Pace;
+            Swings++;
+            HasDigTarget = TryFaceRock(out var cell);
+            if (!HasDigTarget) return false;
+
+            if (cell != _data.DigTarget) _data.DigTimer = 0f;
+            _data.DigTarget = cell;
+            _data.DigTimer += SwingSeconds * force;
+
+            bool gems = IsAtGems;
+            if (_data.DigTimer < (gems ? DigDuration * GridManager.GemHardness : DigDuration)) return true;
+
+            int gold = _grid.DigOut(cell.x, cell.y);
+            if (gold > 0 && _loose != null) _loose.Drop(gems ? CurrentCell : cell, gold);
+            _data.DigTimer = 0f;
+            HasDigTarget = gems;
+            return true;
+        }
+
+        /// <summary>The first thing in front of it that is not floor, if a pick is any use against it.</summary>
+        bool TryFaceRock(out Vector2Int cell)
+        {
+            cell = CurrentCell;
+            for (float ahead = 0.1f; ahead <= PickReach; ahead += 0.1f)
+            {
+                cell = _grid.WorldToCell(transform.position + transform.forward * ahead);
+                if (_grid.IsWalkable(cell)) continue;
+
+                return _grid.IsDiggable(cell.x, cell.y) &&
+                       (_grid.GetTileState(cell.x, cell.y) != TileState.GemSeam || !HeapedUp(CurrentCell));
+            }
+
+            return false;
         }
     }
 }

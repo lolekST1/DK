@@ -42,7 +42,7 @@ namespace DK
     /// The roster of everything that can fight, and the one place that answers "who is near
     /// enough to hit". Imps are not on it: they dig and run errands, and a keeper whose
     /// workforce could be killed would need a whole replacement policy the prototype does not
-    /// have yet.
+    /// have yet. When the heart is about to go they hit all the same, see <see cref="DungeonHeart.Besieger"/>.
     /// </summary>
     public class Battlefield : MonoBehaviour
     {

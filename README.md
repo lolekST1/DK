@@ -45,7 +45,7 @@ the vault cannot cover it.
 | `7` | Build workshop — 100 gold a tile, keeps three crates |
 | `8` | Build guard post — 40 gold a tile |
 | `N` | Build prison — 80 gold a tile, a cell each, with one tile kept for the guard |
-| `F` | Possess — walk about as one of your creatures, for 2 gold a second |
+| `F` | Possess — walk about as one of your creatures and fight, or as an imp and dig, for 2 gold a second |
 | `B` | Build bridge — 40 gold a tile, over water, starting from the bank. It cannot be sold |
 | `9` | Sell tool — tears out a room, a door or a trap for half its cost |
 | `T` `Y` | Wooden door, iron door — in a corridor, for gold and crates |
@@ -80,6 +80,9 @@ starts collecting while the others carry on. Gold only counts once it is walked 
 so the heart fills up fast and you have to spend your opening 100 gold on a treasury. Piles you
 have nowhere to store just stay on the floor until you build one. Build a lair and the portal can
 send another creature to fill it; imps do not sleep and never take one.
+
+Imps are no fighters, but when a hero is breaking the heart and there is no creature near to stop it,
+or half the heart is gone, they drop their work and go for that hero with their picks.
 
 The portal does not send whoever is next in a list. Each kind comes for a room, and the more of
 it there is the more of them it draws: grubs bring Shellbacks, a training room Brutes, a library
@@ -302,6 +305,12 @@ Commanders cannot be held.
 `F` and a click puts you behind a creature's eyes: `WASD` to walk, the mouse to look and strike,
 `Esc` to come back. Its blows land half as hard again, it costs gold by the second, and nobody
 gives orders in the meantime.
+
+### What you are told
+
+The corner under the menu always says what wins the map and how far it has got. News collects at the
+top of the screen: a message about something that happened somewhere stays for a minute, or until you
+click it, and the click takes the camera there. It never leads into the dark.
 
 ### The other keeper
 
