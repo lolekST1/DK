@@ -211,6 +211,8 @@ namespace DK
             _group = _page.gameObject.AddComponent<CanvasGroup>();
             _group.alpha = 0f;
             UiKit.Paint(UiKit.Fill(_page, "Shade"), null, new Color(0.02f, 0.01f, 0.012f, darkness), true);
+            UiKit.Shadowed(UiKit.Label(UiKit.Rect(_page, "Version", new Vector2(1f, 0f), new Vector2(-24f, 14f), new Vector2(500f, 32f)),
+                                       T("Version ", "Wersja ") + Application.version, 21f, UiKit.Ash, TextAlignmentOptions.Right));
         }
 
         void Close()

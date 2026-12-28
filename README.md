@@ -10,7 +10,8 @@ and the run is over. A map takes about half an hour, and a campaign strings seve
 The game is inspired by the dungeon management games of the nineties. It uses none of their
 names, texts, pictures or sounds. The longer plan is in `docs/PLAN.md` (in Polish).
 
-The published build is at https://lolekst1.github.io/DK/.
+The published build is at https://lolekst1.github.io/DK/. It comes from the `gh-pages` branch, so merging to
+`main` does not change it. The menu shows the version in the bottom right corner: the day and the commit of the build.
 
 ## Running it
 
