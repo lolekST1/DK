@@ -27,7 +27,7 @@ namespace DK
     /// eat, and its wages. Whatever is left of its time goes into work, which it takes from the
     /// <see cref="JobBoard"/> and knows nothing about beyond where to stand.
     /// </summary>
-    public class CreatureAI : MonoBehaviour, ICombatant, IGrabbable
+    public class CreatureAI : MonoBehaviour, ICombatant, IPossessable
     {
         public CreatureKind Kind { get => _data.Kind; private set => _data.Kind = value; }
 
@@ -835,7 +835,6 @@ namespace DK
 
         // ---------------------------------------------------------------- the player inside
 
-        /// <summary>From here on it does nothing by itself, until <see cref="Release"/>.</summary>
         public void Possess()
         {
             LeaveWork();
@@ -850,32 +849,12 @@ namespace DK
             if (State == CreatureState.Possessed) Rethink();
         }
 
-        /// <summary>How near a wall it can get, in tiles.</summary>
-        const float Girth = 0.24f;
+        public bool IsPossessed => IsAlive && State == CreatureState.Possessed;
 
-        /// <summary>Turns it to face <paramref name="yaw"/> and walks it: x is sideways, y is ahead. Slides along what it cannot walk through.</summary>
         public void Steer(Vector2 move, float yaw, float dt)
         {
-            if (State != CreatureState.Possessed) return;
-
-            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-            move = Vector2.ClampMagnitude(move, 1f);
-            var step = transform.rotation * new Vector3(move.x, 0f, move.y) * (_stats.MoveSpeed * Hustle * dt);
-
-            // Never more than a fraction of a tile at once, or a slow frame walks through a wall.
-            int parts = Mathf.Max(1, Mathf.CeilToInt(step.magnitude / 0.2f));
-            for (int i = 0; i < parts; i++)
-            {
-                var at = transform.position;
-                if (Fits(at + new Vector3(step.x / parts, 0f, 0f))) at.x += step.x / parts;
-                if (Fits(at + new Vector3(0f, 0f, step.z / parts))) at.z += step.z / parts;
-                transform.position = at;
-            }
+            if (State == CreatureState.Possessed) Possession.Walk(_grid, transform, move, yaw, _stats.MoveSpeed * Hustle * dt);
         }
-
-        bool Fits(Vector3 at) =>
-            _grid.IsWalkable(_grid.WorldToCell(at + new Vector3(Girth, 0f, Girth))) && _grid.IsWalkable(_grid.WorldToCell(at + new Vector3(-Girth, 0f, Girth))) &&
-            _grid.IsWalkable(_grid.WorldToCell(at + new Vector3(Girth, 0f, -Girth))) && _grid.IsWalkable(_grid.WorldToCell(at + new Vector3(-Girth, 0f, -Girth)));
 
         /// <summary>Hits the nearest of whatever it is looking at and can reach. True when there was anybody.</summary>
         public bool StrikeAhead(float force)

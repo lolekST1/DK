@@ -199,6 +199,11 @@ buys visual depth rather than the stacked floors the original has. Not worth eit
   used. Add both at once, and never keep such a text in a `static readonly` field: the language is loaded
   after those are made. Harness checks read the English one.
 
+- **Imps as a last resort.** `DungeonHeart.Besieger` names the hero worth dropping all work for; `ImpAI` then
+  goes to `ImpState.Defending`. Imps are still not on the `Battlefield` and cannot be hurt, so keep `Blow` low.
+- **Messages.** `GameHud.Say` takes the cell or the body an event is about. Pass it for anything that happens
+  somewhere: that is what makes the message stay and lead there.
+
 Watch out for:
 - `Side.Rival` is hostile to the player and to heroes. Ask `Battlefield` or compare sides; "not a hero" is not "ours".
 - What the rival does under fog must not be seen, heard or hovered: check `Exploration` before any effect for it.

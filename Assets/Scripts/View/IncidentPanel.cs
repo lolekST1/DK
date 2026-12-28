@@ -10,6 +10,8 @@ namespace DK
         const float Width = 430f, ButtonHeight = 58f;
 
         GameBootstrap _game;
+        GameHud _hud;
+        Vector2Int? _place;
         RectTransform _panel;
         TextMeshProUGUI _clock;
         UiButton[] _options;
@@ -18,12 +20,18 @@ namespace DK
         public void Configure(GameBootstrap game, GameHud hud)
         {
             _game = game;
+            _hud = hud;
             transform.SetParent(hud.Root, false);
-            game.Incidents.Begun += Show;
+            game.Incidents.Begun += () =>
+            {
+                Show();
+                // The one that is about a spot on the map, and there are half a minute to save it.
+                if (game.Incidents.Current == IncidentKind.CaveIn) hud.Say(game.Incidents.Title, UiKit.Blood, _place);
+            };
             game.Incidents.Settled += (news, good) =>
             {
                 Hide();
-                if (!string.IsNullOrEmpty(news)) hud.Say(news, good ? UiKit.Gold : UiKit.Blood);
+                if (!string.IsNullOrEmpty(news)) hud.Say(news, good ? UiKit.Gold : UiKit.Blood, _place);
             };
 
             if (game.Incidents.Current != IncidentKind.None) Show();
@@ -40,10 +48,14 @@ namespace DK
             Hide();
             var incidents = _game.Incidents;
             int count = incidents.OptionCount;
+            // Asked for now: by the time it is settled the incident has forgotten.
+            _place = incidents.Current == IncidentKind.CaveIn && incidents.Cells.Count > 0 ? incidents.Cells[incidents.Cells.Count / 2]
+                   : incidents.Current == IncidentKind.Wanderer ? _game.Rooms.PortalCell
+                   : incidents.Current == IncidentKind.Traitor ? _game.Rooms.HeroGateCell : (Vector2Int?)null;
             var top = new Vector2(0.5f, 1f);
 
-            _panel = UiKit.Rect(((GameHud)GetComponentInParent<GameHud>())?.Root ?? transform.parent, "Incident", Vector2.one,
-                                new Vector2(-18f, -130f), new Vector2(Width, 232f + count * (ButtonHeight + 8f)));
+            _panel = UiKit.Rect(_hud.Root, "Incident", Vector2.one,
+                                new Vector2(-18f, -_hud.GoalBottom - 12f), new Vector2(Width, 232f + count * (ButtonHeight + 8f)));
             UiKit.Paint(_panel, UiKit.Panel, Color.white, true);
             UiKit.Label(UiKit.Rect(_panel, "Title", top, new Vector2(0f, -14f), new Vector2(Width - 40f, 44f)),
                         incidents.Title, 32f, UiKit.Gold, TextAlignmentOptions.Center, true);

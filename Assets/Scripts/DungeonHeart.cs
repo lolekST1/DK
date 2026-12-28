@@ -46,6 +46,35 @@ namespace DK
 
         bool ICombatant.IsStructure => true;
 
+        /// <summary>How near a creature has to be to count as standing up for the heart.</summary>
+        const int Guarded = 6;
+
+        /// <summary>
+        /// The hero to throw even the imps at: one that is breaking the heart while there is no creature
+        /// near to stop it, or while half the heart is gone already. Null whenever it is not as bad as that.
+        /// </summary>
+        public HeroAI Besieger
+        {
+            get
+            {
+                if (_battlefield == null || !IsAlive) return null;
+
+                HeroAI besieger = null;
+                bool guarded = false;
+                foreach (var other in _battlefield.Combatants)
+                {
+                    if (!other.IsAlive) continue;
+                    if (other is HeroAI hero)
+                    {
+                        if (besieger == null && hero.State == HeroState.Fighting && ReferenceEquals(hero.Enemy, this)) besieger = hero;
+                    }
+                    else if (other.Side == Side && !other.IsStructure && Battlefield.InReach(this, other, Guarded)) guarded = true;
+                }
+
+                return guarded && Health * 2 > MaxHealth ? null : besieger;
+            }
+        }
+
         /// <summary>Raised once, when the last point of health goes.</summary>
         public event Action Destroyed;
 

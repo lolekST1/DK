@@ -296,11 +296,11 @@ namespace DK
 
             if (CurrentTool == PlayerTool.Possess)
             {
-                bool willing = Possession.CanEnter(HoverTarget as CreatureAI);
+                bool willing = Possession.CanEnter(HoverTarget as IPossessable);
                 if (!willing)
-                    HoverRefusal = HoverTarget is CreatureAI
+                    HoverRefusal = HoverTarget is IPossessable
                         ? T("it takes " + Possession.LeastGold + " gold to begin with", "na początek potrzeba " + Possession.LeastGold + " szt. złota")
-                        : T("point at one of your creatures", "wskaż jednego ze swoich stworów");
+                        : T("point at one of your creatures or imps", "wskaż jednego ze swoich stworów albo chochlika");
                 _light.SetHover(willing ? ((Component)HoverTarget).transform.position : centre, 0.42f, true, willing ? SummonColour : BlockedColour);
                 return;
             }
@@ -367,7 +367,7 @@ namespace DK
         {
             if (CurrentTool == PlayerTool.Possess && Hand.IsEmpty)
             {
-                if (Possession.Enter(HoverTarget as CreatureAI)) SelectTool(PlayerTool.Dig);
+                if (Possession.Enter(HoverTarget as IPossessable)) SelectTool(PlayerTool.Dig);
                 return true;
             }
 

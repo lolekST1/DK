@@ -152,6 +152,84 @@ public static partial class TestHarness
         RunFor(robot, 4f);
         Check(!inside.IsActive && fly.State != CreatureState.Possessed, "or when the gold runs out");
         Check(!inside.Enter(fly), "and does not get in without any");
+
+        ImpPossessionChecks();
+        LastResortChecks();
+    }
+
+    static void LastResortChecks()
+    {
+        var robot = WithPrison(1, out _);
+        var dungeon = robot.Dungeon;
+        var heart = dungeon.Heart;
+        foreach (var each in new List<CreatureAI>(dungeon.Creatures.Creatures)) each.TakeDamage(100000, null);
+        RunFor(robot, 0.5f);
+
+        bool Any()
+        {
+            foreach (var imp in dungeon.Imps) if (imp.State == ImpState.Defending) return true;
+            return false;
+        }
+
+        var robber = Raider(robot, heart.Cell + new Vector2Int(2, 0));
+        RunFor(robot, 1f);
+        Check(!Any(), "imps leave a knight alone who is only after gold");
+        robber.TakeDamage(100000, null);
+        RunFor(robot, 0.5f);
+
+        var knight = Raider(robot, heart.Cell + new Vector2Int(2, 0));
+        knight.Storm();
+        for (int i = 0; i < 100 && heart.Besieger == null; i++) RunFor(robot, 0.1f);
+        RunFor(robot, 0.2f);
+        Check(heart.Besieger == knight && Any(), "with nobody else there they go for whoever breaks the heart");
+        var twin = Reloaded(robot);
+        Check(twin.Dungeon.Heart.Besieger != null, "and still do in a loaded game");
+
+        var guard = dungeon.Creatures.Welcome(CreatureKind.Troll, heart.Cell + new Vector2Int(0, 2));
+        Check(heart.Besieger == null, "a creature near the heart is enough to send them back to work");
+        heart.TakeDamage(heart.Health - heart.MaxHealth / 2, null);
+        Check(heart.Besieger == knight, "until half of the heart is gone");
+        guard.TakeDamage(100000, null);
+
+        for (int i = 0; i < 300 && knight.IsAlive; i++) RunFor(robot, 0.1f);
+        Check(!knight.IsAlive && heart.IsAlive, "the crew is a match for one knight");
+        RunFor(robot, 0.5f);
+        Check(!Any(), "and goes back to work afterwards");
+    }
+
+    static void ImpPossessionChecks()
+    {
+        var robot = WithPrison(1, out _);
+        var dungeon = robot.Dungeon;
+        var grid = dungeon.Grid;
+        var inside = dungeon.Possession;
+        var imp = dungeon.Imps[0];
+        Check(inside.Enter(imp) && imp.IsPossessed && !imp.CanBeGrabbed, "the player climbs into an imp");
+
+        // Up to the nearest wall in this direction, and through it.
+        for (int i = 0; i < 100; i++) imp.Steer(new Vector2(0f, 1f), 0f, 0.1f);
+        var rock = imp.CurrentCell + new Vector2Int(0, 1);
+        grid.Reshape(rock, TileState.GoldSeam);
+        int piled = dungeon.Spillage.AmountAt(rock);
+        Check(imp.StrikeAhead(Possession.Force) && !imp.StrikeAhead(Possession.Force) && imp.Swings == 1, "it swings its pick, one blow at a time");
+        Check(imp.DigProgress > 0f && grid.IsDiggable(rock.x, rock.y), "and one blow is not enough");
+        for (int i = 0; i < 4 && grid.IsDiggable(rock.x, rock.y); i++)
+        {
+            RunFor(robot, 0.5f);
+            imp.StrikeAhead(Possession.Force);
+        }
+
+        Check(grid.IsWalkable(rock) && dungeon.Spillage.AmountAt(rock) > piled, "it digs rock nobody marked, and the gold falls there");
+
+        grid.Reshape(rock, TileState.Granite);
+        RunFor(robot, 0.5f);
+        Check(!imp.StrikeAhead(Possession.Force) && grid.GetTileState(rock.x, rock.y) == TileState.Granite, "granite does not give way");
+
+        var twin = Reloaded(robot);
+        Check(!twin.Dungeon.Possession.IsActive && !twin.Dungeon.Imps[0].IsPossessed, "a loaded game starts outside the imp as well");
+
+        inside.Leave();
+        Check(imp.State == ImpState.Idle && imp.CanBeGrabbed && !imp.HasDigTarget, "and it goes back to work afterwards");
     }
 
     static HeroAI Raider(RobotPlayer robot, Vector2Int cell)

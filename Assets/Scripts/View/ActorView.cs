@@ -251,7 +251,7 @@ namespace DK
             if (enemy != null) _aim = enemy;
 
             int swings = _creature != null ? _creature.Swings : _hero != null ? _hero.Swings : 0;
-            if (swings != _seenSwings)
+            if (_imp == null && swings != _seenSwings)
             {
                 _seenSwings = swings;
                 _swing = 0f;
@@ -319,6 +319,14 @@ namespace DK
                     Hack(dt, ref left, ref right, ref lean);
                     if ((int)before != (int)_chipTimer) PickLanded?.Invoke(_imp);
                 }
+
+                if (_imp.Swings != _seenSwings)
+                {
+                    _seenSwings = _imp.Swings;
+                    if (_imp.IsPossessed && _imp.HasDigTarget) PickLanded?.Invoke(_imp);
+                }
+
+                if (_imp.State == ImpState.Defending && walk < 0.2f) Hack(dt, ref left, ref right, ref lean);
 
                 bool loaded = _imp.CarriedGold > 0;
                 if (_sack.gameObject.activeSelf != loaded) _sack.gameObject.SetActive(loaded);
