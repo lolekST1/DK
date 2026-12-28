@@ -47,7 +47,14 @@ namespace DK.EditorTools
                 options = BuildOptions.None,
             };
 
-            var report = BuildPipeline.BuildPlayer(options);
+            // Only for the build: the project keeps its own number, or every build would leave a change behind.
+            string kept = PlayerSettings.bundleVersion;
+            PlayerSettings.bundleVersion = Version(kept);
+            Debug.Log("[DK] Version " + PlayerSettings.bundleVersion);
+            BuildReport report;
+            try { report = BuildPipeline.BuildPlayer(options); }
+            finally { PlayerSettings.bundleVersion = kept; }
+
             var summary = report.summary;
 
             if (summary.result == BuildResult.Succeeded)
@@ -58,6 +65,36 @@ namespace DK.EditorTools
 
             Debug.LogError($"[DK] WebGL build failed: {summary.result} ({summary.totalErrors} errors)");
             if (InBatchMode) EditorApplication.Exit(1);
+        }
+
+        /// <summary>
+        /// Day and commit the build is made from, with a plus when there was more in the folder than that
+        /// commit. The menu shows it, so that one look tells which build a page is serving.
+        /// </summary>
+        static string Version(string otherwise)
+        {
+            string commit = Git("log -1 --date=format:%Y.%m.%d --format=\"%cd %h\"");
+            return commit == "" ? otherwise : commit + (Git("status --porcelain -- Assets Packages") == "" ? "" : "+");
+        }
+
+        static string Git(string arguments)
+        {
+            try
+            {
+                using var git = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("git", arguments)
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                });
+                string said = git.StandardOutput.ReadToEnd().Trim();
+                git.WaitForExit();
+                return git.ExitCode == 0 ? said : "";
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                return "";
+            }
         }
 
         static void ApplyPlayerSettings()
