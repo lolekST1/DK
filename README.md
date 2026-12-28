@@ -194,6 +194,7 @@ Assets/Scripts/View/  Everything seen and heard. Reads the rules above, never th
   Fx.cs               Pooled particles
   Soundscape.cs       Every sound and the music, synthesised at startup
   GameMenu.cs         Title, pause, save and load, end of run
+  SavePages.cs        The save slots, to fill and to load from
   CampaignPages.cs    Map of the world and the page of spoils
   RecordsPages.cs     Rules of a run, today's map, the book of deeds, fame and chronicle at the end
   Parchment.cs        The parchment the map of the world is drawn on
@@ -350,8 +351,8 @@ between them.
 ### Saving
 
 A run is saved every two minutes of play, when the window loses focus and on the way to the title
-screen, and by hand from the pause menu. One manual save and two automatic ones, one for single maps
-and one for the campaign, in the browser's own storage. The automatic one goes when the run ends. A save made in the middle of a raid loads
+screen, and by hand from the pause menu. There are five slots to save in by hand and two automatic ones, one for single
+maps and one for the campaign, in the browser's own storage. That holds one megabyte in all, so saves are packed. The automatic one goes when the run ends. A save made in the middle of a raid loads
 into exactly the same state, and `StageTwoChecks` plays both on for ninety seconds to prove it.
 
 ### Robots

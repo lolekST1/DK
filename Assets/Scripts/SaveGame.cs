@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Text;
 using UnityEngine;
 
 namespace DK
@@ -12,19 +15,26 @@ namespace DK
 
         /// <summary>The automatic one of a land, so that a single map on the side does not cost the player the campaign.</summary>
         Campaign,
+
+        Manual2,
+        Manual3,
+        Manual4,
+        Manual5,
     }
 
     /// <summary>
     /// A run as text, and where that text is kept. PlayerPrefs because in a browser it is the
-    /// one store Unity keeps without a plugin; a save has to stay well under the megabyte it
-    /// allows, and one of the largest map is about a quarter of that.
+    /// one store Unity keeps without a plugin. It allows one megabyte for everything together, and a
+    /// run on the largest map is about a quarter of that, so what is kept there is packed.
     /// </summary>
     public static class SaveGame
     {
         public const float SecondsBetweenAutosaves = 120f;
 
-        static string Key(SaveSlot slot) =>
-            slot == SaveSlot.Auto ? "dk.save.auto" : slot == SaveSlot.Campaign ? "dk.save.campaign" : "dk.save.manual";
+        /// <summary>The ones the player fills, in the order they are shown.</summary>
+        public static readonly SaveSlot[] ByHand = { SaveSlot.Manual, SaveSlot.Manual2, SaveSlot.Manual3, SaveSlot.Manual4, SaveSlot.Manual5 };
+
+        static string Key(SaveSlot slot) => "dk.save." + slot.ToString().ToLowerInvariant();
 
         public static SaveSlot AutoSlot(MapPlan plan) => plan.Land == LandId.None ? SaveSlot.Auto : SaveSlot.Campaign;
 
@@ -37,7 +47,8 @@ namespace DK
 
             try
             {
-                var state = JsonUtility.FromJson<GameState>(text);
+                // Saves from before they were packed are plain JSON.
+                var state = JsonUtility.FromJson<GameState>(text[0] == '{' ? text : Unpack(text));
                 return state != null && IsSound(state) ? state : null;
             }
             catch (Exception)
@@ -47,6 +58,27 @@ namespace DK
             }
         }
 
+        static string Pack(string text)
+        {
+            using var packed = new MemoryStream();
+            using (var zip = new GZipStream(packed, CompressionMode.Compress))
+            {
+                var bytes = Encoding.UTF8.GetBytes(text);
+                zip.Write(bytes, 0, bytes.Length);
+            }
+
+            return Convert.ToBase64String(packed.ToArray());
+        }
+
+        static string Unpack(string text)
+        {
+            using var zip = new GZipStream(new MemoryStream(Convert.FromBase64String(text)), CompressionMode.Decompress);
+            using var reader = new StreamReader(zip, Encoding.UTF8);
+            return reader.ReadToEnd();
+        }
+
+        public static bool HasAny => Array.Exists((SaveSlot[])Enum.GetValues(typeof(SaveSlot)), Has);
+
         public static bool Has(SaveSlot slot) => PlayerPrefs.HasKey(Key(slot));
 
         /// <summary>False when there was nowhere to put it, which in a browser is up to the player.</summary>
@@ -54,7 +86,7 @@ namespace DK
         {
             try
             {
-                PlayerPrefs.SetString(Key(slot), Write(state));
+                PlayerPrefs.SetString(Key(slot), Pack(Write(state)));
                 PlayerPrefs.Save();
                 return true;
             }

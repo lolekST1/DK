@@ -82,3 +82,6 @@ data | decyzja | uzasadnienie | jak cofnąć
 2026-12-28 | Wiadomość nie prowadzi w nieodkryte miejsce, a o ruchach rywala prowadzi do własnego serca | klik nie może zdradzać tego, co kryje mgła | `PlaceOf` w `GameHud.cs`
 2026-12-28 | Chochliki bronią serca dopiero, gdy bohater w nie bije, a w pobliżu nie ma stwora albo została połowa zdrowia; same nie giną, więc biją słabo (2 na sekundę) | ostateczna obrona na prośbę, bez robienia z chochlików darmowej załogi | `Besieger` w `DungeonHeart.cs`, `Blow` w `ImpAI.cs`
 2026-12-28 | Wersja w menu to data i skrót commita, nadawane przy buildzie | nie trzeba pamiętać o podbijaniu numeru, a od razu widać, z czego jest strona | `Version` w `BuildWebGL.cs`
+2026-12-28 | Zawalenie stropu ma własne zdarzenie `Incidents.Fell` z polami, które się zasypały | `TileChanged` odpala się też przy kopaniu i budowie, a huk i wstrząs mają być raz na zawalenie | usunąć `OnRoofFell` w `Stagehand.cs`
+2026-12-28 | Pięć ręcznych slotów zapisu, dawny jest pierwszym z nich; zajęty zastępuje się drugim kliknięciem | prośba o wiele zapisów bez ryzyka nadpisania przez pomyłkę | `ByHand` w `SaveGame.cs`, `SavePages.cs`
+2026-12-28 | Zapisy są kompresowane (gzip), stare bez kompresji nadal się wczytują | przeglądarka daje 1 MB na wszystkie zapisy razem, a duża mapa bez kompresji to ćwierć tego | `Pack` w `SaveGame.cs`
