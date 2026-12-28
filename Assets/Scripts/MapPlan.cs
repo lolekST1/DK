@@ -299,7 +299,7 @@ namespace DK
                              "Jeziora, które można przeciąć mostem albo zostawić jako fosę, a za nimi komnaty porzucone w pośpiechu");
                 case MapKind.Miser:
                     return T("No workshop and no guard posts. Fill the vault before it is emptied for you",
-                             "Bez warsztatu i posterunków. Zapełnij skarbiec, zanim ktoś ci go opróżni");
+                             "Nie ma tu warsztatu ani posterunków, a skarbiec trzeba zapełnić, zanim ktoś Ci go opróżni");
                 case MapKind.Cinder:
                     return T("The largest map: lava, bare granite and a long way to anything",
                              "Największa z map: lawa, lity granit i do wszystkiego daleko");

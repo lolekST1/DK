@@ -264,9 +264,16 @@ namespace DK
             UiKit.Rect(_page, "Heading", new Vector2(0.5f, 0.5f), at, new Vector2(1500f, size * 1.4f)),
             text, size, colour, TextAlignmentOptions.Center, true), Mathf.Max(2f, size * 0.035f));
 
-        void Line(string text, float size, Vector2 at, Color colour) => UiKit.Shadowed(UiKit.Label(
-            UiKit.Rect(_page, "Line", new Vector2(0.5f, 0.5f), at, new Vector2(1500f, size * 1.6f)),
-            text, size, colour, TextAlignmentOptions.Center));
+        /// <summary>One line of text. One too long for the page gets smaller, so it never wraps onto the line below.</summary>
+        void Line(string text, float size, Vector2 at, Color colour)
+        {
+            var label = UiKit.Shadowed(UiKit.Label(
+                UiKit.Rect(_page, "Line", new Vector2(0.5f, 0.5f), at, new Vector2(1500f, size * 1.6f)),
+                text, size, colour, TextAlignmentOptions.Center));
+            label.fontSizeMax = size;
+            label.fontSizeMin = size * 0.6f;
+            label.enableAutoSizing = true;
+        }
 
         void Choice(string text, float y, System.Action click, float x = 0f) => UiKit.Button(
             UiKit.Rect(_page, text, new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(460f, 68f)), text, 32f, click);

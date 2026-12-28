@@ -43,10 +43,10 @@ namespace DK
         {
             Open(0.72f);
             Heading(T("The campaign", "Kampania"), 92f, new Vector2(0f, 330f), UiKit.Gold);
-            Line(T("It is seven lands to the end of the road, and the last is the Marshal's hill. The road forks as it goes, so nobody sees all twelve at one go.",
-                   "Przed Tobą siedem krain, a ostatnią z nich jest Wzgórze Marszałka. Droga po wielekroć się rozwidla, więc za jednym razem nikt nie zobaczy wszystkich dwunastu."), 29f, new Vector2(0f, 215f), UiKit.Bone);
+            Line(T("Of twelve lands you will cross seven, because the road forks and you choose the way. It always ends at the Marshal's hill.",
+                   "Z dwunastu krain przemierzysz siedem, bo na rozstajach wybierasz drogę, a u jej kresu zawsze czeka Wzgórze Marszałka."), 29f, new Vector2(0f, 215f), UiKit.Bone);
             Line(T("Out of every land you take one creature and one lasting improvement. Heroes who get away will find you again further on.",
-                   "Z każdej zabierzesz jednego stwora i jedno trwałe ulepszenie, a bohaterowie, którzy zdołają uciec, odnajdą Cię w następnych."), 29f, new Vector2(0f, 168f), UiKit.Bone);
+                   "Z każdej zabierzesz stwora i trwałe ulepszenie, a bohaterowie, którzy zdołają uciec, odnajdą Cię w następnych."), 29f, new Vector2(0f, 168f), UiKit.Bone);
 
             var all = new[] { Difficulty.Lazy, Difficulty.Keeper, Difficulty.Overlord };
             for (int i = 0; i < all.Length; i++)

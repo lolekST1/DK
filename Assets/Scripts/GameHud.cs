@@ -24,20 +24,20 @@ namespace DK
         static ToolSpec[] Toolbar() => new[]
         {
             new ToolSpec { Tool = PlayerTool.Dig, Name = T("Dig", "Kopanie"), Blurb = T("Mark rock for the imps. Also your hand: left click lifts a creature, right click drops it or slaps it.", "Zaznacza skałę do wykopania. To także Twoja ręka: lewy przycisk podnosi stwora, a prawy go upuszcza albo daje mu klapsa.") },
-            new ToolSpec { Tool = PlayerTool.BuildTreasury, Name = T("Treasury", "Skarbiec"), Blurb = T("Gold needs somewhere to lie. Every four tiles draw a Drakeling.", "Tu chochliki składają złoto. Każde cztery pola przyciągają jedno smoczątko.") },
+            new ToolSpec { Tool = PlayerTool.BuildTreasury, Name = T("Treasury", "Skarbiec"), Blurb = T("Gold needs somewhere to lie. Every four tiles draw a Drakeling.", "Tu chochliki składają złoto, a jego blask przyciąga smoczątka, po jednym na każde cztery pola.") },
             new ToolSpec { Tool = PlayerTool.BuildLair, Name = T("Lair", "Legowisko"), Blurb = T("One creature moves in per tile, and mends its wounds there.", "Na każdym polu zamieszka jeden stwór, który będzie tu spał i leczył rany.") },
-            new ToolSpec { Tool = PlayerTool.BuildHatchery, Name = T("Hatchery", "Wylęgarnia"), Blurb = T("Grubs to eat. Hungry creatures turn sour. Draws Shellbacks.", "Dostarcza larw do jedzenia, bo głodne stwory robią się nieznośne. Przyciąga skorupiaki.") },
-            new ToolSpec { Tool = PlayerTool.BuildTrainingRoom, Name = T("Training room", "Sala treningowa"), Blurb = T("Creatures spend your gold here and come out stronger. Draws Brutes.", "Stwory wydają tu Twoje złoto, ale wychodzą silniejsze. Przyciąga osiłków.") },
-            new ToolSpec { Tool = PlayerTool.BuildLibrary, Name = T("Library", "Biblioteka"), Blurb = T("Where the locked tools are worked out. Draws Scribes.", "Tu powstają projekty narzędzi, które są jeszcze zablokowane. Przyciąga skrybów.") },
-            new ToolSpec { Tool = PlayerTool.BuildWorkshop, Name = T("Workshop", "Warsztat"), Blurb = T("Makes the crates that doors and traps are built from. Draws Tinkers.", "Wytwarza skrzynie z częściami do drzwi i pułapek. Przyciąga majstrów.") },
-            new ToolSpec { Tool = PlayerTool.BuildGuardPost, Name = T("Guard post", "Posterunek"), Blurb = T("Creatures stand watch here, so put it where heroes have to pass. Draws Boneguards.", "Stwory pełnią tu wartę, więc najlepiej zbudować go na drodze bohaterów. Przyciąga kostników.") },
-            new ToolSpec { Tool = PlayerTool.BuildPrison, Name = T("Prison", "Więzienie"), Blurb = T("Beaten heroes end up here, one to a tile, and one tile stays free for the jailer. Ransom them with the selling tool, or have them talked round. Their friends will come for them.", "Trafiają tu pokonani bohaterowie, a jedno pole zostaje dla strażnika. Sprzedażą weźmiesz okup, a strażnik może ich przeciągnąć na Twoją stronę. Towarzysze przyjdą ich odbić.") },
+            new ToolSpec { Tool = PlayerTool.BuildHatchery, Name = T("Hatchery", "Wylęgarnia"), Blurb = T("Grubs to eat. Hungry creatures turn sour. Draws Shellbacks.", "Dostarcza larw, bez których stwory robią się głodne i nieznośne, a przy okazji zwabia do lochu skorupiaki.") },
+            new ToolSpec { Tool = PlayerTool.BuildTrainingRoom, Name = T("Training room", "Sala treningowa"), Blurb = T("Creatures spend your gold here and come out stronger. Draws Brutes.", "Stwory wydają tu Twoje złoto, ale wychodzą silniejsze, a na wieść o treningach ściągają do lochu osiłki.") },
+            new ToolSpec { Tool = PlayerTool.BuildLibrary, Name = T("Library", "Biblioteka"), Blurb = T("Where the locked tools are worked out. Draws Scribes.", "Skrybowie, których przyciąga zapach starych ksiąg, opracowują tu narzędzia, które są jeszcze zablokowane.") },
+            new ToolSpec { Tool = PlayerTool.BuildWorkshop, Name = T("Workshop", "Warsztat"), Blurb = T("Makes the crates that doors and traps are built from. Draws Tinkers.", "Majstrowie, których przyciąga warsztat, składają tu skrzynie z częściami do drzwi i pułapek.") },
+            new ToolSpec { Tool = PlayerTool.BuildGuardPost, Name = T("Guard post", "Posterunek"), Blurb = T("Creatures stand watch here, so put it where heroes have to pass. Draws Boneguards.", "Stwory pełnią tu wartę, więc najlepiej zbudować go na drodze bohaterów. Do takiej służby najchętniej zgłaszają się kostnicy.") },
+            new ToolSpec { Tool = PlayerTool.BuildPrison, Name = T("Prison", "Więzienie"), Blurb = T("Beaten heroes end up here, one to a tile, and one tile stays free for the jailer. Ransom them with the selling tool, or have them talked round. Their friends will come for them.", "Trafiają tu pokonani bohaterowie, a jedno pole zostaje dla strażnika, który może przeciągnąć ich na Twoją stronę. Narzędziem sprzedaży odeślesz jeńca za okup, zanim towarzysze przyjdą go odbić.") },
             new ToolSpec { Tool = PlayerTool.BuildBridge, Name = T("Bridge", "Most"), Blurb = T("Planks over water, starting from the bank. A lake left alone keeps heroes out, and a bridge cannot be taken back.", "Kładka przez wodę, budowana od brzegu. Jezioro bez mostu zatrzymuje bohaterów, a raz postawionego mostu nie da się rozebrać.") },
-            new ToolSpec { Tool = PlayerTool.Sell, Name = T("Sell", "Sprzedaż"), Blurb = T("Tears out a room tile, a door or a trap for half of what it cost. Sends a captive home for a ransom.", "Usuwa pole pokoju, drzwi albo pułapkę i zwraca połowę ceny. Jeńca odsyła do domu za okup.") },
+            new ToolSpec { Tool = PlayerTool.Sell, Name = T("Sell", "Sprzedaż"), Blurb = T("Tears out a room tile, a door or a trap for half of what it cost. Sends a captive home for a ransom.", "Usuwa pole komnaty, drzwi albo pułapkę i zwraca połowę ceny, a jeńca odsyła do domu za okup.") },
             new ToolSpec { Tool = PlayerTool.WoodDoor, Name = T("Wooden door", "Drewniane drzwi"), Blurb = T("Holds heroes up in a corridor. Thieves pick the lock.", "Zatrzymują bohaterów w korytarzu, choć złodziej poradzi sobie z zamkiem.") },
-            new ToolSpec { Tool = PlayerTool.IronDoor, Name = T("Iron door", "Żelazne drzwi"), Blurb = T("Three times as stubborn, with no lock to pick. Only a sapper gets through quickly.", "Wytrzymują trzy razy dłużej i nie mają zamka dla złodzieja. Szybko sforsuje je tylko saper.") },
-            new ToolSpec { Tool = PlayerTool.SpikeTrap, Name = T("Spike trap", "Kolce"), Blurb = T("Hurts whoever steps on it, five times over, and then wants a fresh crate.", "Ranią każdego bohatera, który na nie wejdzie. Po pięciu razach potrzebują nowej skrzyni.") },
-            new ToolSpec { Tool = PlayerTool.FireTrap, Name = T("Fire trap", "Pułapka ogniowa"), Blurb = T("Burns everybody close by at once. Best where they bunch up behind a door.", "Parzy wszystkich bohaterów w pobliżu naraz. Najlepiej działa tam, gdzie tłoczą się przed drzwiami.") },
+            new ToolSpec { Tool = PlayerTool.IronDoor, Name = T("Iron door", "Żelazne drzwi"), Blurb = T("Three times as stubborn, with no lock to pick. Only a sapper gets through quickly.", "Wytrzymują trzy razy dłużej niż drewniane i nie mają zamka, przy którym mógłby majstrować złodziej, więc szybko sforsuje je tylko saper.") },
+            new ToolSpec { Tool = PlayerTool.SpikeTrap, Name = T("Spike trap", "Kolce"), Blurb = T("Hurts whoever steps on it, five times over, and then wants a fresh crate.", "Ranią każdego bohatera, który na nie wejdzie, ale po pięciu razach potrzebują nowej skrzyni.") },
+            new ToolSpec { Tool = PlayerTool.FireTrap, Name = T("Fire trap", "Pułapka ogniowa"), Blurb = T("Burns everybody close by at once. Best where they bunch up behind a door.", "Parzy naraz wszystkich bohaterów w pobliżu, dlatego najlepiej działa tam, gdzie tłoczą się przed drzwiami.") },
             new ToolSpec { Tool = PlayerTool.Lightning, Name = T("Lightning", "Piorun"), Blurb = T("Burns every hero near the spot.", "Razi wszystkich bohaterów w pobliżu wskazanego miejsca.") },
             new ToolSpec { Tool = PlayerTool.Heal, Name = T("Heal", "Uzdrowienie"), Blurb = T("Closes the wounds of every creature near the spot.", "Leczy rany wszystkich stworów w pobliżu wskazanego miejsca.") },
             new ToolSpec { Tool = PlayerTool.Rally, Name = T("Rally", "Zbiórka"), Blurb = T("Plants a banner, and your creatures leave what they are doing and gather there.", "Wbija w ziemię sztandar, a stwory rzucają swoje zajęcia i gromadzą się wokół niego.") },
@@ -358,7 +358,7 @@ namespace DK
 
             var rival = _game.Dungeon.Rival;
             if (rival != null && rival.Phase == RivalPhase.Marching)
-                return T("The other keeper's creatures are coming for your heart. Call yours together before they get here.", "Stwory rywala idą po Twoje serce. Zwołaj swoje, zanim tamte dotrą na miejsce.");
+                return T("The other keeper's creatures are coming for your heart. Call yours together before they get here.", "Stwory rywala idą po Twoje serce, więc zwołaj swoje, zanim tamte dotrą na miejsce.");
 
             // A raid outranks every slow problem: it is the only one with a clock on it.
             if (heroes.HeroCount > 0)
@@ -367,10 +367,10 @@ namespace DK
                     return Boss + T(" is in the dungeon. ", " jest już w lochu. ") + Lands.WeaknessOf(_game.Plan.Boss);
 
                 if (_game.Heart.IsHeldUp)
-                    return T("Nobody will carry the heart past a hero. Clear the way.", "Nikt nie przeniesie serca obok bohatera. Trzeba oczyścić drogę.");
+                    return T("Nobody will carry the heart past a hero. Clear the way.", "Nikt nie przeniesie serca obok bohatera, więc najpierw trzeba oczyścić drogę.");
 
                 if (_game.Heart.IsMoving || _game.Plan.Storms && heroes.WavesUntilLord == 0 || heroes.IsStormed)
-                    return T("They are after the heart and not the gold. Put creatures between them and it.", "Idą prosto po serce i nie obchodzi ich złoto. Zagródź im drogę stworami.");
+                    return T("They are after the heart and not the gold. Put creatures between them and it.", "Złoto ich nie obchodzi, bo idą prosto po serce, więc zagródź im drogę stworami.");
 
                 int loot = 0;
                 for (int i = 0; i < heroes.Heroes.Count; i++)
@@ -378,11 +378,11 @@ namespace DK
 
                 return loot > 0
                     ? T("A hero is making off with " + loot + " gold. Kill it and the loot drops.", "Bohater ucieka z łupem (" + loot + " szt. złota). Zabij go, a złoto zostanie w lochu.")
-                    : T("Heroes are after your vault. Drop creatures in their way.", "Bohaterowie idą po Twój skarbiec. Upuść stwory na ich drodze.");
+                    : T("Heroes are after your vault. Drop creatures in their way.", "Bohaterowie idą po Twoje złoto, więc upuść kilka stworów na ich drodze do skarbca.");
             }
 
             if (rival != null && rival.Phase == RivalPhase.Tunnelling)
-                return T("The other keeper is digging towards you. A door in the tunnel will buy you time.", "Rywal przekopuje się w Twoją stronę. Drzwi postawione w tunelu dadzą Ci trochę czasu.");
+                return T("The other keeper is digging towards you. A door in the tunnel will buy you time.", "Rywal przekopuje się w Twoją stronę, ale drzwi postawione w tunelu dadzą Ci trochę czasu.");
 
             // Creatures walking out is the most expensive thing that can be going wrong.
             if (creatures.CreatureCount > 0 && economy.Gold < creatures.WageBill)
@@ -395,7 +395,7 @@ namespace DK
             // A full vault does not stall anything, it just quietly wastes every seam the imps
             // break, so nothing on screen would say so unless this does.
             if (rooms.StorageCapacity > 0 && rooms.FreeCapacity == 0)
-                return T("The vaults are full and gold is staying on the floor. Build a treasury [2].", "Skarbce są pełne i złoto zostaje na ziemi. Zbuduj skarbiec [2].");
+                return T("The vaults are full and gold is staying on the floor. Build a treasury [2].", "Skarbce są już pełne, a złoto zostaje na ziemi, dopóki nie zbudujesz kolejnych pól skarbca [2].");
 
             if (rooms.LairCount == 0)
                 return T("Build a lair [3]. Creatures need a tile each before they will move in.", "Zbuduj legowisko [3], bo każdy stwór potrzebuje własnego pola, zanim się wprowadzi.");
@@ -406,26 +406,26 @@ namespace DK
                     return creature.Soul.Name + T(" is about to walk out: ", " zaraz odejdzie. Powód: ") + creature.Complaint + ".";
 
             if (rooms.CountOf(RoomType.Hatchery) == 0)
-                return T("Nobody has anything to eat. Build a hatchery [4].", "Stwory nie mają co jeść. Zbuduj wylęgarnię [4].");
+                return T("Nobody has anything to eat. Build a hatchery [4].", "Stwory nie mają co jeść, więc pora zbudować wylęgarnię [4].");
 
             if (creatures.ArrivalBlocker != null && rooms.HasPortal)
                 return creatures.PortalConnected || _game.Fog.IsExplored(rooms.PortalCell)
                     ? "Portal: " + creatures.ArrivalBlocker
-                    : T("Somewhere out there is a portal. The map shows roughly where: dig towards it.", "Gdzieś w skale tkwi portal. Mapa pokazuje z grubsza, w którą stronę kopać.");
+                    : T("Somewhere out there is a portal. The map shows roughly where: dig towards it.", "Gdzieś w skale tkwi portal, a mapa pokazuje z grubsza, w którą stronę do niego kopać.");
 
             if (rooms.CountOf(RoomType.Library) == 0 && !_game.Plan.Banned.Contains(RoomType.Library))
-                return T("The dark tools have to be worked out first. Build a library [6].", "Ciemne narzędzia trzeba najpierw opracować. Zbuduj bibliotekę [6].");
+                return T("The dark tools have to be worked out first. Build a library [6].", "Narzędzia, które na pasku są ciemne, trzeba najpierw opracować w bibliotece [6].");
 
             // Only worth saying before the first raid, while it is still news.
             if (heroes.GateReachable && heroes.WavesSent == 0)
-                return T("You have dug through to a hero gate. House some creatures before they come.", "Masz już przejście do bramy bohaterów. Sprowadź stwory, zanim ktoś z niej wyjdzie.");
+                return T("You have dug through to a hero gate. House some creatures before they come.", "Droga do bramy bohaterów jest już przekopana, więc sprowadź stwory, zanim ktoś z niej wyjdzie.");
 
             if (rival != null) return _game.Plan.GoalText + ".";
 
             // What a land counts is over the map all the time.
             if (_game.Plan.Storms)
                 return heroes.WavesUntilLord == 0 && heroes.WavesSent > 0
-                    ? T("They have stopped caring about the gold. Every raid from now on is after the heart.", "Złoto przestało ich obchodzić. Od tej pory każdy najazd idzie po serce.")
+                    ? T("They have stopped caring about the gold. Every raid from now on is after the heart.", "Złoto przestało ich obchodzić i od tej pory każdy najazd idzie prosto po serce.")
                     : _game.Plan.GoalText + ".";
 
             if (_game.Plan.Goal == Goal.HoardGold && !heroes.LordSent)
@@ -845,14 +845,14 @@ namespace DK
         {
             switch (kind)
             {
-                case HeroKind.Thief: return T("After the vault. Picks wooden locks, and only fights whoever blocks the way out.", "Idzie po skarbiec i otwiera drewniane drzwi. Bije tylko tego, kto zagradza mu wyjście.");
+                case HeroKind.Thief: return T("After the vault. Picks wooden locks, and only fights whoever blocks the way out.", "Idzie po złoto i otwiera drewniane drzwi, a bije tylko tego, kto zagradza mu wyjście.");
                 case HeroKind.Lord: return T("After the heart, and nothing else.", "Interesuje go wyłącznie serce lochu.");
                 case HeroKind.Breaker:
                 case HeroKind.Huntress:
                 case HeroKind.Paymaster: return Lands.WeaknessOf(kind);
                 case HeroKind.Archer: return T("Shoots from afar. Get somebody close.", "Strzela z daleka, więc trzeba do niego podejść.");
                 case HeroKind.Priest: return T("Heals the others. Kill first.", "Leczy pozostałych, więc zacznij od niego.");
-                case HeroKind.Wizard: return T("Burns whole crowds. Spread out.", "Pali całe grupy. Rozstaw stwory z dala od siebie.");
+                case HeroKind.Wizard: return T("Burns whole crowds. Spread out.", "Pali całe grupy, dlatego lepiej rozstawić stwory z dala od siebie.");
                 case HeroKind.Sapper: return T("Takes traps apart and doors down.", "Rozbraja pułapki i wyważa drzwi.");
                 default: return T("Stands in front and takes the blows.", "Idzie przodem i przyjmuje ciosy na siebie.");
             }
