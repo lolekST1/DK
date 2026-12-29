@@ -116,12 +116,18 @@ Shader "DK/Rock"
                     // Picked by eye on a screen, so squared to be right as light.
                     albedo = lerp(lerp(cake, ice, iced), nougat, granite);
                     albedo *= albedo;
-                    // Whole sweets where the gold would be, every lump a flavour of its own.
-                    half3 sweet = DKHue(DKHash(floor(p.xz * 3.5) + floor(p.y * 3.5) * 17));
-                    half here = max(nugget, smoothstep(0.35, 0.6, goldNear) * smoothstep(0.26, 0.20, length(frac(float2(p.x + p.z * wall, lerp(p.z, p.y, wall)) * 3.5) - 0.5))) * (1 - gem);
-                    albedo = lerp(albedo, sweet, here);
+                    // Whole sweets where the gold would be, every one a flavour of its own. They lie in dark chocolate,
+                    // because on pink icing full of sprinkles nobody could tell them from the rest.
+                    half3 sweet = DKHue(DKHash(floor(p.xz * 3) + floor(p.y * 3) * 17));
+                    sweet *= sweet;
+                    half pool = smoothstep(0.32, 0.42, goldNear) * (1 - gem);
+                    float2 round = frac(float2(p.x + p.z * wall, lerp(p.z, p.y, wall)) * 3) - 0.5;
+                    half here = max(nugget, pool * smoothstep(0.37, 0.32, length(round))) * (1 - gem);
+                    // Darker towards the rim and a spot of light, or they look like paper.
+                    sweet = lerp(sweet, sweet * (1.15 - 4.5 * dot(round, round)) + smoothstep(0.11, 0.05, length(round - float2(-0.10, 0.12))) * 0.7, 1 - nugget);
+                    albedo = lerp(lerp(albedo, half3(0.085, 0.030, 0.014), pool), sweet, here);
                     albedo = lerp(albedo, hue * 0.5 + 0.5, gem);
-                    sf.emission = gem * hue * 0.25 + here * sweet * 0.12;
+                    sf.emission = gem * hue * 0.25 + here * sweet * (0.35 + 0.35 * pow(0.5 + 0.5 * sin(_DKClock * 2 + dot(floor(p.xz * 3), float2(2.4, 4.1))), 6));
                     sf.metal = 0;
                     sf.smooth = lerp(0.35, 0.85, max(max(here, gem), iced * 0.6));
                     sf.ao = lerp(sf.ao, 1, 0.55);

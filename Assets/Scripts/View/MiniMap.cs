@@ -130,6 +130,8 @@ namespace DK
         Color32 Colour(int x, int z)
         {
             var colour = Ground(x, z);
+            // What everybody looks for stays as bright as it was.
+            if (Lang.Sweet && colour.Equals(Seam)) return new Color32(255, 176, 0, 255);
             // The same map through pink glasses.
             return Lang.Sweet ? Color32.Lerp(colour, new Color32(255, 205, 232, 255), _game.Fog.IsExplored(x, z) ? 0.45f : 0.30f) : colour;
         }
