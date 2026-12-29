@@ -29,9 +29,9 @@ the button on the title screen switches it; the choice is remembered.
 
 ### Controls
 
-The game opens on a title screen with a campaign, five single maps and three difficulties; clicking a difficulty
+The game opens on a title screen with a campaign, five single maps and four difficulties; clicking a difficulty
 starts the run, and no two maps come out the same. The row below has today's map, the rules of single
-maps, the book of deeds and the language. Every tool has a button at the bottom of the screen — click it, or use the key. A price turns red when
+maps, the book of deeds, the language and the look. Every tool has a button at the bottom of the screen — click it, or use the key. A price turns red when
 the vault cannot cover it.
 
 | Input | Action |
