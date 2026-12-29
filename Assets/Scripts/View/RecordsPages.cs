@@ -21,7 +21,7 @@ namespace DK
 
             void Button(int place, string text, System.Action click, bool lit = false)
             {
-                var button = UiKit.Button(UiKit.Rect(_page, text, Middle, new Vector2((place - 1.5f) * 390f, y), new Vector2(364f, 68f)), text, 28f, click);
+                var button = UiKit.Button(UiKit.Rect(_page, text, Middle, new Vector2((place - 2f) * 338f, y), new Vector2(324f, 68f)), text, 25f, click);
                 if (lit) button.Tint = Chosen;
             }
 
@@ -34,6 +34,11 @@ namespace DK
                 RunSettings.ChooseLanguage(!Polish);
                 ToTitle();
             });
+            Button(4, RunSettings.Sweet ? T("Look: candy", "Wygląd: cukierkowy") : T("Look: grim", "Wygląd: mroczny"), () =>
+            {
+                RunSettings.Sweet = !RunSettings.Sweet;
+                ToTitle();
+            }, RunSettings.Sweet);
         }
 
         // ---------------------------------------------------------------- the rules of a single map
@@ -75,13 +80,13 @@ namespace DK
                 }).Tint = on ? Chosen : Color.white;
             }
 
-            var all = new[] { Difficulty.Lazy, Difficulty.Keeper, Difficulty.Overlord };
+            var all = Challenge.All;
             var fame = new StringBuilder(T("Fame for a run: ", "Sława za rozgrywkę: "));
             foreach (var difficulty in all)
                 fame.Append(difficulty == all[0] ? "" : ", ").Append(Challenge.Get(difficulty).Name.ToLowerInvariant()).Append(' ')
                     .Append(Records.FameFactor(difficulty, RunSettings.Endless, RunSettings.Burdens)).Append('%');
             Line(fame + ".", 28f, new Vector2(0f, -228f), UiKit.Gold);
-            if (RunSettings.Endless) Line(T("Two Thrones always has an end, because one of you has to fall.", "Dwa Trony zawsze mają swój koniec, bo któreś z serc musi pęknąć."), 25f, new Vector2(0f, -270f), UiKit.Ash);
+            if (RunSettings.Endless) Line(T("Two Thrones always has an end, because one of you has to fall. So does the Sugar Kingdom, because nobody can.", "Dwa Trony zawsze mają swój koniec, bo któreś z serc musi pęknąć. Cukrowa Kraina też go ma, bo tam nie pęka żadne."), 25f, new Vector2(0f, -270f), UiKit.Ash);
             Choice(T("Done", "Gotowe"), -345f, ShowTitle);
         }
 

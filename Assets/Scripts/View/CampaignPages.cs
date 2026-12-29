@@ -24,7 +24,9 @@ namespace DK
         {
             _surely = false;
             var campaign = RunSettings.Campaign;
-            if (campaign == null) ShowNewCampaign();
+            // The look is given to a scene when it is built, so the other one needs another scene.
+            if (_title && campaign != null && Lang.Sweet != RunSettings.SweetWorld) ToWorld();
+            else if (campaign == null) ShowNewCampaign();
             else if (campaign.Spoils != null) ShowSpoils(0, campaign.Spoils.Upgrades[0]);
             else ShowWorld(campaign.IsOver ? LandId.MarshalsHill : Lands.OnStep(campaign.Step)[0]);
         }
@@ -48,11 +50,11 @@ namespace DK
             Line(T("Out of every land you take one creature and one lasting improvement. Heroes who get away will find you again further on.",
                    "Z każdej zabierzesz stwora i trwałe ulepszenie, a bohaterowie, którzy zdołają uciec, odnajdą Cię w następnych."), 29f, new Vector2(0f, 168f), UiKit.Bone);
 
-            var all = new[] { Difficulty.Lazy, Difficulty.Keeper, Difficulty.Overlord };
+            var all = Challenge.All;
             for (int i = 0; i < all.Length; i++)
             {
                 var difficulty = all[i];
-                Card(new Vector2((i - 1) * 390f, 0f), Challenge.Get(difficulty).Name, Challenge.Get(difficulty).Blurb, () =>
+                Card(new Vector2((i - (all.Length - 1) * 0.5f) * 390f, 0f), Challenge.Get(difficulty).Name, Challenge.Get(difficulty).Blurb, () =>
                 {
                     RunSettings.Campaign = new Campaign(difficulty, Random.Range(1, 1000000));
                     RunSettings.Campaign.Save();

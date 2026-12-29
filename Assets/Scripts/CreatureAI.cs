@@ -93,7 +93,13 @@ namespace DK
 
         public int Damage => Mathf.RoundToInt(_stats.Damage * LevelMultiplier * (Soul != null ? Soul.Damage : 1f));
 
-        public int Wage => Mathf.RoundToInt(_stats.Wage * Plan.WageFactor * (Soul != null ? Soul.Wage : 1f));
+        /// <summary>Works for the player on a map where nothing is lost for good, see <see cref="MapPlan.Gentle"/>.</summary>
+        bool Sheltered => Plan.Gentle && Side == Side.Dungeon;
+
+        /// <summary>Beaten, and out of everybody's reach until it has slept it off.</summary>
+        public bool IsResting => _data.Resting;
+
+        public int Wage => Sheltered ? 0 : Mathf.RoundToInt(_stats.Wage * Plan.WageFactor * (Soul != null ? Soul.Wage : 1f));
 
         public JobKind Favourite => _stats.Favourite;
 
@@ -157,11 +163,12 @@ namespace DK
                 _data.Place(transform);
                 // Whoever was inside it was the player before the save, not after it.
                 if (State == CreatureState.Possessed) State = CreatureState.Idle;
+                if (IsResting) State = CreatureState.Sleeping;
                 if (_data.Job != JobKind.None) _job = _jobs.Take(this, _data.Job, _data.Seat);
             }
 
             if (_rooms != null) _rooms.RegisterWorker(Id, this, _data.Home);
-            if (_battlefield != null && !IsHeld) _battlefield.Register(this);
+            if (_battlefield != null && !IsHeld && !IsResting) _battlefield.Register(this);
         }
 
         void Arrive(Vector2Int spawnCell, Soul soul)
@@ -201,8 +208,11 @@ namespace DK
         {
             if (amount <= 0 || !IsAlive) return;
 
-            Health = Mathf.Max(0, Health - amount);
+            // Only marked here: whoever swings may be going through everybody on the battlefield.
+            if (Sheltered && amount >= Health) _data.Resting = true;
+            Health = Mathf.Max(Sheltered ? 1 : 0, Health - amount);
             if (_battlefield != null) _battlefield.ReportHit(this, amount);
+            if (IsResting) return;
 
             // Being hit is reason enough to stop sleeping and turn round.
             if (IsAlive && State != CreatureState.Leaving && State != CreatureState.Possessed && from != null && from.IsAlive)
@@ -230,7 +240,7 @@ namespace DK
             if (MissedPaydays == 1 && Soul != null) Soul.Remember(T("Went unpaid", "Dzień bez wypłaty"));
         }
 
-        void Annoy(float amount) => Anger = Mathf.Clamp01(Anger + amount * (Soul != null ? Soul.Temper : 1f));
+        void Annoy(float amount) => Anger = Sheltered ? 0f : Mathf.Clamp01(Anger + amount * (Soul != null ? Soul.Temper : 1f));
 
         // ---------------------------------------------------------------- loop
 
@@ -244,6 +254,7 @@ namespace DK
             if (!IsAlive || State == CreatureState.Held) return;
 
             float dt = Time.deltaTime;
+            if (IsResting && _battlefield != null && _battlefield.IsPresent(this)) GoToRest();
 
             _data.Hustle = Mathf.Max(0f, _data.Hustle - dt);
             _walker.MoveSpeed = _stats.MoveSpeed * Hustle;
@@ -304,7 +315,7 @@ namespace DK
                 _data.FeudTimer = 2f;
                 // Asking is what claims a free lair, and a creature at work never gets round to it.
                 var home = HomeCell;
-                _data.Feuding = HasLair && Near(home, other => other.Kind == _stats.Dislikes);
+                _data.Feuding = !Sheltered && HasLair && Near(home, other => other.Kind == _stats.Dislikes);
 
                 // It moves out by itself if there is anywhere better. Whether there is comes
                 // down to the player having put lairs in more than one place.
@@ -345,7 +356,7 @@ namespace DK
         public bool TakeBribe()
         {
             const float Tempted = 0.25f;
-            if (!IsAlive || State == CreatureState.Leaving) return false;
+            if (!IsAlive || Sheltered || State == CreatureState.Leaving) return false;
             if (MissedPaydays == 0 && Anger < Tempted && (Soul == null || Soul.Trait != Trait.Greedy)) return false;
 
             BeginLeaving();
@@ -447,8 +458,30 @@ namespace DK
             State = CurrentCell == HomeCell ? CreatureState.Sleeping : CreatureState.Idle;
         }
 
+        /// <summary>Straight to bed, or to the portal when it has none. Nobody can follow it there.</summary>
+        void GoToRest()
+        {
+            LeaveWork();
+            _enemy = null;
+            _walker.Stop();
+            _battlefield.Unregister(this);
+            transform.position = _grid.CellToWorld(HomeCell);
+            State = CreatureState.Sleeping;
+        }
+
         void TickSleeping(float dt)
         {
+            if (IsResting)
+            {
+                Mend(dt);
+                if (Health < MaxHealth) return;
+
+                _data.Resting = false;
+                if (_battlefield != null) _battlefield.Register(this);
+                Rethink();
+                return;
+            }
+
             // Worth waking up for.
             if (TryFindFight()) return;
 
@@ -587,7 +620,7 @@ namespace DK
         /// </summary>
         public void Rally(Vector2Int cell)
         {
-            if (!IsAlive || State == CreatureState.Leaving || State == CreatureState.Held || State == CreatureState.Possessed) return;
+            if (!IsAlive || IsResting || State == CreatureState.Leaving || State == CreatureState.Held || State == CreatureState.Possessed) return;
             if (State == CreatureState.Fighting && _enemy != null && _enemy.IsAlive && CanHit(_enemy)) return;
             if (!_walker.SetPath(cell)) return;
 
@@ -789,7 +822,7 @@ namespace DK
         public bool IsHeld => State == CreatureState.Held;
 
         /// <summary>One that has given up and is walking out cannot be talked round by force.</summary>
-        public bool CanBeGrabbed => Side == Side.Dungeon && IsAlive && !HasLeft && State != CreatureState.Leaving && State != CreatureState.Possessed && !IsHeld;
+        public bool CanBeGrabbed => Side == Side.Dungeon && IsAlive && !IsResting && !HasLeft && State != CreatureState.Leaving && State != CreatureState.Possessed && !IsHeld;
 
         /// <summary>
         /// Lifts it off the floor. It comes off the battlefield too, so a hero mid-swing loses
@@ -825,10 +858,10 @@ namespace DK
         /// <summary>Hurries it along, at the cost of a little blood and a little goodwill.</summary>
         public void Slap()
         {
-            if (!IsAlive || IsHeld) return;
+            if (!IsAlive || IsHeld || IsResting) return;
 
             _data.Hustle = SlapSeconds;
-            Health = Mathf.Max(1, Health - Mathf.Max(1, MaxHealth / 20));
+            if (!Sheltered) Health = Mathf.Max(1, Health - Mathf.Max(1, MaxHealth / 20));
             Annoy(0.04f);
             if (State == CreatureState.Sleeping) State = CreatureState.Idle;
         }

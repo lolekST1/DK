@@ -9,6 +9,9 @@ namespace DK
         Lazy,
         Keeper,
         Overlord,
+
+        /// <summary>For children: see <see cref="MapPlan.Gentle"/>. Last, because the numbers are in saves.</summary>
+        Gentle,
     }
 
     public enum MapKind
@@ -73,6 +76,23 @@ namespace DK
     /// <summary>What a difficulty changes, whatever the map.</summary>
     public static class Challenge
     {
+        /// <summary>From the easiest up, the way they are offered.</summary>
+        public static readonly Difficulty[] All = { Difficulty.Gentle, Difficulty.Lazy, Difficulty.Keeper, Difficulty.Overlord };
+
+        /// <summary>The last word on a map for the easiest level, whatever the map itself asked for.</summary>
+        public static MapPlan Soften(MapPlan plan)
+        {
+            if (plan.Difficulty != Difficulty.Gentle) return plan;
+
+            plan.Gentle = true;
+            plan.Incidents = false;
+            plan.MaxHeroes = 4;
+            if (!plan.Council) plan.RaidsBeforeLord = Math.Min(plan.RaidsBeforeLord, 5);
+            plan.RivalGarrison = Math.Min(plan.RivalGarrison, 4);
+            plan.RivalTruce = Math.Max(plan.RivalTruce, 1200f);
+            return plan;
+        }
+
         public struct Entry
         {
             public string Name;
@@ -89,6 +109,17 @@ namespace DK
         {
             switch (difficulty)
             {
+                case Difficulty.Gentle:
+                    return new Entry
+                    {
+                        Name = T("Sugar Kingdom", "Cukrowa Kraina"),
+                        Blurb = T("For children: all candy, and nobody can lose", "Dla dzieci: wszystko z cukru i nie da się przegrać"),
+                        FirstRaidDelay = 150f,
+                        RaidInterval = 180f,
+                        HeroStrength = 0.5f,
+                        GoldChance = 0.15f,
+                    };
+
                 case Difficulty.Lazy:
                     return new Entry
                     {
@@ -185,6 +216,13 @@ namespace DK
         /// the heart will outlive.
         /// </summary>
         public bool Endless;
+
+        /// <summary>
+        /// Nothing can be lost for good: the heart gives way no further than its last point and
+        /// grows back, the player's creatures go to bed instead of dying, and they want no wages
+        /// and never lose their temper. The other keeper's people live by the ordinary rules.
+        /// </summary>
+        public bool Gentle;
 
         /// <summary>What the keeper took on of their own accord. The figures already reckon with it.</summary>
         public List<Burden> Burdens = new List<Burden>();
@@ -334,7 +372,8 @@ namespace DK
         {
             var plan = Make(kind, difficulty, seed);
             foreach (var burden in burdens) Burdens.Put(burden, plan);
-            if (!endless || !CanBeEndless(kind)) return plan;
+            // Nobody loses a gentle one either, so without a last raid it would never be over.
+            if (!endless || plan.Gentle || !CanBeEndless(kind)) return plan;
 
             plan.Endless = true;
             plan.Goal = Goal.Endure;
@@ -418,7 +457,7 @@ namespace DK
                     break;
             }
 
-            return plan;
+            return Challenge.Soften(plan);
         }
     }
 }

@@ -51,6 +51,7 @@ namespace DK
         {
             RunSettings.LoadLanguage();
             var state = RunSettings.TakeState();
+            Lang.Sweet = RunSettings.Sweet || state.Map.Gentle || RunSettings.OpenWorld && RunSettings.SweetWorld;
             var rules = new GameObject("Rules").transform;
             rules.SetParent(transform, false);
             try
@@ -112,8 +113,23 @@ namespace DK
 
         // ---------------------------------------------------------------- everything seen and heard
 
+        static bool _sweetened;
+
+        /// <summary>Models, pictures and panels are made once and kept, so a change of look has to throw them out.</summary>
+        static void Dress()
+        {
+            Shader.SetGlobalFloat("_DKSweet", Lang.Sweet ? 1f : 0f);
+            if (_sweetened == Lang.Sweet) return;
+
+            _sweetened = Lang.Sweet;
+            Models.Forget();
+            Icons.Forget();
+            UiKit.Forget();
+        }
+
         void CreateView()
         {
+            Dress();
             var camera = CreateCamera();
             CreateMoon();
 
@@ -183,7 +199,15 @@ namespace DK
         {
             // A little spread, so individual imps stay tellable apart in a crowd.
             float t = _bodies++ * 0.618f % 1f;
-            ActorView.Create(imp, ModelKind.Imp, transform, _fx, new Color(1.1f, 0.35f + 0.6f * t, 0.25f, 0.22f * t));
+            ActorView.Create(imp, ModelKind.Imp, transform, _fx, Lang.Sweet ? Jelly(t) : new Color(1.1f, 0.35f + 0.6f * t, 0.25f, 0.22f * t));
+        }
+
+        /// <summary>Every flavour in the bag.</summary>
+        static Color Jelly(float t)
+        {
+            var colour = Color.HSVToRGB(t, 0.75f, 1f);
+            colour.a = 0.75f;
+            return colour;
         }
 
         Camera CreateCamera()
@@ -191,7 +215,7 @@ namespace DK
             var go = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener)) { tag = "MainCamera" };
             var camera = go.GetComponent<Camera>();
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.008f, 0.006f, 0.008f);
+            camera.backgroundColor = Lang.Sweet ? new Color(0.60f, 0.42f, 0.66f) : new Color(0.008f, 0.006f, 0.008f);
             camera.nearClipPlane = 0.3f;
             camera.farClipPlane = 90f;
             camera.fieldOfView = 42f;
@@ -206,12 +230,12 @@ namespace DK
             bloom.scatter.value = 0.62f;
             _look.Add<Tonemapping>(true).mode.value = TonemappingMode.ACES;
             var vignette = _look.Add<Vignette>(true);
-            vignette.intensity.value = 0.30f;
+            vignette.intensity.value = Lang.Sweet ? 0.12f : 0.30f;
             vignette.smoothness.value = 0.55f;
             var grade = _look.Add<ColorAdjustments>(true);
-            grade.postExposure.value = 0.55f;
+            grade.postExposure.value = Lang.Sweet ? 0.15f : 0.55f;
             grade.contrast.value = 8f;
-            grade.saturation.value = 8f;
+            grade.saturation.value = Lang.Sweet ? 22f : 8f;
 
             var volume = Make<Volume>("Look");
             volume.isGlobal = true;
@@ -228,10 +252,10 @@ namespace DK
             var moon = Make<Light>("Moon");
             moon.transform.rotation = Quaternion.Euler(56f, 28f, 0f);
             moon.type = LightType.Directional;
-            moon.color = new Color(0.50f, 0.62f, 1f);
-            moon.intensity = 0.55f;
+            moon.color = Lang.Sweet ? new Color(1f, 0.94f, 0.84f) : new Color(0.50f, 0.62f, 1f);
+            moon.intensity = Lang.Sweet ? 0.75f : 0.55f;
             moon.shadows = LightShadows.Soft;
-            moon.shadowStrength = 0.85f;
+            moon.shadowStrength = Lang.Sweet ? 0.45f : 0.85f;
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.10f, 0.10f, 0.14f);
         }

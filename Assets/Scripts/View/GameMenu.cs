@@ -12,7 +12,7 @@ namespace DK
     public partial class GameMenu : MonoBehaviour
     {
         /// <summary>The game's own name, in the one place that shows it.</summary>
-        const string GameTitle = "Grimburrow";
+        static string GameTitle => Sweet ? T("Sugar Kingdom", "Cukrowa Kraina") : "Grimburrow";
 
         GameBootstrap _game;
         RectTransform _canvas, _page;
@@ -106,19 +106,19 @@ namespace DK
 
             Mark();
 
-            var all = new[] { Difficulty.Lazy, Difficulty.Keeper, Difficulty.Overlord };
+            var all = Challenge.All;
             for (int i = 0; i < all.Length; i++)
             {
                 var difficulty = all[i];
                 var entry = Challenge.Get(difficulty);
-                var rect = UiKit.Rect(_page, entry.Name, middle, new Vector2((i - 1) * 390f, -145f), new Vector2(364f, 150f));
+                var rect = UiKit.Rect(_page, entry.Name, middle, new Vector2((i - (all.Length - 1) * 0.5f) * 390f, -145f), new Vector2(364f, 150f));
                 UiKit.Button(rect, null, 0f, () =>
                 {
                     RunSettings.Difficulty = difficulty;
                     Begin(true);
                 });
                 UiKit.Label(UiKit.Rect(rect, "Name", new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(330f, 54f)),
-                            entry.Name, 42f, UiKit.Gold, TextAlignmentOptions.Center, true);
+                            entry.Name, 38f, UiKit.Gold, TextAlignmentOptions.Center, true);
                 UiKit.Label(UiKit.Rect(rect, "Blurb", new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(330f, 66f)),
                             entry.Blurb, 23f, UiKit.Bone, TextAlignmentOptions.Center);
             }
@@ -214,7 +214,7 @@ namespace DK
             _page = UiKit.Fill(_canvas, "Menu page");
             _group = _page.gameObject.AddComponent<CanvasGroup>();
             _group.alpha = 0f;
-            UiKit.Paint(UiKit.Fill(_page, "Shade"), null, new Color(0.02f, 0.01f, 0.012f, darkness), true);
+            UiKit.Paint(UiKit.Fill(_page, "Shade"), null, Sweet ? new Color(0.20f, 0.06f, 0.17f, 1f - (1f - darkness) * 0.7f) : new Color(0.02f, 0.01f, 0.012f, darkness), true);
             UiKit.Shadowed(UiKit.Label(UiKit.Rect(_page, "Version", new Vector2(1f, 0f), new Vector2(-24f, 14f), new Vector2(500f, 32f)),
                                        T("Version ", "Wersja ") + Application.version, 21f, UiKit.Ash, TextAlignmentOptions.Right));
         }

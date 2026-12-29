@@ -129,6 +129,13 @@ namespace DK
 
         Color32 Colour(int x, int z)
         {
+            var colour = Ground(x, z);
+            // The same map through pink glasses.
+            return Lang.Sweet ? Color32.Lerp(colour, new Color32(255, 205, 232, 255), _game.Fog.IsExplored(x, z) ? 0.45f : 0.30f) : colour;
+        }
+
+        Color32 Ground(int x, int z)
+        {
             if (_game.Fog.LooksMarked(x, z)) return Marked;
             if (!_game.Fog.IsExplored(x, z)) return Unknown;
             if (!_game.Grid.IsWalkable(x, z)) 

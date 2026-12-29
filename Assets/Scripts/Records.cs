@@ -83,7 +83,7 @@ namespace DK
 
         public static int FameFactor(Difficulty difficulty, bool endless, IEnumerable<Burden> burdens)
         {
-            int factor = difficulty == Difficulty.Lazy ? 50 : difficulty == Difficulty.Keeper ? 100 : 150;
+            int factor = difficulty == Difficulty.Gentle ? 25 : difficulty == Difficulty.Lazy ? 50 : difficulty == Difficulty.Keeper ? 100 : 150;
             foreach (var burden in burdens) factor += Burdens.WorthOf(burden);
             return factor;
         }
@@ -167,8 +167,9 @@ namespace DK
             switch (feat)
             {
                 case Feat.FirstWin: return won;
-                case Feat.Unscathed: return won && state.Heart.Health >= state.Heart.MaxHealth;
-                case Feat.NobodyLost: return won && state.Creatures.Fallen + state.Creatures.Departed == 0 && state.Creatures.All.Count > 0;
+                // Where nothing can be lost, having lost nothing is no feat.
+                case Feat.Unscathed: return won && !plan.Gentle && state.Heart.Health >= state.Heart.MaxHealth;
+                case Feat.NobodyLost: return won && !plan.Gentle && state.Creatures.Fallen + state.Creatures.Departed == 0 && state.Creatures.All.Count > 0;
                 case Feat.Merciless: return won && plan.Difficulty == Difficulty.Overlord;
                 case Feat.Burdened: return won && plan.Burdens.Count >= 3;
                 case Feat.Turncoats: return state.Prison.Turned >= 3;

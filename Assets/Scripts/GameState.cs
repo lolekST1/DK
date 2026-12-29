@@ -289,6 +289,9 @@ namespace DK
         public int MissedPaydays, Health, Level, Swings, Enemy, WanderSeed;
         public float TrainingProgress;
         public bool HasLeft, Feuding;
+
+        /// <summary>Beaten, and in bed until it is well again. Only where <see cref="MapPlan.Gentle"/>.</summary>
+        public bool Resting;
         public string LeaveReason = "";
         public JobKind Job;
         public Vector2Int Seat, Meal, Home;

@@ -11,7 +11,15 @@ namespace DK
         /// <summary>Set by <see cref="RunSettings"/> before anything is built.</summary>
         public static bool Polish;
 
-        public static V T<V>(V english, V polish) => Polish ? polish : english;
+        /// <summary>
+        /// The candy look: pastel colours, figures out of the pantry, and texts to match, see
+        /// <see cref="SweetTalk"/>. Only ever a matter of looks. The gentle rules that come with it
+        /// on the easiest level are <see cref="MapPlan.Gentle"/>.
+        /// </summary>
+        public static bool Sweet;
+
+        public static V T<V>(V english, V polish) =>
+            Sweet && english is string plain ? (V)(object)SweetTalk.Of(plain, polish as string) : Polish ? polish : english;
 
         /// <summary>The Polish noun that goes with a number: 1 najazd, 3 najazdy, 12 najazdów.</summary>
         public static string Plural(int n, string one, string few, string many)

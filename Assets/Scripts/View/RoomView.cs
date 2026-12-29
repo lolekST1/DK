@@ -250,7 +250,8 @@ namespace DK
                     _props[x, z] = Put(Models.Anvil, _material, at + new Vector3(0.10f, 0f, 0.26f), 180f, 0.95f);
                     break;
                 case RoomType.GuardPost:
-                    _props[x, z] = Put(Models.Banner, _material, at + new Vector3(0.30f, 0f, 0.30f), 200f);
+                    _props[x, z] = Lang.Sweet ? Put(Models.IconGuard, _material, at + new Vector3(0.12f, 0f, 0.12f), 200f)
+                                                  : Put(Models.Banner, _material, at + new Vector3(0.30f, 0f, 0.30f), 200f);
                     break;
                 case RoomType.Prison:
                     _props[x, z] = Put(Models.Shackles, _material, at + new Vector3(0.36f, 0f, 0.36f), 225f);
@@ -501,7 +502,7 @@ namespace DK
 
             _heartFlesh.localRotation = Quaternion.Euler(0f, Mathf.Sin(DungeonLight.Clock * 0.3f) * 14f, 0f);
             _heartMaterial.SetFloat("_Glow", alive ? (0.45f + Beat * 1.3f) * life : 0f);
-            _heartGlow.Colour = (Foreign ? new Color(1.5f, 0.35f, 3.4f) : new Color(3.4f, 0.32f, 0.14f)) * (alive ? (0.22f + Beat * 0.85f) * life : 0f);
+            _heartGlow.Colour = (Foreign ? new Color(1.5f, 0.35f, 3.4f) : Lang.Sweet ? new Color(2.4f, 1.3f, 1.6f) : new Color(3.4f, 0.32f, 0.14f)) * (alive ? (0.22f + Beat * 0.85f) * life : 0f);
         }
 
         void TickLandmarks()

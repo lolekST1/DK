@@ -13,6 +13,85 @@ public static partial class TestHarness
         DailyChecks();
         AnnalsChecks();
         RecordsChecks();
+        GentleChecks();
+        SweetChecks();
+    }
+
+    /// <summary>The candy look says everything in its own words, and changes nothing else.</summary>
+    static void SweetChecks()
+    {
+        string plan = JsonUtility.ToJson(MapCatalog.Make(MapKind.Hollow, Difficulty.Keeper, 77));
+        string said = MapCatalog.Make(MapKind.Hollow, Difficulty.Keeper, 77).GoalText;
+
+        // An entry nobody asks for any more is one whose original has been reworded.
+        var sources = new System.Text.StringBuilder();
+        foreach (string file in System.IO.Directory.GetFiles(System.IO.Path.Combine(Environment.CurrentDirectory, "Assets", "Scripts"), "*.cs", System.IO.SearchOption.AllDirectories))
+            if (!file.EndsWith("SweetTalk.cs")) sources.Append(System.IO.File.ReadAllText(file));
+        string all = sources.ToString();
+        foreach (string text in SweetTalk.Known)
+            Check(all.IndexOf("\"" + text + "\"", StringComparison.OrdinalIgnoreCase) >= 0, $"the game still says \"{text}\"");
+
+        Lang.Sweet = true;
+        try
+        {
+            Check(JsonUtility.ToJson(MapCatalog.Make(MapKind.Hollow, Difficulty.Keeper, 77)) == plan, "the look leaves the rules alone");
+            Check(Lang.T("Knight", "Rycerz") == "Sir Forkalot" && Lang.T("needs 50 gold", "potrzeba 50 sztuk złota") == "needs 50 sweets", "texts are sweet");
+            Lang.Polish = true;
+            Check(Lang.T("needs 50 gold", "potrzeba 50 sztuk złota") == "potrzeba 50 cukierków", "in Polish too");
+            Check(Lang.T("x", "Bohaterowie idą po serce lochu, a stwory śpią w legowiskach") == "Smakosze idą po ciasto zakątka, a słodziaki śpią w łóżkach", "word by word where there is no text of its own");
+            foreach (string text in SweetTalk.Known)
+                foreach (string grim in new[] { "krew", "krwi", "zabij", "zabit", "śmier", "poleg", "trup", "złot", "loch" })
+                    Check(Lang.T(text, "").IndexOf(grim, StringComparison.OrdinalIgnoreCase) < 0, $"nothing grim about \"{Lang.T(text, "")}\"");
+        }
+        finally
+        {
+            (Lang.Sweet, Lang.Polish) = (false, false);
+        }
+
+        Check(MapCatalog.Make(MapKind.Hollow, Difficulty.Keeper, 77).GoalText == said, "and without the look they are what they were");
+    }
+
+    /// <summary>The level for children: whatever comes, nothing is lost for good.</summary>
+    static void GentleChecks()
+    {
+        foreach (var land in Lands.All) Check(Lands.Plan(land, Difficulty.Gentle, 3).Gentle, $"{land} can be had the gentle way");
+        Check(!MapCatalog.Make(MapKind.Hollow, Difficulty.Lazy, 5).Gentle, "and only by whoever asks for it");
+
+        // Nobody plays at all, and it still cannot be lost.
+        var idle = new RobotPlayer(Way("passive"), new GameState(MapCatalog.Make(MapKind.Hollow, Difficulty.Gentle, 101, true, None)));
+        Check(!idle.Dungeon.Plan.Endless, "a run nobody can lose still has a last raid");
+        var heart = idle.Dungeon.Heart;
+        heart.TakeDamage(100000, null);
+        Check(heart.IsAlive && idle.Result == Outcome.Playing, "the heart gives way to its last point and no further");
+        RunFor(idle, 70f);
+        Check(heart.Health == heart.MaxHealth, "and grows back");
+
+        var creature = idle.Dungeon.Creatures.Welcome(CreatureKind.Beetle, idle.Dungeon.Grid.BaseCell);
+        creature.TakeDamage(100000, null);
+        RunFor(idle, 0.2f);
+        Check(creature.IsAlive && creature.IsResting && !idle.Dungeon.Battlefield.IsPresent(creature), "a beaten creature is in bed, and nobody can reach it");
+        Check(!creature.CanBeGrabbed && creature.Wage == 0 && !creature.TakeBribe(), "it is left in peace, wants no wages and cannot be bought");
+        var again = Reloaded(idle);
+        var same = again.Dungeon.Creatures.Creatures[0];
+        Check(same.IsResting && !again.Dungeon.Battlefield.IsPresent(same), "and so it is after loading");
+        RunFor(again, 60f);
+        Check(!same.IsResting && same.Health * 2 > same.MaxHealth && again.Dungeon.Battlefield.IsPresent(same), "then it is up again");
+        for (int i = 0; i < 5; i++) same.OnUnpaid();
+        Check(same.Anger == 0f && again.Dungeon.Creatures.Fallen == 0, "and nothing makes it angry");
+
+        // Played through: the last raid comes, is beaten, and nobody was lost on the way.
+        foreach (var kind in new[] { MapKind.Hollow, MapKind.Miser })
+        {
+            var robot = new RobotPlayer(Way("barracks"), new GameState(MapCatalog.Make(kind, Difficulty.Gentle, 101)));
+            robot.Play(60f);
+            Console.WriteLine("    " + robot.Describe());
+            Check(robot.Result == Outcome.Won, $"the gentle way through {kind} ends well");
+            Check(robot.Dungeon.Creatures.Fallen + robot.Dungeon.Creatures.Departed == 0, "with everybody still there");
+        }
+
+        var lonely = new RobotPlayer(Way("passive"), new GameState(MapCatalog.Make(MapKind.Miser, Difficulty.Gentle, 101)));
+        lonely.Play(45f);
+        Check(lonely.Result != Outcome.Lost, "and whoever does nothing at all does not lose either");
     }
 
     static readonly Burden[] None = new Burden[0];

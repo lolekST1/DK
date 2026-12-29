@@ -204,6 +204,12 @@ buys visual depth rather than the stacked floors the original has. Not worth eit
 - **Messages.** `GameHud.Say` takes the cell or the body an event is about. Pass it for anything that happens
   somewhere: that is what makes the message stay and lead there.
 
+- **Sugar Kingdom.** `Difficulty.Gentle` is the level without losing: every rule of it hangs on `MapPlan.Gentle`
+  (`Challenge.Soften` sets it). `Lang.Sweet` is only the look, and must never decide a rule. A text reworded in English loses its
+  entry in `SweetTalk`, which goes by the English words; a check says so. Texts without an entry get their grim words swapped there.
+  Candy figures are in `ModelsSweet.cs`; a model without one is recoloured by `Sculpt.Paint`. Use `Sculpt.Ice` for a colour to be left alone.
+  Meshes, icons and panels are kept between runs, so whatever caches one needs a `Forget`.
+
 Watch out for:
 - `Side.Rival` is hostile to the player and to heroes. Ask `Battlefield` or compare sides; "not a hero" is not "ours".
 - What the rival does under fog must not be seen, heard or hovered: check `Exploration` before any effect for it.

@@ -48,6 +48,9 @@ namespace DK
             set => _campaign = value;
         }
 
+        /// <summary>Whether the map of the world is made of candy, as every land of a gentle campaign is.</summary>
+        public static bool SweetWorld => Sweet || Campaign != null && Campaign.Data.Difficulty == Difficulty.Gentle;
+
         static Records _records;
 
         /// <summary>The book of what has been done so far, for as long as the browser keeps it.</summary>
@@ -86,6 +89,19 @@ namespace DK
         {
             PlayerPrefs.SetInt(LanguageKey, polish ? 1 : 0);
             PlayerPrefs.Save();
+        }
+
+        const string SweetKey = "dk.sweet";
+
+        /// <summary>Whether the candy look was asked for on any level. The easiest one has it anyway.</summary>
+        public static bool Sweet
+        {
+            get => PlayerPrefs.GetInt(SweetKey, 0) == 1;
+            set
+            {
+                PlayerPrefs.SetInt(SweetKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+            }
         }
 
         public static void NewMap() => Seed = Random.Range(1, 1000000);

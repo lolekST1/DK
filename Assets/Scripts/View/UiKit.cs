@@ -33,6 +33,9 @@ namespace DK
             return asset;
         }
 
+        /// <summary>See <see cref="Models.Forget"/>.</summary>
+        public static void Forget() => _panel = _slot = null;
+
         public static Sprite Panel => _panel != null ? _panel : _panel = Carve(64, 12f, 5f, true);
 
         public static Sprite Slot => _slot != null ? _slot : _slot = Carve(64, 9f, 3f, false);
@@ -64,12 +67,12 @@ namespace DK
                     // Lit from above: the top lip catches it, the bottom one does not.
                     float lip = Mathf.Sin(Mathf.Clamp01(inside / rim) * Mathf.PI);
                     float light = Mathf.Lerp(0.42f, 1f, raised ? vertical : 1f - vertical) * (0.45f + 0.55f * lip);
-                    c = new Color(0.78f, 0.58f, 0.32f) * light * grain;
+                    c = (Lang.Sweet ? new Color(1f, 0.60f, 0.78f) : new Color(0.78f, 0.58f, 0.32f)) * light * grain;
                 }
                 else
                 {
                     float shade = Mathf.Lerp(0.30f, 1f, Mathf.Clamp01((inside - rim) / 5f)) * Mathf.Lerp(0.8f, 1.15f, vertical);
-                    c = new Color(0.115f, 0.085f, 0.075f) * shade * grain;
+                    c = (Lang.Sweet ? new Color(0.36f, 0.13f, 0.28f) : new Color(0.115f, 0.085f, 0.075f)) * shade * grain;
                 }
 
                 c.a = Mathf.Clamp01(inside + 0.5f) * (inside < rim ? 1f : 0.93f);
