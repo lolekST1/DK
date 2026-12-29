@@ -46,6 +46,12 @@ namespace DK
 
         bool ICombatant.IsStructure => true;
 
+        /// <summary>Gives way to the last point and no further, and grows back. See <see cref="MapPlan.Gentle"/>.</summary>
+        public bool Unbreakable;
+
+        const float SecondsToGrowBack = 60f;
+        float _grown;
+
         /// <summary>How near a creature has to be to count as standing up for the heart.</summary>
         const int Guarded = 6;
 
@@ -135,8 +141,19 @@ namespace DK
             if (_data.Steps > 0) _data.Store(transform);
         }
 
+        void GrowBack(float dt)
+        {
+            if (!Unbreakable || Health >= MaxHealth) return;
+
+            _grown += MaxHealth / SecondsToGrowBack * dt;
+            int whole = Mathf.FloorToInt(_grown);
+            _grown -= whole;
+            Health = Mathf.Min(MaxHealth, Health + whole);
+        }
+
         void Update()
         {
+            GrowBack(Time.deltaTime);
             if (_walker == null || !_data.Moving || !IsAlive) return;
 
             IsHeldUp = _battlefield != null && _battlefield.TryFindNearestEnemy(this, Fright, out _) ||
@@ -173,7 +190,7 @@ namespace DK
         {
             if (amount <= 0 || !IsAlive) return;
 
-            Health = Mathf.Max(0, Health - amount);
+            Health = Mathf.Max(Unbreakable ? 1 : 0, Health - amount);
 
             if (_battlefield != null) _battlefield.ReportHit(this, amount);
             Damaged?.Invoke(Health, MaxHealth);

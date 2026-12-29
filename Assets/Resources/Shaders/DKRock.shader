@@ -102,13 +102,45 @@ Shader "DK/Rock"
                 half facing = 1 - saturate(dot(n, normalize(GetCameraPositionWS() - p)));
                 sf.emission += gem * hue * (0.28 + 0.9 * pow(facing, 2.5) + 0.12 * sin(_DKClock * 1.6 + i.col.b * 9));
 
+                if (_DKSweet > 0.5)
+                {
+                    // Layers of sponge and cream, icing that has run over the edge, and sprinkles on it.
+                    half layer = smoothstep(0.05, 0.09, abs(frac(p.y * 2.6 + 0.1) - 0.5));
+                    half3 cake = lerp(half3(1.0, 0.90, 0.88), lerp(half3(0.86, 0.60, 0.34), half3(0.97, 0.79, 0.52), d.r), layer);
+                    half3 ice = lerp(half3(0.96, 0.55, 0.72), half3(0.99, 0.74, 0.84), macro);
+                    half3 nougat = lerp(half3(0.42, 0.24, 0.16), half3(0.62, 0.40, 0.27), speck);
+                    float drip = 0.72 + 0.10 * sin((p.x + p.z) * 9) + 0.06 * sin((p.x - p.z) * 17);
+                    half iced = max(1 - wall, smoothstep(drip - 0.03, drip + 0.03, p.y));
+                    half4 bits = DKSprinkle(p.xz, 5);
+                    ice = lerp(ice, bits.rgb, bits.a * (1 - wall) * (1 - granite));
+                    // Picked by eye on a screen, so squared to be right as light.
+                    albedo = lerp(lerp(cake, ice, iced), nougat, granite);
+                    albedo *= albedo;
+                    // Whole sweets where the gold would be, every one a flavour of its own. They lie in dark chocolate,
+                    // because on pink icing full of sprinkles nobody could tell them from the rest.
+                    half3 sweet = DKHue(DKHash(floor(p.xz * 3) + floor(p.y * 3) * 17));
+                    sweet *= sweet;
+                    half pool = smoothstep(0.32, 0.42, goldNear) * (1 - gem);
+                    float2 round = frac(float2(p.x + p.z * wall, lerp(p.z, p.y, wall)) * 3) - 0.5;
+                    half here = max(nugget, pool * smoothstep(0.37, 0.32, length(round))) * (1 - gem);
+                    // Darker towards the rim and a spot of light, or they look like paper.
+                    sweet = lerp(sweet, sweet * (1.15 - 4.5 * dot(round, round)) + smoothstep(0.11, 0.05, length(round - float2(-0.10, 0.12))) * 0.7, 1 - nugget);
+                    albedo = lerp(lerp(albedo, half3(0.085, 0.030, 0.014), pool), sweet, here);
+                    albedo = lerp(albedo, hue * 0.5 + 0.5, gem);
+                    sf.emission = gem * hue * 0.25 + here * sweet * (0.35 + 0.35 * pow(0.5 + 0.5 * sin(_DKClock * 2 + dot(floor(p.xz * 3), float2(2.4, 4.1))), 6));
+                    sf.metal = 0;
+                    sf.smooth = lerp(0.35, 0.85, max(max(here, gem), iced * 0.6));
+                    sf.ao = lerp(sf.ao, 1, 0.55);
+                    sf.n = normalize(lerp(bn, n, 0.65));
+                }
+
                 // Molten seams beyond the playable rock.
                 float2 centre = _DKMapSize.xy * 0.5 - _DKMapSize.z;
                 float2 beyond = max(abs(p.xz - centre) - centre, 0);
                 half outer = smoothstep(0.4, 1.6, max(beyond.x, beyond.y));
                 half heat = 0.6 + 0.4 * sin(_DKClock * 0.7 + macro * 14);
                 half lava = smoothstep(0.085, 0.0, d.g) * smoothstep(0.42, 0.62, macro + 0.08);
-                sf.emission += outer * lava * heat * half3(3.2, 0.62, 0.07);
+                sf.emission += outer * lava * heat * half3(3.2, 0.62, 0.07) * (1 - _DKSweet);
                 albedo *= lerp(1, 0.6, outer);
                 known = max(known, outer * 0.8);
 

@@ -90,6 +90,7 @@ namespace DK
         readonly List<Toast> _toasts = new List<Toast>();
         readonly List<RawImage> _faces = new List<RawImage>();
         RectTransform _toastRoot, _tip, _wave, _card;
+        Image _statusPlate;
         TextMeshProUGUI _gold, _capacity, _crew, _roster, _payday, _status, _tipName, _tipText, _raid, _diagnostics;
         TextMeshProUGUI _grubs, _crates, _study, _waveText, _cardText;
         UiButton _speed;
@@ -235,6 +236,7 @@ namespace DK
             _raid.text = RaidLine();
             _raid.color = _game.Heroes.HeroCount > 0 ? UiKit.Blood : UiKit.Ash;
             _status.text = BuildStatus();
+            if (_statusPlate != null) _statusPlate.rectTransform.sizeDelta = new Vector2(_status.text.Length > 0 ? Mathf.Min(_status.preferredWidth, 1400f) + 40f : 0f, 46f);
 
             if (!_diagnostics.gameObject.activeSelf) return;
             Builder.Length = 0;
@@ -763,6 +765,7 @@ namespace DK
 
             if (_tip.gameObject.activeSelf != (hovered != null)) _tip.gameObject.SetActive(hovered != null);
             _status.enabled = hovered == null;
+            if (_statusPlate != null) _statusPlate.enabled = hovered == null;
             if (hovered == null) return;
 
             _tipName.text = hovered.Spec.Name;
@@ -990,6 +993,8 @@ namespace DK
 
         void BuildLines()
         {
+            // Pale letters on a pale ground need something behind them.
+            if (Sweet) _statusPlate = UiKit.Paint(UiKit.Rect(_root, "Status plate", new Vector2(0.5f, 0f), new Vector2(90f, ToolSize + 46f), new Vector2(0f, 46f)), UiKit.Slot, Color.white);
             _status = UiKit.Shadowed(UiKit.Label(UiKit.Rect(_root, "Status", new Vector2(0.5f, 0f), new Vector2(90f, ToolSize + 50f), new Vector2(1400f, 40f)),
                                                  "", 27f, UiKit.Bone, TextAlignmentOptions.Center));
             _toastRoot = UiKit.Rect(_root, "Toasts", new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(ToastWide, 0f));

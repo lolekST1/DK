@@ -14,6 +14,18 @@ namespace DK
 
         static readonly Dictionary<string, RenderTexture> Taken = new Dictionary<string, RenderTexture>();
 
+        /// <summary>See <see cref="Models.Forget"/>.</summary>
+        public static void Forget()
+        {
+            foreach (var picture in Taken.Values)
+            {
+                picture.Release();
+                Object.Destroy(picture);
+            }
+
+            Taken.Clear();
+        }
+
         public static Texture Of(PlayerTool tool)
         {
             switch (tool)

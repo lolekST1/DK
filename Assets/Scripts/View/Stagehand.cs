@@ -234,7 +234,7 @@ namespace DK
             body.transform.SetPositionAndRotation(At(captive.Cell.x, captive.Cell.y), Quaternion.Euler(0f, 180f, 0f));
             body.Captive = captive;
             _captives[captive] = body;
-            ActorView.Create(body, Models.Of(captive.Who.Kind), transform, _fx, new Color(0.35f, 0.36f, 0.45f, 0.35f));
+            ActorView.Create(body, Models.Of(captive.Who.Kind), transform, _fx, Lang.Sweet ? Color.clear : new Color(0.35f, 0.36f, 0.45f, 0.35f));
 
             var cage = body.gameObject;
             cage.AddComponent<MeshFilter>().sharedMesh = Models.Cage;

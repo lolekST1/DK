@@ -74,6 +74,7 @@ namespace DK
             Battlefield = Make<Battlefield>("Battlefield");
             Heart = Make<DungeonHeart>("DungeonHeart");
             Heart.transform.position = Grid.CellToWorld(Rooms.HeartCell);
+            Heart.Unbreakable = plan.Gentle;
             Heart.Configure(Battlefield, Rooms.HeartCell, plan.HeartHealth, state.Heart);
             if (refuge != null) Heart.AllowMoving(Grid, refuge.Cell);
 

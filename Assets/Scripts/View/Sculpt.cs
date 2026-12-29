@@ -36,10 +36,29 @@ namespace DK
         /// <summary>The material of everything added after this.</summary>
         public Sculpt Paint(float r, float g, float b, float gloss = 0.3f, float glow = 0f)
         {
+            if (Lang.Sweet) (r, g, b, gloss) = Sugar(r, g, b, gloss);
+            return Ice(r, g, b, gloss, glow);
+        }
+
+        /// <summary>A material that is already as sweet as it should be.</summary>
+        public Sculpt Ice(float r, float g, float b, float gloss = 0.6f, float glow = 0f)
+        {
             _colour = new Color(r, g, b).linear;
             _gloss = gloss;
             _glow = glow;
             return this;
+        }
+
+        /// <summary>
+        /// Whatever has no candy model of its own keeps its shape and is made of sweets: stone and
+        /// iron turn pink, dark things light, and metal shines like hard candy.
+        /// </summary>
+        static (float, float, float, float) Sugar(float r, float g, float b, float gloss)
+        {
+            Color.RGBToHSV(new Color(r, g, b), out float h, out float s, out float v);
+            if (s < 0.22f) (h, s) = (0.93f, 0.30f);
+            var c = Color.HSVToRGB(h, Mathf.Min(s, 0.60f), Mathf.Lerp(0.68f, 1f, v));
+            return (c.r, c.g, c.b, Mathf.Min(gloss, 0.9f));
         }
 
         /// <summary>How softly the shapes added after this melt into the rest.</summary>

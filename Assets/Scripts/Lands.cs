@@ -329,7 +329,7 @@ namespace DK
                     break;
             }
 
-            return plan;
+            return Challenge.Soften(plan);
         }
 
         static void Led(MapPlan plan, HeroKind commander, int after)

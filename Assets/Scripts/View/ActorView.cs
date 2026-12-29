@@ -545,6 +545,14 @@ namespace DK
             _flash = 0f;
             Colour(0f);
 
+            if (Lang.Sweet && _dying > 0.5f)
+            {
+                // Nobody burns in a kingdom of sugar: they roll over laughing and are off home.
+                if (_fx != null) _fx.Burst(FxKind.Chips, transform.position + Vector3.up * 0.3f, 16, Color.white, 2f, 0.06f, 0.9f);
+                (_dead, _gone, _dying) = (false, true, 0f);
+                return;
+            }
+
             float burn = Mathf.Clamp01((_dying - 1.1f) / 1.3f);
             _material.SetFloat("_Fade", burn);
             if (burn > 0f && burn < 0.8f && _fx != null && Random.value < Time.unscaledDeltaTime * 14f)

@@ -132,8 +132,11 @@ namespace DK
             float dim = kind == FxKind.Sparks || kind == FxKind.Motes ? 1f / Boost : 1f;
             var p = new ParticleSystem.EmitParams();
 
+            if (Lang.Sweet && kind == FxKind.Dust) colour = new Color(1f, 0.90f, 0.95f, colour.a);     // icing sugar
             for (int i = 0; i < count; i++)
             {
+                if (Lang.Sweet && kind == FxKind.Sparks) colour = Color.HSVToRGB(Random.value, 0.6f, 1f) * 1.8f;
+                if (Lang.Sweet && kind == FxKind.Chips) colour = Color.HSVToRGB(Random.value, 0.55f, 1f);     // sprinkles
                 var way = Random.onUnitSphere;
                 way.y = Mathf.Abs(way.y) * 0.6f + up;
                 float k = Random.Range(0.75f, 1.1f) * dim;

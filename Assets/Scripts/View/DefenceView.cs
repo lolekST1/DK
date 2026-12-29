@@ -86,6 +86,15 @@ namespace DK
                 return;
             }
 
+            if (Lang.Sweet)
+            {
+                // Pop.
+                _fx.Burst(FxKind.Chips, at + Vector3.up * 0.2f, 45, Color.white, 3f, 0.11f, 1.2f, 1.2f, 0.3f);
+                _fx.Burst(FxKind.Dust, at + Vector3.up * 0.3f, 8, Color.white, 0.8f, 0.4f, 1f, 0.8f, 0.3f);
+                _sound.Play(Sfx.Build, at);
+                return;
+            }
+
             _light.Flash(at + Vector3.up * 0.5f, new Color(8f, 3f, 0.7f), 4.5f, 0.7f);
             _fx.Ring(at, 3f, new Color(3.5f, 1.3f, 0.3f, 1f), 0.5f);
             _fx.Burst(FxKind.Motes, at + Vector3.up * 0.1f, 36, new Color(3f, 1f, 0.18f, 1f), 2.2f, 0.18f, 0.8f, 1.3f, 0.35f);

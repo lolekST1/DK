@@ -40,7 +40,7 @@ namespace DK
         const int Voices = 14;
 
         static AudioClip[] _bank;
-        static AudioClip _drone, _calm, _march, _doom;
+        static AudioClip _drone, _calm, _march, _doom, _box;
 
         readonly AudioSource[] _voices = new AudioSource[Voices];
         readonly float[] _lastPlayed = new float[Enum.GetValues(typeof(Sfx)).Length];
@@ -85,6 +85,13 @@ namespace DK
                 _voices[i].playOnAwake = false;
             }
 
+            if (Lang.Sweet)
+            {
+                if (_box == null) _box = MusicBox();
+                _ambient = Looped(_box);
+                return;
+            }
+
             _ambient = Looped(_drone);
             // All started together and never stopped, so that they stay in step with each other.
             _lute = Looped(_calm);
@@ -104,6 +111,14 @@ namespace DK
 
         void Update()
         {
+            if (_lute == null)
+            {
+                // The candy look has one tune, and only hurries a little when there are guests.
+                _ambient.volume = Mathf.MoveTowards(_ambient.volume, Music ? 0.30f : 0f, Time.unscaledDeltaTime * 0.3f);
+                _ambient.pitch = Mathf.MoveTowards(_ambient.pitch, 1f + Dread * 0.12f, Time.unscaledDeltaTime * 0.04f);
+                return;
+            }
+
             _ambient.volume = Mathf.MoveTowards(_ambient.volume, 0.34f + Dread * 0.26f, Time.unscaledDeltaTime * 0.15f);
             _ambient.pitch = Mathf.MoveTowards(_ambient.pitch, 1f + Dread * 0.06f, Time.unscaledDeltaTime * 0.02f);
 
@@ -135,10 +150,13 @@ namespace DK
 
             var voice = _voices[_next];
             _next = (_next + 1) % Voices;
+            // Nothing clashes, howls or tolls among sweets.
+            if (Lang.Sweet)
+                sound = sound == Sfx.Clash || sound == Sfx.Slap ? Sfx.Grab : sound == Sfx.Alarm || sound == Sfx.Horn ? Sfx.Whistle : sound == Sfx.Defeat ? Sfx.Learned : sound;
             voice.clip = _bank[(int)sound];
             voice.volume = volume;
             voice.panStereo = pan;
-            voice.pitch = 1f + UnityEngine.Random.Range(-wobble, wobble);
+            voice.pitch = (Lang.Sweet ? 1.35f : 1f) + UnityEngine.Random.Range(-wobble, wobble);
             voice.Play();
         }
 
@@ -395,6 +413,31 @@ namespace DK
             }
 
             _doom = Looping("Doom", doom);
+        }
+
+        /// <summary>Sixteen bars of three on a music box, over a bass that goes oom-pah-pah.</summary>
+        static AudioClip MusicBox()
+        {
+            const float Beat = 0.36f, C = 523.25f, D = 587.33f, E = 659.26f, F = 698.46f, G = 783.99f, A = 880f, B = 987.77f, C2 = 1046.5f;
+            float Bell(float hz, float t) => (Sin(hz, t) + 0.4f * Sin(hz * 3f, t) * Mathf.Exp(-t * 9f) + 0.2f * Sin(hz * 5.4f, t) * Mathf.Exp(-t * 20f)) * Mathf.Exp(-t * 3.2f) * Mathf.Min(1f, t * 400f);
+            float Pah(float hz, float t) => Sin(hz, t) * Mathf.Exp(-t * 8f) * Mathf.Min(1f, t * 120f);
+
+            var data = new float[(int)(48 * Beat * Rate / 2)];
+            float[][] bars =
+            {
+                new[] { G, E, C }, new[] { G, E, C }, new[] { A, F, A }, new[] { G, 0f, 0f }, new[] { F, D, B / 2f }, new[] { F, D, B / 2f }, new[] { E, G, E }, new[] { D, 0f, 0f },
+                new[] { G, E, C }, new[] { G, C2, G }, new[] { A, B, C2 }, new[] { A, 0f, F }, new[] { E, 0f, G }, new[] { D, E, D }, new[] { C, E, G }, new[] { C2, 0f, 0f },
+            };
+            float[] roots = { C, C, F, C, G / 2f, G / 2f, C, G / 2f, C, C, F, F, C, G / 2f, C, C };
+            for (int bar = 0; bar < bars.Length; bar++)
+                for (int i = 0; i < 3; i++)
+                {
+                    float at = (bar * 3 + i) * Beat, note = bars[bar][i], root = roots[bar] / 4f * (i == 0 ? 1f : 2f);
+                    if (note > 0f) Mix(data, at, 1.4f, 1f, t => Bell(note, t));
+                    Mix(data, at, 0.4f, i == 0 ? 0.8f : 0.4f, t => Pah(root, t));
+                }
+
+            return Looping("Music box", data);
         }
 
         /// <summary>Adds a note. What hangs over the end comes in again at the start, so there is no seam.</summary>

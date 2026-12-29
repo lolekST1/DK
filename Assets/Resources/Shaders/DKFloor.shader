@@ -242,6 +242,29 @@ Shader "DK/Floor"
                 smooth = lerp(smooth, 0.55, trim);
                 albedo *= lerp(1, 0.45, room > 0 && room < 20 ? smoothstep(0.022, 0.0, abs(edge - 0.082)) : 0);
 
+                if (_DKSweet > 0.5)
+                {
+                    // The pattern of every room stays, and only what it is made of changes.
+                    static const half3 candy[13] =
+                    {
+                        half3(0.93, 0.76, 0.52), half3(0.99, 0.80, 0.86), half3(1.00, 0.88, 0.55), half3(0.80, 0.78, 0.97), half3(0.62, 0.88, 0.80),
+                        half3(0.80, 0.66, 0.95), half3(0.99, 0.95, 0.90), half3(0.95, 0.80, 0.62), half3(0.70, 0.84, 0.98), half3(0.98, 0.72, 0.62),
+                        half3(0.99, 0.70, 0.74), half3(0.90, 0.68, 0.40), half3(0.74, 0.93, 0.68),
+                    };
+                    half light = dot(albedo, half3(0.3, 0.5, 0.2));
+                    albedo = candy[min(room, 12)] * (0.80 + 0.20 * slab.y) * (0.90 + 0.16 * saturate(light * 3)) * lerp(0.80, 1, joint);
+                    albedo = lerp(albedo, half3(1, 0.97, 0.96), trim);
+                    half4 bits = DKSprinkle(p.xz, 4);
+                    albedo = lerp(albedo, bits.rgb, bits.a * (room == 1 || room == 7) * (1 - trim));
+                    emission *= room == 5 ? 0.5 : 0;
+                    if (room == 20) { albedo = lerp(half3(0.99, 0.84, 0.28), half3(1, 0.96, 0.72), saturate(light * 9)); emission = half3(0.10, 0.075, 0.01); }
+                    if (room == 21) { albedo = lerp(half3(0.24, 0.11, 0.06), half3(0.50, 0.27, 0.15), smoothstep(0.3, 0.7, d.r)); smooth = 0.9; bump = 0.5; }
+                    // Picked by eye on a screen, so squared to be right as light. Chocolate is dark enough.
+                    if (room != 21) albedo *= albedo;
+                    metal = 0;
+                    bump *= 0.4;
+                }
+
                 DKSurface s;
                 s.pos = p;
                 s.lightPos = p;

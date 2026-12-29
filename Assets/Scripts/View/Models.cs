@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static DK.Lang;
 
 namespace DK
 {
@@ -51,9 +52,21 @@ namespace DK
         static readonly Dictionary<ModelKind, Figure> Figures = new Dictionary<ModelKind, Figure>();
         static readonly Dictionary<string, Mesh> Props = new Dictionary<string, Mesh>();
 
+        /// <summary>Before anything is shown in another look. What is still on the screen must be gone by then.</summary>
+        public static void Forget()
+        {
+            foreach (var mesh in Props.Values) UnityEngine.Object.Destroy(mesh);
+            foreach (var figure in Figures.Values)
+                foreach (var part in new[] { figure.Body, figure.Head, figure.ArmL, figure.ArmR, figure.LegL, figure.LegR })
+                    if (part.Mesh != null) UnityEngine.Object.Destroy(part.Mesh);
+
+            Props.Clear();
+            Figures.Clear();
+        }
+
         public static Figure Get(ModelKind kind)
         {
-            if (!Figures.TryGetValue(kind, out var figure)) Figures[kind] = figure = Build(kind);
+            if (!Figures.TryGetValue(kind, out var figure)) Figures[kind] = figure = Sweet ? Sugared(kind) : Build(kind);
             return figure;
         }
 
@@ -349,7 +362,7 @@ namespace DK
         // ---------------------------------------------------------------- the keeper's hand
 
         /// <summary>Palm down, fingers towards +z. The fingers curl round their own knuckle.</summary>
-        public static Mesh HandPalm => Prop("HandPalm", 0.024f, c => c.Soft(0.05f)
+        public static Mesh HandPalm => Sweet ? SweetHandPalm : Prop("HandPalm", 0.024f, c => c.Soft(0.05f)
             .Paint(0.74f, 0.47f, 0.34f, 0.40f).Box(0f, 0f, 0f, 0.15f, 0.055f, 0.16f, 0.05f)
             .Limb(0f, 0.005f, -0.14f, 0f, 0.02f, -0.36f, 0.085f, 0.085f)
             .Balls(0.115f, 0.035f, 0.13f, 0.045f, 0.045f, 0.045f).Balls(0.04f, 0.045f, 0.15f, 0.045f, 0.045f, 0.045f)
@@ -358,7 +371,7 @@ namespace DK
             .Paint(0.95f, 0.12f, 0.05f, 0.9f, 2.4f).Ball(0f, 0.115f, -0.335f, 0.04f, 0.025f, 0.045f)
             .Paint(0.72f, 0.70f, 0.74f, 1.7f).Limbs(0.11f, 0.03f, -0.34f, 0.20f, 0.06f, -0.38f, 0.026f, 0.004f));
 
-        public static Mesh HandFinger => Prop("HandFinger", 0.0175f, c => c.Soft(0.02f)
+        public static Mesh HandFinger => Sweet ? SweetHandFinger : Prop("HandFinger", 0.0175f, c => c.Soft(0.02f)
             .Paint(0.74f, 0.47f, 0.34f, 0.40f).Limb(0f, 0f, 0f, 0f, 0.02f, 0.12f, 0.042f, 0.036f)
             .Limb(0f, 0.02f, 0.12f, 0f, -0.005f, 0.245f, 0.034f, 0.024f)
             .Paint(0.82f, 0.50f, 0.36f, 0.40f).Ball(0f, 0.03f, 0.12f, 0.036f, 0.03f, 0.036f)
@@ -372,7 +385,7 @@ namespace DK
             .Paint(0.33f, 0.19f, 0.09f).Limb(0f, -0.10f, 0.105f, 0f, 0.05f, 0.117f, 0.018f, 0.026f)
             .Paint(0.9f, 0.32f, 0.06f, 0.1f, 2.2f).Ball(0f, 0.065f, 0.118f, 0.032f, 0.022f, 0.032f));
 
-        public static Mesh HeartFlesh => Prop("HeartFlesh", 0.034f, c => c.Soft(0.12f)
+        public static Mesh HeartFlesh => Sweet ? SweetHeartFlesh : Prop("HeartFlesh", 0.034f, c => c.Soft(0.12f)
             .Paint(0.50f, 0.03f, 0.05f, 0.62f, 0.05f).Ball(0.12f, 0.12f, 0f, 0.30f, 0.32f, 0.27f).Ball(-0.15f, 0.09f, 0.02f, 0.27f, 0.29f, 0.25f)
             .Limb(0f, 0f, 0f, 0.05f, -0.42f, 0.03f, 0.25f, 0.05f)
             .Soft(0.05f).Paint(0.42f, 0.03f, 0.06f, 0.8f).Limb(0.05f, 0.32f, -0.02f, 0.16f, 0.56f, -0.05f, 0.095f, 0.075f)
@@ -382,7 +395,7 @@ namespace DK
             .Limb(-0.16f, 0.30f, 0.19f, -0.23f, 0.02f, 0.225f, 0.017f, 0.012f).Limb(-0.23f, 0.02f, 0.225f, -0.10f, -0.20f, 0.185f, 0.012f, 0.007f)
             .Limb(-0.14f, 0.28f, -0.19f, -0.18f, -0.04f, -0.22f, 0.017f, 0.012f).Limb(0.20f, 0.28f, -0.19f, 0.22f, -0.08f, -0.19f, 0.017f, 0.010f));
 
-        public static Mesh HeartThrone => Prop("HeartThrone", 0.04f, c =>
+        public static Mesh HeartThrone => Sweet ? SweetHeartThrone : Prop("HeartThrone", 0.04f, c =>
         {
             c.Soft(0.03f).Paint(0.20f, 0.17f, 0.19f, 0.5f).Ball(0f, 0.02f, 0f, 0.66f, 0.11f, 0.66f)
                 .Ball(0f, 0.13f, 0f, 0.46f, 0.13f, 0.46f).Ball(0f, 0.27f, 0f, 0.27f, 0.12f, 0.27f);
@@ -436,7 +449,7 @@ namespace DK
                 .Paint(0.45f, 0.70f, 1f, 0.9f, 3f).Ball(0f, 1.90f, 0.20f, 0.05f, 0.07f, 0.03f);
         });
 
-        public static Mesh Nest => Prop("Nest", 0.026f, c =>
+        public static Mesh Nest => Sweet ? SweetNest : Prop("Nest", 0.026f, c =>
         {
             c.Soft(0.03f).Paint(0.46f, 0.32f, 0.13f, 0.1f).Ball(0f, 0f, 0f, 0.30f, 0.055f, 0.30f);
             for (int i = 0; i < 26; i++)
@@ -455,7 +468,7 @@ namespace DK
                 .Paint(0.80f, 0.74f, 0.60f, 0.4f).Limb(-0.30f, 0.09f, 0.10f, -0.20f, 0.11f, 0.26f, 0.016f, 0.016f).Ball(-0.305f, 0.09f, 0.09f, 0.026f).Ball(-0.193f, 0.112f, 0.27f, 0.026f);
         });
 
-        public static Mesh Dummy => Prop("Dummy", 0.022f, c => c.Soft(0.01f)
+        public static Mesh Dummy => Sweet ? SweetDummy : Prop("Dummy", 0.022f, c => c.Soft(0.01f)
             .Paint(0.36f, 0.21f, 0.10f).Limb(0f, 0f, 0f, 0f, 0.62f, 0f, 0.035f, 0.03f).Limb(-0.26f, 0.44f, 0f, 0.26f, 0.44f, 0f, 0.025f, 0.025f)
             .Box(0f, 0.025f, 0f, 0.17f, 0.025f, 0.035f, 0.01f).Box(0f, 0.025f, 0f, 0.035f, 0.025f, 0.17f, 0.01f)
             .Soft(0.03f).Paint(0.62f, 0.46f, 0.22f, 0.1f).Limb(0f, 0.26f, 0f, 0f, 0.46f, 0f, 0.105f, 0.125f).Ball(0f, 0.68f, 0f, 0.085f, 0.09f, 0.085f)
@@ -473,16 +486,16 @@ namespace DK
 
         // ---------------------------------------------------------------- pictures for the HUD
 
-        public static Mesh IconPick => Prop("IconPick", 0.03f, c => c.Soft(0.01f)
+        public static Mesh IconPick => Sweet ? SweetIconPick : Prop("IconPick", 0.03f, c => c.Soft(0.01f)
             .Paint(0.46f, 0.27f, 0.12f).Limb(-0.42f, -0.46f, 0f, 0.26f, 0.28f, 0f, 0.055f, 0.055f)
             .Paint(0.68f, 0.71f, 0.78f, 1.9f).Limb(0.22f, 0.26f, 0f, -0.34f, 0.42f, 0f, 0.10f, 0.012f).Limb(0.22f, 0.26f, 0f, 0.44f, -0.28f, 0f, 0.10f, 0.012f)
             .Paint(0.90f, 0.66f, 0.24f, 1.8f).Limb(0.17f, 0.18f, 0f, 0.21f, 0.225f, 0f, 0.082f, 0.082f));
 
-        public static Mesh IconBolt => Prop("IconBolt", 0.028f, c => c.Soft(0.01f)
+        public static Mesh IconBolt => Sweet ? SweetIconBolt : Prop("IconBolt", 0.028f, c => c.Soft(0.01f)
             .Paint(0.55f, 0.80f, 1f, 0.8f, 1.3f).Limb(0.20f, 0.50f, 0f, -0.16f, 0.02f, 0f, 0.055f, 0.105f)
             .Limb(-0.16f, 0.02f, 0f, 0.17f, 0.06f, 0f, 0.09f, 0.09f).Limb(0.17f, 0.06f, 0f, -0.14f, -0.52f, 0f, 0.105f, 0.008f));
 
-        public static Mesh IconHeal => Prop("IconHeal", 0.03f, c => c.Soft(0.05f)
+        public static Mesh IconHeal => Sweet ? SweetIconHeal : Prop("IconHeal", 0.03f, c => c.Soft(0.05f)
             .Paint(0.16f, 0.72f, 0.30f, 0.9f, 0.45f).Ball(0f, -0.10f, 0f, 0.32f, 0.31f, 0.26f)
             .Soft(0.02f).Paint(0.70f, 0.85f, 0.86f, 0.95f, 0.1f).Limb(0f, 0.14f, 0f, 0f, 0.34f, 0f, 0.12f, 0.10f).Limb(0f, 0.32f, 0f, 0f, 0.35f, 0f, 0.15f, 0.15f)
             .Paint(0.46f, 0.27f, 0.12f).Limb(0f, 0.38f, 0f, 0f, 0.48f, 0f, 0.085f, 0.095f)
@@ -500,6 +513,7 @@ namespace DK
         {
             string name = "Coins" + stage;
             if (Props.TryGetValue(name, out var mesh)) return mesh;
+            if (Sweet) return SweetHeap(name, stage);
 
             int count = stage == 0 ? 16 : stage == 1 ? 55 : 130;
             float radius = stage == 0 ? 0.17f : stage == 1 ? 0.31f : 0.42f;

@@ -1,4 +1,5 @@
 using UnityEngine;
+using static DK.Lang;
 
 namespace DK
 {
@@ -378,7 +379,7 @@ namespace DK
                 .Paint(0.42f, 0.85f, 0.50f, 0.6f, 0.9f).Ball(0.28f, 0.15f, 0.14f, 0.058f, 0.034f, 0.058f).Ball(0.20f, 0.11f, 0.22f, 0.042f, 0.026f, 0.042f);
         });
 
-        public static Mesh Grub => Prop("Grub", 0.0145f, c =>
+        public static Mesh Grub => Sweet ? SweetGrub : Prop("Grub", 0.0145f, c =>
         {
             // Curled up on its side, in stripes, with a row of stubby legs along the inside.
             const float Curl = 0.085f;
@@ -400,7 +401,7 @@ namespace DK
         });
 
         /// <summary>For the tool bar only: what a guard post is about.</summary>
-        public static Mesh IconGuard => Prop("IconGuard", 0.022f, c => c.Soft(0.008f)
+        public static Mesh IconGuard => Sweet ? SweetIconGuard : Prop("IconGuard", 0.022f, c => c.Soft(0.008f)
             .Paint(0.46f, 0.36f, 0.28f, 1.7f).Box(0f, 0.08f, 0f, 0.31f, 0.27f, 0.05f, 0.05f).Limb(0f, -0.10f, 0f, 0f, -0.36f, 0f, 0.27f, 0.02f)
             .Paint(0.58f, 0.07f, 0.06f, 0.4f).Box(0f, 0.09f, 0.17f, 0.24f, 0.20f, 0.12f, 0.04f).Limb(0f, -0.10f, 0.12f, 0f, -0.28f, 0.10f, 0.19f, 0.03f)
             .Paint(0.95f, 0.72f, 0.24f, 1.7f, 0.1f).Ball(0f, 0.10f, 0.30f, 0.10f, 0.09f, 0.03f).Limbs(0.06f, 0.16f, 0.30f, 0.17f, 0.27f, 0.29f, 0.03f, 0.008f)
@@ -446,14 +447,14 @@ namespace DK
 
         /// <summary>A standard to stand under. Also the picture for calling everybody to one.</summary>
         /// <summary>Seen through somebody else's.</summary>
-        public static Mesh IconEye => Prop("IconEye", 0.02f, c => c.Soft(0.02f)
+        public static Mesh IconEye => Sweet ? SweetIconEye : Prop("IconEye", 0.02f, c => c.Soft(0.02f)
             .Paint(0.40f, 0.11f, 0.13f, 0.4f).Ball(0f, 0f, 0.02f, 0.40f, 0.22f, 0.10f)
             .Soft(0.006f).Paint(0.95f, 0.90f, 0.78f, 0.6f).Ball(0f, 0f, -0.04f, 0.31f, 0.15f, 0.09f)
             .Paint(1f, 0.52f, 0.08f, 0.9f, 1.4f).Ball(0f, 0f, -0.11f, 0.125f, 0.125f, 0.045f)
             .Paint(0.03f, 0.01f, 0.01f, 0.9f).Ball(0f, 0f, -0.15f, 0.032f, 0.105f, 0.025f));
 
         /// <summary>Round whoever is kept, bars and a lid. Wide enough to look out of.</summary>
-        public static Mesh Cage => Prop("Cage", 0.024f, c =>
+        public static Mesh Cage => Sweet ? SweetCage : Prop("Cage", 0.024f, c =>
         {
             c.Soft(0.006f).Paint(0.30f, 0.29f, 0.32f, 1.7f);
             for (int i = 0; i < 8; i++)
@@ -469,12 +470,12 @@ namespace DK
         });
 
         /// <summary>A post with irons on it, in the corner of every tile of a prison.</summary>
-        public static Mesh Shackles => Prop("Shackles", 0.02f, c => c.Soft(0.008f)
+        public static Mesh Shackles => Sweet ? SweetShackles : Prop("Shackles", 0.02f, c => c.Soft(0.008f)
             .Paint(0.26f, 0.23f, 0.23f, 0.35f).Box(0f, 0.26f, 0f, 0.055f, 0.26f, 0.055f, 0.015f).Box(0f, 0.53f, 0f, 0.075f, 0.03f, 0.075f, 0.012f)
             .Paint(0.45f, 0.44f, 0.48f, 1.7f).Balls(0.075f, 0.43f, 0.05f, 0.03f, 0.03f, 0.03f).Limbs(0.075f, 0.43f, 0.05f, 0.10f, 0.20f, 0.08f, 0.017f, 0.017f)
             .Balls(0.10f, 0.17f, 0.08f, 0.045f, 0.028f, 0.045f));
 
-        public static Mesh Banner => Prop("Banner", 0.02f, c => c.Soft(0.008f)
+        public static Mesh Banner => Sweet ? SweetBanner : Prop("Banner", 0.02f, c => c.Soft(0.008f)
             .Paint(0.24f, 0.22f, 0.24f, 0.4f).Ball(0f, 0.02f, 0f, 0.12f, 0.05f, 0.12f)
             .Paint(0.33f, 0.20f, 0.10f, 0.3f).Limb(0f, 0.03f, 0f, 0f, 0.92f, 0f, 0.020f, 0.016f).Limb(-0.17f, 0.84f, 0.02f, 0.17f, 0.84f, 0.02f, 0.014f, 0.014f)
             .Paint(0.60f, 0.05f, 0.06f, 0.2f).Box(0f, 0.63f, 0.028f, 0.150f, 0.205f, 0.012f, 0.008f).Limb(-0.085f, 0.43f, 0.028f, -0.085f, 0.34f, 0.028f, 0.062f, 0.004f).Limb(0.085f, 0.43f, 0.028f, 0.085f, 0.34f, 0.028f, 0.062f, 0.004f)
@@ -533,7 +534,7 @@ namespace DK
                 return c.Paint(0.62f, 0.10f, 0.07f, 0.4f).Box(0f, 0.036f, 0.335f, 0.33f, 0.008f, 0.016f, 0.004f).Box(0f, 0.036f, -0.335f, 0.33f, 0.008f, 0.016f, 0.004f);
             });
 
-        public static Mesh Spikes => Prop("Spikes", 0.017f, c =>
+        public static Mesh Spikes => Sweet ? SweetSpikes : Prop("Spikes", 0.017f, c =>
         {
             c.Soft(0.002f).Paint(0.66f, 0.68f, 0.74f, 1.85f);
             for (int i = 0; i < 9; i++)
@@ -545,7 +546,7 @@ namespace DK
             return c;
         });
 
-        public static Mesh IconTrap(DefenceKind kind) => kind == DefenceKind.FireTrap ? Prop("IconFire", 0.026f, c => c.Soft(0.05f)
+        public static Mesh IconTrap(DefenceKind kind) => Sweet ? kind == DefenceKind.FireTrap ? SweetPopcorn : SweetFeathers : kind == DefenceKind.FireTrap ? Prop("IconFire", 0.026f, c => c.Soft(0.05f)
                 .Paint(0.95f, 0.30f, 0.05f, 0.4f, 1.6f).Ball(0f, -0.10f, 0f, 0.27f, 0.25f, 0.2f).Limb(0f, 0f, 0f, 0.05f, 0.46f, 0f, 0.20f, 0.01f)
                 .Limb(-0.14f, -0.02f, 0f, -0.24f, 0.26f, 0f, 0.13f, 0.01f).Limb(0.15f, -0.05f, 0f, 0.26f, 0.18f, 0f, 0.12f, 0.01f)
                 .Soft(0.03f).Paint(1f, 0.78f, 0.22f, 0.4f, 2.4f).Ball(0f, -0.15f, 0.16f, 0.15f, 0.15f, 0.1f).Limb(0f, -0.1f, 0.17f, 0.02f, 0.18f, 0.12f, 0.10f, 0.01f)

@@ -29,9 +29,9 @@ the button on the title screen switches it; the choice is remembered.
 
 ### Controls
 
-The game opens on a title screen with a campaign, five single maps and three difficulties; clicking a difficulty
+The game opens on a title screen with a campaign, five single maps and four difficulties; clicking a difficulty
 starts the run, and no two maps come out the same. The row below has today's map, the rules of single
-maps, the book of deeds and the language. Every tool has a button at the bottom of the screen — click it, or use the key. A price turns red when
+maps, the book of deeds, the language and the look. Every tool has a button at the bottom of the screen — click it, or use the key. A price turns red when
 the vault cannot cover it.
 
 | Input | Action |
@@ -102,6 +102,13 @@ budget, and a lair is also the only place a wound heals. Every creature then bil
 payday. A dungeon that cannot pay watches its creatures redden, and after three missed paydays they walk
 back out through the portal. The HUD says what the portal is waiting for and what payroll costs.
 
+### Sugar Kingdom
+
+The easiest level, made for children. Nobody can lose on it: the heart cannot be broken and mends by itself, creatures want no wages,
+take no offence and never die (a beaten one goes home to bed and comes back well), raids are few and small, and there are no little
+events. It always comes with the candy look: pastel colours, figures out of the pantry, a music box and texts that do not take
+themselves seriously. The look can be had on any other level too, with the last button on the title screen; it changes no rule.
+
 ## WebGL build
 
 Menu: **Grimburrow → Build WebGL**, which writes to `Builds/WebGL/`.
@@ -161,6 +168,7 @@ Assets/Scripts/
   Soul.cs             Name, quirk and memories of one creature
   Larder.cs           Grubs per hatchery tile
   Lang.cs             Polish and English, side by side at every text
+  SweetTalk.cs        what the candy look says instead
   Research.cs         What the library knows, and what is locked behind what
   Defences.cs         Doors and traps: price, placing, what they do to heroes
   CreatureCatalog.cs  Wage, fatigue, patience and healing per creature — the creature balance

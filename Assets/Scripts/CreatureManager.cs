@@ -194,7 +194,7 @@ namespace DK
 
         void TickPayday(float dt)
         {
-            if (_creatures.Count == 0)
+            if (_creatures.Count == 0 || Plan.Gentle && Side == Side.Dungeon)
             {
                 // No mouths to feed, no clock running. Otherwise the first creature to arrive
                 // would be billed a fraction of a second later, which reads as a bug.
