@@ -39,6 +39,9 @@ public static partial class TestHarness
             Lang.Polish = true;
             Check(Lang.T("needs 50 gold", "potrzeba 50 sztuk złota") == "potrzeba 50 cukierków", "in Polish too");
             Check(Lang.T("x", "Bohaterowie idą po serce lochu, a stwory śpią w legowiskach") == "Smakosze idą po ciasto zakątka, a słodziaki śpią w łóżkach", "word by word where there is no text of its own");
+            Check(Speech.Aloud("<size=30><color=#ffcc61>Misia</color></size>\nŁasuch, 40/60 zdrowia") == "Misia. Łasuch, 40 z 60 zdrowia", "read out without the markup");
+            Check(Speech.Aloud("Pościel łóżka [3], bo nikt się nie wprowadzi.\nZa 22s") == "Pościel łóżka, bo nikt się nie wprowadzi. Za 22 sekundy", "nor the keys and shorthand");
+            Check(Speech.Aloud(null) == "" && Speech.Aloud(" \n ") == "", "nothing to read is no trouble");
             foreach (string text in SweetTalk.Known)
                 foreach (string grim in new[] { "krew", "krwi", "zabij", "zabit", "śmier", "poleg", "trup", "złot", "loch" })
                     Check(Lang.T(text, "").IndexOf(grim, StringComparison.OrdinalIgnoreCase) < 0, $"nothing grim about \"{Lang.T(text, "")}\"");
