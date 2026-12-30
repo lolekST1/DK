@@ -173,6 +173,7 @@ namespace DK
             Make<GameMenu>("Menu").Configure(this, hud);
             Make<PossessionView>("Possession view").Configure(this, hud);
             Make<IncidentPanel>("Incidents view").Configure(this, hud);
+            if (Lang.Sweet) Make<ReadAloud>("Read aloud").Configure(this, hud);
             if (RunSettings.Started) Make<Tutorial>("Tutorial").Configure(this, hud);
             if (RunSettings.Started) Make<Autosave>("Autosave").Configure(this, hud);
             StartCoroutine(WarmUp());

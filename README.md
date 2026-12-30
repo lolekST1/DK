@@ -57,6 +57,7 @@ the vault cannot cover it.
 | `V` | Summon imp — each one costs more than the last |
 | Click a dark button | Have the library study that tool next |
 | Rest the cursor on anybody | Who they are, what they are doing and what bothers them |
+| Click any text, in the candy look | Have it read aloud by the system voice, at the volume set in the pause menu |
 | `Tab` | Speed: one, two, three |
 | Left mouse (hold to paint) | Apply the selected tool |
 | Right mouse (hold to paint) | Undo it: unmark while digging, sell while building |
@@ -169,6 +170,7 @@ Assets/Scripts/
   Larder.cs           Grubs per hatchery tile
   Lang.cs             Polish and English, side by side at every text
   SweetTalk.cs        what the candy look says instead
+  Speech.cs           Hands a text to the system voice of the browser (Assets/Plugins/WebGL/Speech.jslib)
   Research.cs         What the library knows, and what is locked behind what
   Defences.cs         Doors and traps: price, placing, what they do to heroes
   CreatureCatalog.cs  Wage, fatigue, patience and healing per creature — the creature balance
@@ -201,6 +203,7 @@ Assets/Scripts/View/  Everything seen and heard. Reads the rules above, never th
   Stagehand.cs        Turns game events into sparks, sounds, shakes and health bars
   Fx.cs               Pooled particles
   Soundscape.cs       Every sound and the music, synthesised at startup
+  ReadAloud.cs        In the candy look, finds the text that was clicked and has it read out
   GameMenu.cs         Title, pause, save and load, end of run
   SavePages.cs        The save slots, to fill and to load from
   CampaignPages.cs    Map of the world and the page of spoils

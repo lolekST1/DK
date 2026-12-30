@@ -92,3 +92,4 @@ data | decyzja | uzasadnienie | jak cofnąć
 2026-12-29 | Kampania, rywal i utrudnienia zostają dostępne także na łatwym poziomie | prośba dotyczyła zasad i wyglądu, a chować gotowe tryby można później | `ShowTitle` w `GameMenu.cs`
 2026-12-29 | Zasada „bez końca” nie działa na łatwym poziomie | tam nikt nie może przegrać, więc rozgrywka nigdy by się nie skończyła i nie trafiła do księgi | warunek `plan.Gentle` w `MapCatalog.Make` (`MapPlan.cs`)
 2026-12-30 | Mankiet cukrowej ręki to osobna siatka z ziarenkami cukru, a nie glina ze `Sculpt` | tak drobny cukier wymagałby zbyt gęstej siatki i długiego liczenia przy starcie | usunąć `ModelsSweetCuff.cs` i linię w `HandView.Configure`, koraliki przywrócić z `1177399`
+2026-12-30 | Czytanie na głos działa zawsze w cukierkowym wyglądzie, bez osobnego przełącznika, z głośnością z menu pauzy (0 wycisza) | dziecko nie musi niczego włączać | usunąć linię z `ReadAloud` w `GameBootstrap.CreateView`

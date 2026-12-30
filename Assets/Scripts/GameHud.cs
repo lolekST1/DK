@@ -757,6 +757,15 @@ namespace DK
             _tip.gameObject.SetActive(false);
         }
 
+        /// <summary>What is said about a tool, for its button, and null for any other button.</summary>
+        public string TipOf(UiButton button)
+        {
+            foreach (var tool in _tools)
+                if (tool.Button == button) return tool.Spec.Name + "\n" + tool.Spec.Blurb;
+
+            return null;
+        }
+
         void TickTip()
         {
             ToolButton hovered = null;
@@ -977,7 +986,7 @@ namespace DK
         Meter BuildMeter(Vector2 offset, string name, Texture icon, Color colour)
         {
             var root = UiKit.Rect(_root, name, new Vector2(0.5f, 1f), offset, new Vector2(620f, 52f));
-            UiKit.Paint(root, UiKit.Slot, Color.white);
+            UiKit.Paint(root, UiKit.Slot, Color.white, Sweet);
             var picture = Picture(root, icon, new Vector2(0f, 0.5f), new Vector2(-34f, 0f), 72f);
 
             var track = UiKit.Fill(root, "Track");
@@ -993,8 +1002,8 @@ namespace DK
 
         void BuildLines()
         {
-            // Pale letters on a pale ground need something behind them.
-            if (Sweet) _statusPlate = UiKit.Paint(UiKit.Rect(_root, "Status plate", new Vector2(0.5f, 0f), new Vector2(90f, ToolSize + 46f), new Vector2(0f, 46f)), UiKit.Slot, Color.white);
+            // Pale letters on a pale ground need something behind them. It takes clicks, so that having them read digs nothing.
+            if (Sweet) _statusPlate = UiKit.Paint(UiKit.Rect(_root, "Status plate", new Vector2(0.5f, 0f), new Vector2(90f, ToolSize + 46f), new Vector2(0f, 46f)), UiKit.Slot, Color.white, true);
             _status = UiKit.Shadowed(UiKit.Label(UiKit.Rect(_root, "Status", new Vector2(0.5f, 0f), new Vector2(90f, ToolSize + 50f), new Vector2(1400f, 40f)),
                                                  "", 27f, UiKit.Bone, TextAlignmentOptions.Center));
             _toastRoot = UiKit.Rect(_root, "Toasts", new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(ToastWide, 0f));
