@@ -13,20 +13,24 @@ namespace DK
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern void DKVoices();
-        [DllImport("__Internal")] static extern void DKSay(string text, string language, float volume);
+        [DllImport("__Internal")] static extern void DKSay(string text, string language);
+        [DllImport("__Internal")] static extern int DKSpeaking();
 #else
         static void DKVoices() { }
-        static void DKSay(string text, string language, float volume) { }
+        static void DKSay(string text, string language) { }
+        static int DKSpeaking() => 0;
 #endif
 
         /// <summary>Worth calling early: the first list of voices a browser gives is often empty.</summary>
         public static void Prepare() => DKVoices();
 
+        public static bool IsSpeaking => DKSpeaking() != 0;
+
         /// <summary>Cuts short whatever is still being read.</summary>
-        public static void Say(string text, float volume)
+        public static void Say(string text)
         {
             text = Aloud(text);
-            if (text.Length > 0 && volume > 0f) DKSay(text, Lang.Polish ? "pl-PL" : "en-US", volume);
+            if (text.Length > 0) DKSay(text, Lang.Polish ? "pl-PL" : "en-US");
         }
 
         /// <summary>The text as one would read it out: no markup, no key hints, no shorthand.</summary>

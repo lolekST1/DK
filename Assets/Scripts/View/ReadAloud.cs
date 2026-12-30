@@ -16,6 +16,9 @@ namespace DK
         /// <summary>How far beside the letters a click still counts, in units of the canvas.</summary>
         const float Slack = 8f;
 
+        /// <summary>What is left of the music and the sounds while something is being read.</summary>
+        const float Hushed = 0.2f;
+
         GameBootstrap _game;
         GameHud _hud;
         readonly List<RaycastResult> _hits = new List<RaycastResult>();
@@ -30,6 +33,10 @@ namespace DK
 
         void Update()
         {
+            // The voice is always at its full strength, and no louder than that, so the game makes room for it.
+            float wanted = Soundscape.Volume * (Speech.IsSpeaking ? Hushed : 1f);
+            AudioListener.volume = Mathf.MoveTowards(AudioListener.volume, wanted, Time.unscaledDeltaTime * 2f);
+
             // On the way down: by the time the button is let go the page may be gone.
             if (!Input.GetMouseButtonDown(0) || _game.Dungeon.Possession.IsActive || EventSystem.current == null) return;
 
@@ -38,7 +45,7 @@ namespace DK
             if (_hits.Count == 0) return;
 
             string text = TextAt(_hits[0].gameObject.transform);
-            if (text != null) Speech.Say(text, Soundscape.Volume);
+            if (text != null && Soundscape.Volume > 0f) Speech.Say(text);
         }
 
         string TextAt(Transform hit)

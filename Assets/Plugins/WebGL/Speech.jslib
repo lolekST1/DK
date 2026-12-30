@@ -4,12 +4,15 @@ mergeInto(LibraryManager.library, {
     if (window.speechSynthesis) speechSynthesis.getVoices();
   },
 
-  DKSay: function (textPointer, languagePointer, volume) {
+  DKSpeaking: function () {
+    return window.speechSynthesis && speechSynthesis.speaking ? 1 : 0;
+  },
+
+  DKSay: function (textPointer, languagePointer) {
     if (!window.speechSynthesis) return;
     var language = UTF8ToString(languagePointer);
     var said = new SpeechSynthesisUtterance(UTF8ToString(textPointer));
     said.lang = language;
-    said.volume = volume;
     said.rate = 0.95;
 
     // One that is installed in the system starts at once and works without the internet.
