@@ -57,7 +57,7 @@ the vault cannot cover it.
 | `V` | Summon imp — each one costs more than the last |
 | Click a dark button | Have the library study that tool next |
 | Rest the cursor on anybody | Who they are, what they are doing and what bothers them |
-| Click any text, in the candy look | Have it read aloud by the system voice, at the volume set in the pause menu |
+| Click any text, in the candy look | Have it read aloud by the system voice, while the music and sounds go quiet; volume 0 in the pause menu turns it off |
 | `Tab` | Speed: one, two, three |
 | Left mouse (hold to paint) | Apply the selected tool |
 | Right mouse (hold to paint) | Undo it: unmark while digging, sell while building |
