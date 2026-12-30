@@ -541,20 +541,11 @@ namespace DK
             }
         }, true);
 
-        /// <summary>The cuff is three strings of jelly beads, each a little further along the rainbow.</summary>
-        static Mesh SweetHandPalm => Prop("SweetHandPalm", 0.016f, c =>
-        {
-            c.Soft(0.05f).Ice(1f, 0.98f, 0.98f, 0.3f).Box(0f, 0f, 0f, 0.15f, 0.055f, 0.16f, 0.05f)
-                .Limb(0f, 0.005f, -0.14f, 0f, 0.02f, -0.34f, 0.085f, 0.085f)
-                .Balls(0.115f, 0.035f, 0.13f, 0.045f, 0.045f, 0.045f).Balls(0.04f, 0.045f, 0.15f, 0.045f, 0.045f, 0.045f).Soft(0.003f);
-            for (int ring = 0; ring < 3; ring++)
-                for (int i = 0; i < 10; i++)
-                {
-                    float a = (i + ring * 0.5f) * Mathf.PI / 5f;
-                    var colour = Color.HSVToRGB((i + ring * 0.5f) / 10f % 1f, 0.72f, 1f);
-                    c.Ice(colour.r, colour.g, colour.b, 0.95f, 0.12f).Ball(Mathf.Cos(a) * 0.118f, 0.02f + Mathf.Sin(a) * 0.112f, -0.255f - ring * 0.068f, 0.040f);
-                }
-        }, true);
+        /// <summary>Its cuff is <see cref="SweetHandCuff"/>.</summary>
+        static Mesh SweetHandPalm => Prop("SweetHandPalm", 0.016f, c => c
+            .Soft(0.05f).Ice(1f, 0.98f, 0.98f, 0.3f).Box(0f, 0f, 0f, 0.15f, 0.055f, 0.16f, 0.05f)
+            .Limb(0f, 0.005f, -0.14f, 0f, 0.02f, -0.34f, 0.085f, 0.085f)
+            .Balls(0.115f, 0.035f, 0.13f, 0.045f, 0.045f, 0.045f).Balls(0.04f, 0.045f, 0.15f, 0.045f, 0.045f, 0.045f), true);
 
         /// <summary>The hand without its claws.</summary>
         static Mesh SweetHandFinger => Prop("SweetHandFinger", 0.0175f, c => c.Soft(0.02f)
