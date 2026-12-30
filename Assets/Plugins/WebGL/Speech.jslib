@@ -15,9 +15,11 @@ mergeInto(LibraryManager.library, {
     said.lang = language;
     said.rate = 0.95;
 
-    // One that is installed in the system starts at once and works without the internet.
+    // Zofia sounds far more natural than the rest, but only Edge has her and she speaks through the internet.
+    // Otherwise one that is installed in the system, which starts at once and works offline.
     var fitting = speechSynthesis.getVoices().filter(function (v) { return v.lang.slice(0, 2).toLowerCase() === language.slice(0, 2); });
-    var voice = fitting.find(function (v) { return v.localService && v.default; }) || fitting.find(function (v) { return v.localService; }) || fitting[0];
+    var voice = (navigator.onLine && fitting.find(function (v) { return /Zofia.*Natural/.test(v.name); }))
+      || fitting.find(function (v) { return v.localService && v.default; }) || fitting.find(function (v) { return v.localService; }) || fitting[0];
     if (voice) said.voice = voice;
 
     // Kept, because Chrome falls silent halfway when the sentence is garbage collected.
