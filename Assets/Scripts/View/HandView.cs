@@ -27,6 +27,7 @@ namespace DK
             _material.SetFloat("_Lit", 0.55f);
 
             _palm = Put(Models.HandPalm, transform, Vector3.zero, Quaternion.identity, 1f);
+            if (Lang.Sweet) Put(Models.SweetHandCuff, _palm, Vector3.zero, Quaternion.identity, 1f);
             for (int i = 0; i < 4; i++)
                 _fingers[i] = Put(Models.HandFinger, _palm, new Vector3(-0.115f + i * 0.077f, 0.012f, 0.145f),
                                   Quaternion.identity, i == 0 || i == 3 ? 0.86f : 1f);
