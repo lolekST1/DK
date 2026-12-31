@@ -12,6 +12,9 @@ namespace DK
         Forge,
         Chapel,
         Watchtower,
+
+        /// <summary>Not a place like the others: only there while somebody is held, see <see cref="Outings.Captive"/>.</summary>
+        Rescue,
     }
 
     /// <summary>What the player is told before anybody sets out.</summary>
@@ -35,7 +38,8 @@ namespace DK
     /// <summary>Every number about the places above, the way <see cref="RoomCatalog"/> has them for rooms.</summary>
     public static class OutingCatalog
     {
-        public static readonly Errand[] All = (Errand[])Enum.GetValues(typeof(Errand));
+        /// <summary>The places, which are always there.</summary>
+        public static readonly Errand[] All = Array.FindAll((Errand[])Enum.GetValues(typeof(Errand)), e => e != Errand.Rescue);
         public static readonly Ornament[] Ornaments = (Ornament[])Enum.GetValues(typeof(Ornament));
 
         /// <summary>A party this much stronger than the guard has it easy, and one this much weaker is mad to go.</summary>
@@ -130,6 +134,18 @@ namespace DK
                         Keeper = HeroKind.Archer,
                         Gold = 40,
                         Raids = 2,
+                    };
+
+                case Errand.Rescue:
+                    return new Entry
+                    {
+                        Name = T("The cells", "Cela na górze"),
+                        Blurb = T("One of yours is held here, and they are talking it round", "Siedzi tu ktoś z Twojej załogi, a ludzie próbują przeciągnąć go na swoją stronę"),
+                        Advice = T("A plain fight", "Liczy się sama siła"),
+                        Prize = T("your own creature back", "Twój własny stwór"),
+                        Seconds = 75f,
+                        Guard = 70f,
+                        Keeper = HeroKind.Knight,
                     };
 
                 default:

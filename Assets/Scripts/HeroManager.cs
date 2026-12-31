@@ -52,6 +52,9 @@ namespace DK
         /// <summary>Set while the heart is out in the open, which nobody up there means to miss.</summary>
         public Func<bool> HeartExposed;
 
+        /// <summary>What has been done to the world they come from. Set before <see cref="Configure"/>.</summary>
+        public Surroundings Around = new Surroundings();
+
         /// <summary>Where the beaten go while there is room. Set before <see cref="Configure"/>.</summary>
         public Prison Prison;
 
@@ -194,7 +197,7 @@ namespace DK
             if (NextWave == null && _data.RaidTimer <= ScoutSeconds) Scout();
             if (_data.RaidTimer > 0f) return;
 
-            _data.RaidTimer = HeartExposed != null && HeartExposed() ? Mathf.Min(RaidInterval, SecondsBetweenHunts) : RaidInterval;
+            _data.RaidTimer = HeartExposed != null && HeartExposed() ? Mathf.Min(RaidInterval, SecondsBetweenHunts) : RaidInterval * Around.Pace(WavesSent + 1);
             Raid();
         }
 
@@ -238,7 +241,7 @@ namespace DK
 
             for (int i = 0; i < wave.Members.Count && _heroes.Count < MaxHeroes; i++)
             {
-                var hero = BuildHero(wave.Members[i], i, pace);
+                var hero = BuildHero(wave.Members[i], i, pace, wave.Twists);
                 if (storm) hero.Storm();
                 _heroes.Add(hero);
                 _data.All.Add(hero.Store());
@@ -251,13 +254,25 @@ namespace DK
         }
 
         /// <summary>
+        /// A place up there has been robbed. Raids already got ready feel it as well, or the
+        /// player would have to wait two of them to see what it was good for.
+        /// </summary>
+        public void Plunder(Errand errand)
+        {
+            Around.Plunder(errand, WavesSent);
+            if (errand == Errand.Watchtower && _data.GateOpened) _data.RaidTimer += RaidInterval * (Surroundings.LatePace - 1f);
+            if (_data.HasNextWave) _data.NextWave = Around.Bend(NextWave.Copy(), errand, WavesSent, Chronicle);
+            if (_data.HasWaveAfter) _data.WaveAfter = Around.Bend(WaveAfter.Copy(), errand, WavesSent + 1, Chronicle);
+        }
+
+        WavePlan PlanWave(int sent) => Around.Bend(Endless ? PlanEndless(sent) : PlanWar(sent), sent, Chronicle);
+
+        /// <summary>
         /// The last wave is the Marshal. He is not a bigger knight — he walks past the vault and
         /// goes for the heart — while whoever came with him keeps the garrison busy.
         /// </summary>
-        WavePlan PlanWave(int sent)
+        WavePlan PlanWar(int sent)
         {
-            if (Endless) return PlanEndless(sent);
-
             bool last = sent >= WavesBeforeLord;
             var plan = _planner.Plan(sent + WarBehind, last && !Storms && !LordSent, Boss);
             plan.Storm = last && Storms;
@@ -331,8 +346,11 @@ namespace DK
             foreach (var member in NextWave.Members)
                 if (toughest == null || HeroCatalog.Commands(toughest.Kind) || !HeroCatalog.Commands(member.Kind) && HeroCatalog.Get(member.Kind).Health > HeroCatalog.Get(toughest.Kind).Health) toughest = member;
 
-            // A new plan, because whoever shows the old one goes by the object.
-            if (honest) _data.NextWave = new WavePlan { Lord = NextWave.Lord, Storm = NextWave.Storm, Members = NextWave.Members.FindAll(m => m != toughest) };
+            if (honest)
+            {
+                _data.NextWave = NextWave.Copy();
+                NextWave.StayAtHome(toughest);
+            }
             else toughest.Level = Mathf.Min(HeroChronicle.MaxLevel, toughest.Level + 1);
             return toughest.Name;
         }
@@ -402,13 +420,16 @@ namespace DK
             return hero;
         }
 
-        HeroAI BuildHero(HeroRecord who, int place, float pace)
+        HeroAI BuildHero(HeroRecord who, int place, float pace, List<Twist> twists)
         {
             var hero = Embody(null, who.Kind, StrengthOf(who.Kind));
 
             // Out of the gate one behind another, off different tiles of it.
             var gate = _rooms.TilesOf(RoomType.HeroGate);
             hero.Enlist(who, place == 0 ? _rooms.HeroGateCell : gate[place % gate.Count], pace, place * 0.4f);
+            // The Crown looks after its commanders whatever happens to a forge.
+            if (!HeroCatalog.Commands(who.Kind))
+                hero.Equip(twists.Contains(Twist.BluntBlades) ? Surroundings.BluntBlade : 1f, twists.Contains(Twist.LightSacks) ? Surroundings.LightSack : 1f);
             return hero;
         }
 

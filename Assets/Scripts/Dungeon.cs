@@ -115,6 +115,7 @@ namespace DK
             Heroes.WarBehind = plan.WarBehind;
             Heroes.Purse = plan.Purse;
             Heroes.Prison = Prison;
+            Heroes.Around = new Surroundings(state.Outings);
             Heroes.HeartExposed = () => Heart.IsMoving;
             Heart.SetOut += () => Heroes.Alarm(SecondsToAlarm);
             Heroes.Configure(Grid, Rooms, Economy, Spillage, Battlefield, Heart, Defences, plan.Seed, state.Heroes);

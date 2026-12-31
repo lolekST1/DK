@@ -152,6 +152,15 @@ namespace DK
             transform.position = _grid.CellToWorld(start);
         }
 
+        /// <summary>What it was given to come with, against what it should have been.</summary>
+        public void Equip(float blade, float sack)
+        {
+            _data.Damage = Mathf.Max(1, Mathf.RoundToInt(_data.Damage * blade));
+            _data.Sack = sack;
+        }
+
+        int LootCapacity => Mathf.RoundToInt(_stats.LootCapacity * _data.Sack);
+
         /// <summary>Just out of a cell, with nothing in mind but the way home.</summary>
         public void Flee()
         {
@@ -702,14 +711,14 @@ namespace DK
             if (Kind == HeroKind.Thief && _loose != null && _loose.AmountAt(cell) > 0)
             {
                 int heap = _loose.Take(cell);
-                int taken = Mathf.Min(heap, _stats.LootCapacity - CarriedGold);
+                int taken = Mathf.Min(heap, LootCapacity - CarriedGold);
                 _loose.Drop(cell, heap - taken);
                 CarriedGold += taken;
                 return taken;
             }
 
             int available = _rooms != null ? _rooms.GetStoredGold(cell.x, cell.y) : 0;
-            int wanted = Mathf.Min(available, _stats.LootCapacity - CarriedGold);
+            int wanted = Mathf.Min(available, LootCapacity - CarriedGold);
             if (wanted <= 0) return 0;
 
             // Withdraw drains the treasuries before the heart, which is not where this hero is

@@ -290,6 +290,9 @@ namespace DK
         /// <summary>A hero who changed sides, under their own name and with everything they had learnt.</summary>
         public CreatureAI Convert(HeroRecord who, Vector2Int cell)
         {
+            // Was one of ours before that, and is again.
+            if (who.HasPast) return Welcome(who.Past, cell, new Follower { Kind = who.Past, Level = who.Level, Soul = who.PastSoul });
+
             var soul = new Soul(_data.Souls) { Name = who.Name };
             soul.Remember(T("Changed sides", "Zmiana stron"));
             return Welcome(CreatureKind.Turncoat, cell, new Follower { Kind = CreatureKind.Turncoat, Was = who.Kind, Level = who.Level, Soul = soul });

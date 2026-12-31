@@ -1,6 +1,6 @@
 # Wyprawy na górę
 
-Plan z 31.12.2026. Etap 1 jest zbudowany, etapy 2 i 3 czekają na zgodę. Kontynuuje `PLAN.md`, którego pięć etapów jest już zbudowanych.
+Plan z 31.12.2026. Etapy 1 i 2 są zbudowane, etap 3 czeka na zgodę. Kontynuuje `PLAN.md`, którego pięć etapów jest już zbudowanych.
 
 ## Po co
 
@@ -77,7 +77,7 @@ Pięć miejsc przestaje być listą zleceń, a staje się okolicą, która ma st
 - Miejsce odbudowuje się po trzech najazdach i jest wtedy lepiej strzeżone, więc nie da się łupić w kółko jednego.
 - Stwór pokonany na wyprawie może trafić do niewoli. Wtedy pojawia się nowy cel: odbić go, zanim przejdzie na stronę ludzi.
 - Panel nadchodzącego najazdu mówi, co się w nim zmieniło i dlaczego, inaczej gracz nie zobaczy skutku.
-- Wyprawy wchodzą do kampanii, ale tylko w krainach, których zasady im nie przeczą. Milczący Portal i Oblężona Sala zostają bez nich.
+- Wyprawy wchodzą do kampanii, ale tylko w krainach, których zasady im nie przeczą. Milczący Portal i Oblężona Sala zostają bez nich, podobnie jak Pierwszy Wykop, który uczy podstaw.
 
 *Gotowe, gdy:* każde z pięciu miejsc zmienia skład albo zachowanie najazdu w sposób widoczny w teście, żadne nie jest
 najlepszym celem na każdej mapie, a obie drogi przez kampanię nadal da się przejść.
@@ -104,7 +104,7 @@ Nowa pojedyncza mapa, na której role są odwrócone. Zaczynasz z małym obozem 
 | Stan „poza lochem” w `CreatureAI` | 1 | wzorem jest podniesienie ręką: stwór schodzi z pola walki i zachowuje legowisko |
 | `View/OutingPages.cs` | 1 | nowe okno; `GameHud.cs` ma ponad 1000 linii i dostaje tylko przycisk |
 | Ozdoby jako osobna warstwa na podłodze | 1 | nowa klasa, bo `RoomType` jest powiązany z shaderem i zasadami komnat |
-| Wpływ okolicy na `WavePlanner` | 2 | jedno nowe wejście do układania najazdu |
+| `Surroundings.cs` i lista `Twists` w `WavePlan` | 2 | nowa klasa, która zmienia gotowy plan najazdu; `WavePlanner` zostaje bez zmian |
 | Zadania bohatera poza `HeroAI` | 3 | **przebudowa, wymaga osobnej zgody** |
 | Układ twierdzy i cel w `MapMaker` i `MapPlan` | 3 | nowy rodzaj mapy |
 

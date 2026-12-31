@@ -89,7 +89,9 @@ namespace DK
         readonly List<ToolButton> _tools = new List<ToolButton>();
         readonly List<Toast> _toasts = new List<Toast>();
         readonly List<RawImage> _faces = new List<RawImage>(), _afterFaces = new List<RawImage>();
-        RectTransform _toastRoot, _tip, _wave, _after, _card;
+        RectTransform _toastRoot, _tip, _wave, _after, _twists, _card;
+        TextMeshProUGUI _twistText;
+        const float TwistWide = 540f;
         Image _statusPlate;
         TextMeshProUGUI _gold, _capacity, _crew, _roster, _payday, _status, _tipName, _tipText, _raid, _diagnostics;
         TextMeshProUGUI _grubs, _crates, _study, _waveText, _cardText;
@@ -483,7 +485,7 @@ namespace DK
         {
             var creatures = _game.Creatures;
             var heroes = _game.Heroes;
-            creatures.CreatureArrived += c => { if (c.Kind != CreatureKind.Turncoat) Say(T($"{c.Soul.Name} the {CreatureCatalog.NameOf(c.Kind)} has come through the portal",
+            creatures.CreatureArrived += c => { if (CellOf(c) == _game.Rooms.PortalCell) Say(T($"{c.Soul.Name} the {CreatureCatalog.NameOf(c.Kind)} has come through the portal",
                                                       $"Przez portal przybywa {c.Soul.Name} ({CreatureCatalog.NameOf(c.Kind).ToLowerInvariant()})"), UiKit.Bone, CellOf(c), c); };
             creatures.CreatureLeft += (c, why) => Say(T($"{c.Soul.Name} the {c.KindName} is gone: {why}",
                                                           $"{c.Soul.Name}, {c.KindName.ToLowerInvariant()}, opuszcza loch: {why}"), UiKit.Blood, CellOf(c));
@@ -502,7 +504,7 @@ namespace DK
                     : T(plan.Members.Count + " heroes come in through the gate", "Przez bramę wchodzi drużyna bohaterów: " + plan.Members.Count), UiKit.Blood, gate, first);
                 if (plan.Members.Count == 1) return;
                 foreach (var hero in plan.Members)
-                    if (hero.Level > 0 || !plan.Lord && HeroCatalog.Commands(hero.Kind)) Say(T(hero.Epithet + " is with them", "Jest wśród nich " + hero.Epithet), UiKit.Blood, gate, first);
+                    if (hero.Level > 0 || hero.HasPast || !plan.Lord && HeroCatalog.Commands(hero.Kind)) Say(T(hero.Epithet + " is with them", "Jest wśród nich " + hero.Epithet), UiKit.Blood, gate, first);
             };
             heroes.HeroGone += (h, killed, loot) => Say(h.Record.Name + (killed && IsHeld(h.Record) ? T(" is in your prison", h.Record.Female ? " trafiła do Twojego więzienia" : " trafił do Twojego więzienia")
                 : killed ? T(" has fallen", h.Record.Female ? " poległa" : " poległ")
@@ -803,6 +805,11 @@ namespace DK
             _waveText.fontSizeMin = 11f;
             _waveText.fontSizeMax = 20f;
 
+            // Why it is not the raid it would have been. A part of the panel, so that it comes and goes with it.
+            _twists = UiKit.Rect(_wave, "What is different", Vector2.zero, Vector2.zero, new Vector2(TwistWide, 94f));
+            UiKit.Paint(_twists, UiKit.Panel, Color.white);
+            _twistText = UiKit.Label(UiKit.Fill(_twists, "Text", 14f), "", 19f, UiKit.Bone, TextAlignmentOptions.Left);
+
             // Beside it, for as long as somebody has been up to the watchtower to find out.
             _after = UiKit.Rect(_root, "Raid after next", Vector2.zero, new Vector2(312f, WaveTop - 94f), new Vector2(210f, 94f));
             UiKit.Paint(_after, UiKit.Panel, Color.white, true);
@@ -824,15 +831,28 @@ namespace DK
             if (_after.gameObject.activeSelf != (after != null)) _after.gameObject.SetActive(after != null);
             if (after != null && after != _shownAfter) ShowFaces(_shownAfter = after, _after, _afterFaces, 180f);
 
+            // After whatever stands beside the raid already.
+            _twists.anchoredPosition = new Vector2(after != null ? 510f : 294f, 0f);
             if (!show || plan == _shownWave) return;
 
+            ShowTwists(plan);
             ShowFaces(_shownWave = plan, _wave, _faces, 254f);
             int count = plan.Members.Count;
             string who = null;
-            foreach (var hero in plan.Members) if (hero.Level > 0) who = hero.Epithet;
+            foreach (var hero in plan.Members) if (hero.Level > 0 || hero.HasPast) who = hero.Epithet;
 
             _waveText.text = who ?? (count == 1 ? plan.Members[0].Name : T("next through the gate", "następni goście"));
             _waveText.color = who != null ? UiKit.Blood : UiKit.Ash;
+        }
+
+        void ShowTwists(WavePlan plan)
+        {
+            _twists.gameObject.SetActive(plan.Twists.Count > 0);
+            if (plan.Twists.Count == 0) return;
+
+            string text = string.Join("\n", plan.Twists.ConvertAll(twist => Surroundings.TextOf(twist) + "."));
+            _twistText.text = text;
+            _twists.sizeDelta = new Vector2(TwistWide, Mathf.Max(94f, _twistText.GetPreferredValues(text, TwistWide - 28f, 0f).y + 28f));
         }
 
         static void ShowFaces(WavePlan plan, RectTransform panel, List<RawImage> faces, float width)
@@ -843,7 +863,7 @@ namespace DK
             int count = plan.Members.Count;
             float size = Mathf.Min(52f, width / count);
             for (int i = 0; i < count; i++)
-                faces.Add(Picture(panel, Icons.Of(Models.Of(plan.Members[i].Kind)), new Vector2(0.5f, 1f), new Vector2((i - (count - 1) * 0.5f) * size, -8f), size));
+                faces.Add(Picture(panel, Icons.Of(Models.Of(plan.Members[i])), new Vector2(0.5f, 1f), new Vector2((i - (count - 1) * 0.5f) * size, -8f), size));
         }
 
         // ---------------------------------------------------------------- whoever is under the cursor
@@ -890,10 +910,12 @@ namespace DK
             return Builder.ToString();
         }
 
+        static string TradeOf(HeroRecord who) => who.HasPast ? CreatureCatalog.NameOf(who.Past) : HeroCatalog.NameOf(who.Kind);
+
         string Describe(Captive who)
         {
             Builder.Length = 0;
-            Builder.Append(Title(who.Who.Epithet)).Append(HeroCatalog.NameOf(who.Who.Kind)).Append(T(", your captive", ", w Twojej niewoli"))
+            Builder.Append(Title(who.Who.Epithet)).Append(TradeOf(who.Who)).Append(T(", your captive", ", w Twojej niewoli"))
                    .Append(T("\n<color=#ffcc61>Ransom: ", "\n<color=#ffcc61>Okup: ")).Append(Prison.RansomOf(who)).Append(T(" gold</color> (with the selling tool)", " szt. złota</color> (narzędzie sprzedaży)"))
                    .Append(T("\nTalked round: ", "\nPrzekonywanie: ")).Append(Percent(who.Worked / Prison.SecondsFor(who)));
             if (_game.Rooms.FreeLairCount == 0) Builder.Append(T("\n<color=#db291a>Nobody changes sides without a free lair</color>", "\n<color=#db291a>Bez wolnego legowiska nie przejdzie na Twoją stronę</color>"));
@@ -929,8 +951,8 @@ namespace DK
         static string Describe(HeroAI who)
         {
             Builder.Length = 0;
-            Builder.Append(Title(who.Record.Epithet)).Append(HeroCatalog.Commands(who.Kind) ? T("Commander", "Dowódca") : HeroCatalog.NameOf(who.Kind));
-            if (who.Record.Level > 0) Builder.Append(T(", been here " + (who.Record.Level == 1 ? "before" : who.Record.Level + " times"), ", " + (who.Record.Level + 1) + ". raz w lochu"));
+            Builder.Append(Title(who.Record.Epithet)).Append(HeroCatalog.Commands(who.Kind) ? T("Commander", "Dowódca") : TradeOf(who.Record));
+            if (who.Record.Level > 0 && !who.Record.HasPast) Builder.Append(T(", been here " + (who.Record.Level == 1 ? "before" : who.Record.Level + " times"), ", " + (who.Record.Level + 1) + ". raz w lochu"));
             Builder.Append(", ").Append(who.Health).Append('/').Append(who.MaxHealth).Append(T(" health", " zdrowia")).Append("\n<color=#bdab99>").Append(Advice(who.Kind)).Append("</color>");
             if (who.Record.Grudge.HasValue)
                 Builder.Append("\n<color=#db291a>").Append(T("Armed against every " + CreatureCatalog.NameOf(who.Record.Grudge.Value), "Ma sposób na pokonanie " + OfMany(who.Record.Grudge.Value))).Append("</color>");

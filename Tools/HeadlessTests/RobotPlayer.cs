@@ -34,6 +34,9 @@ public class RobotPlayer
         /// <summary>Sends parties up when there is time for it and enough of them stay.</summary>
         public bool Raids;
 
+        /// <summary>Goes there and nowhere else, to see what one place is worth. Only played when asked for by name.</summary>
+        public Errand? Only;
+
         /// <summary>Sends the best there are, wherever and whenever the gate lets them.</summary>
         public bool Reckless;
 
@@ -107,7 +110,12 @@ public class RobotPlayer
         _gemsMarked = _gems == default;
         _gateMarked = state.Map.Rival;
 
-        _dungeon.Outings.Returned += report => _lost += report.Lost.Count;
+        _dungeon.Outings.Returned += report =>
+        {
+            _lost += report.Lost.Count;
+            if (report.Taken != null) Taken++;
+            if (report.Rescued != null) _rescued++;
+        };
         Creatures.CreatureLeft += (_, why) =>
         {
             _reasons.TryGetValue(why, out int n);
@@ -441,7 +449,10 @@ public class RobotPlayer
 
     /// <summary>By <see cref="Risk"/>.</summary>
     readonly int[] _trips = new int[3];
-    int _lost;
+    int _lost, _rescued;
+
+    /// <summary>Into a cell up there.</summary>
+    public int Taken { get; private set; }
 
     void GoUp()
     {
@@ -464,9 +475,10 @@ public class RobotPlayer
         if (fit.Count > most) fit.RemoveRange(most, fit.Count - most);
 
         // The dearest place there is that will do.
-        foreach (var errand in new[] { Errand.Watchtower, Errand.Forge, Errand.Chapel, Errand.Convoy, Errand.Farm })
+        foreach (var errand in new[] { Errand.Rescue, Errand.Watchtower, Errand.Forge, Errand.Chapel, Errand.Convoy, Errand.Farm })
         {
-            if (!_plan.Reckless && (OutingCatalog.RiskOf(outings.OddsOf(errand, fit)) != Risk.Easy ||
+            if (_plan.Only.HasValue && _plan.Only != errand) continue;
+            if (_plan.Only.HasValue ? OutingCatalog.RiskOf(outings.OddsOf(errand, fit)) == Risk.Madness : !_plan.Reckless && (OutingCatalog.RiskOf(outings.OddsOf(errand, fit)) != Risk.Easy ||
                                     Heroes.SecondsToRaid < OutingCatalog.Get(errand).Seconds + 20f)) continue;
             var risk = OutingCatalog.RiskOf(outings.OddsOf(errand, fit));
             if (!outings.Send(errand, fit)) continue;
@@ -501,7 +513,7 @@ public class RobotPlayer
         foreach (var reason in _reasons) parts.Add(reason.Value + " " + reason.Key);
         return $"{_plan.Name,-9} {Result,-7} {Minutes,4:0}min wave {Heroes.WavesSent,2} heart {Heart.Health,3} gold {_economy.Gold,4}/{_economy.Capacity,-4} " +
                $"floor {_loose.Total,4} mined {_economy.TotalBanked,5} slain {Heroes.Repelled,2} away {Heroes.Escaped,2} stolen {Heroes.GoldStolen,4} " +
-               $"dead {Creatures.Fallen,2} left {Creatures.Departed,2} unpaid {Creatures.MissedPayments,2} topics {_research.KnownCount} lv {levels,2} {(_plan.Raids || _plan.Reckless ? "trips " + string.Join("/", _trips) + " lost " + _lost + " " : "")}jail {_dungeon.Prison.Taken}/{_dungeon.Prison.Turned}/{_dungeon.Prison.Ransomed}/{_dungeon.Prison.Freed} | {string.Join(", ", parts)}" + DescribeRival();
+               $"dead {Creatures.Fallen,2} left {Creatures.Departed,2} unpaid {Creatures.MissedPayments,2} topics {_research.KnownCount} lv {levels,2} {(_plan.Raids || _plan.Reckless ? "trips " + string.Join("/", _trips) + " lost " + _lost + " taken " + Taken + "/" + _rescued + " " : "")}jail {_dungeon.Prison.Taken}/{_dungeon.Prison.Turned}/{_dungeon.Prison.Ransomed}/{_dungeon.Prison.Freed} | {string.Join(", ", parts)}" + DescribeRival();
     }
 
     // ---------------------------------------------------------------- the ways
@@ -515,6 +527,14 @@ public class RobotPlayer
         daredevil.Reckless = true;
         plans.Add(raider);
         plans.Add(daredevil);
+        foreach (var errand in OutingCatalog.All)
+        {
+            var lover = plans.Find(p => p.Name == "balanced").As(errand.ToString());
+            lover.Raids = true;
+            lover.Only = errand;
+            plans.Add(lover);
+        }
+
         return plans;
     }
 
@@ -702,7 +722,7 @@ public static partial class TestHarness
         var land = Enum.Parse<LandId>(where);
         foreach (var plan in RobotPlayer.Plans())
         {
-            if (only != "" && only != plan.Name) continue;
+            if (only != "" ? only != plan.Name : plan.Only.HasValue) continue;
             int won = 0;
             for (int seed = 1; seed <= seeds; seed++)
             {
@@ -721,7 +741,7 @@ public static partial class TestHarness
     /// <summary>The whole table: pwsh -File Tools/HeadlessTests/run.ps1 -Robots 5</summary>
     public static int Robots(int seeds, string only, bool verbose, string map)
     {
-        foreach (var name in RobotPlayer.Plans().ConvertAll(p => p.Name))
+        foreach (var name in RobotPlayer.Plans().FindAll(p => only != "" || !p.Only.HasValue).ConvertAll(p => p.Name))
         {
             if (only != "" && only != name) continue;
             int won = 0;

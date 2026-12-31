@@ -30,6 +30,14 @@ namespace DK
         public bool HasGrudge;
         public CreatureKind GrudgeKind;
 
+        /// <summary>One of the keeper's own once, taken up there and talked round. See <see cref="Outings"/>.</summary>
+        public bool HasPast;
+        public CreatureKind Past;
+        public Soul PastSoul = new Soul();
+
+        /// <summary>Nobody anybody would miss. Everybody else has to turn up sooner or later.</summary>
+        public bool IsStranger => Level == 0 && !HasGrudge && !HasPast;
+
         /// <summary>Never turns to run, so is never seen twice.</summary>
         public bool Stubborn;
 
@@ -40,6 +48,7 @@ namespace DK
         {
             get
             {
+                if (HasPast) return T(Name + ", who once was yours", Name + ", kiedyś z Twojej załogi");
                 if (Grudge.HasValue)
                     return Name + ", " + T(CreatureCatalog.NameOf(Grudge.Value).ToLowerInvariant() + "-slayer", "postrach " + OfMany(Grudge.Value));
                 return Level > 0 ? T(Name + " the returned", Name + " (powrót)") : Name;
@@ -91,7 +100,7 @@ namespace DK
 
         public HeroRecord Recruit(HeroKind kind) => Recruit(kind, _data.Dice);
 
-        static HeroRecord Recruit(HeroKind kind, Dice dice) => new HeroRecord
+        public static HeroRecord Recruit(HeroKind kind, Dice dice) => new HeroRecord
         {
             Name = HeroCatalog.Commands(kind) ? HeroCatalog.NameOf(kind)
                  : Given[dice.Next(Given.Length)] + " " + Homes[dice.Next(Homes.Length)],
@@ -109,6 +118,9 @@ namespace DK
             who.Grudge = by;
             _data.Waiting.Add(who);
         }
+
+        /// <summary>Not this time, but they have not forgotten.</summary>
+        public void PutOff(HeroRecord who) => _data.Waiting.Add(who);
 
         /// <summary>Takes the next veteran off the list, or null.</summary>
         public HeroRecord CallBack()
@@ -151,6 +163,19 @@ namespace DK
         /// <summary>All of them are after the heart.</summary>
         public bool Storm;
         public List<HeroRecord> Members = new List<HeroRecord>();
+
+        /// <summary>What the <see cref="Surroundings"/> have changed about it.</summary>
+        public List<Twist> Twists = new List<Twist>();
+
+        /// <summary>One fewer. A sapper who stays at home is nothing to warn anybody of.</summary>
+        public void StayAtHome(HeroRecord who)
+        {
+            Members.Remove(who);
+            if (!Members.Exists(m => m.Kind == HeroKind.Sapper)) Twists.Remove(Twist.WithSapper);
+        }
+
+        /// <summary>The same raid as another object: whoever shows one goes by that.</summary>
+        public WavePlan Copy() => new WavePlan { Lord = Lord, Storm = Storm, Members = new List<HeroRecord>(Members), Twists = new List<Twist>(Twists) };
     }
 
     /// <summary>
@@ -222,7 +247,7 @@ namespace DK
 
                 // In the place of a stranger of the same trade if there is one, or a dungeon that
                 // lets people go meets raids that only ever get bigger.
-                int stranger = plan.Members.FindIndex(m => m.Kind == veteran.Kind && m.Level == 0);
+                int stranger = plan.Members.FindIndex(m => m.Kind == veteran.Kind && m.IsStranger);
                 if (stranger >= 0) plan.Members[stranger] = veteran;
                 else plan.Members.Add(veteran);
             }

@@ -149,6 +149,7 @@ Assets/Scripts/
   MapMaker.cs         Lays a plan out from a seed: lakes, lava, granite, things to find
   Discoveries.cs      Hoards, old rooms, prisoners and tombs, sprung when dug into
   Outings.cs          Who is up in the world, for how long and what comes back with them
+  Surroundings.cs     What those places remember, and what a raid is like because of it
   OutingCatalog.cs    The five places up there: guard, time, prize, who is good at it
   Ornaments.cs        What was brought home to look at: the shelf and the floor
   Incidents.cs        Things that come up and want an answer within forty seconds
@@ -356,11 +357,21 @@ each with its own prize and its own idea of who is good at it. Before anybody se
 whether it is easy, risky or madness, and it means it: nobody dies on an easy one. Whoever is up there keeps
 their lair and their wage but does not defend, work or train, so the price is a thinner garrison. On the
 long ones they ask halfway whether to go on. The prize falls on the floor by the gate and imps carry it in.
-The watchtower gives the names in the next two raids, and heroes beaten up there remember who did it.
+The watchtower gives the names in the next two raids.
+
+The world remembers being robbed. A place taken for all it had lies in ruins for three raids, which are
+different because of it, and stands again with a stronger guard. Without the farm the next raid is one hero short, but somebody
+of the family comes with a grudge. Without the convoy heroes carry off half as much. Without the forge they
+strike weaker and send sappers. Without the chapel no priest comes, and the next raid goes for the heart. Without
+the watchtower they come late, and early once it is rebuilt. The panel of the next raid says what is different and why.
+
+A creature beaten up there may be taken alive instead of killed. Then its cell is one of the places on offer, and if
+nobody opens it within three raids the creature comes back with a raid, on the other side.
 
 The first whole trip to each place brings an ornament as well, and later ones do now and then. Ornaments cost nothing, give nothing, and stand on
 any floor of yours that has no room on it. On the easiest level every trip is safe and always brings one.
-Two Thrones, today's map and the campaign have no outings.
+There nothing is ruined and nobody is taken. Two Thrones and today's map have no outings, and in the campaign neither have
+The First Dig, The Besieged Hall and The Silent Portal.
 
 ### Campaign
 
@@ -394,8 +405,9 @@ plans. A dungeon that does nothing has to lose, so does a crowd with nothing beh
 least two of three sensible plans have to win. `-Robots 3 -Plan turtle` plays one plan on three maps
 and prints how it went; add `-Merciless` for the hard setting. `-Land GraniteMarch` plays one land,
 `-Map Thrones` plays against the other keeper, `-War` runs only the checks of that keeper,
-`-Outings` only those of the outings,
-and `-Campaign 0` and `-Campaign 1` play the whole campaign, one side of every fork each.
+`-Outings` only those of the outings, `-Balance` only what outings are worth,
+and `-Campaign 0` and `-Campaign 1` play the whole campaign, one side of every fork each, with `-Trips` going on outings.
+`-Plan Farm` (or any other place) plays somebody who robs that one place and nothing else.
 `-Endless` takes the last raid away and `-Under "Dark,Greed"` adds burdens.
 
 Wounds only close in a lair. A creature that comes out of a fight badly hurt goes to bed
@@ -679,6 +691,7 @@ a date always gives the same map, and that a torn book of records is replaced ra
 `OutingChecks` covers outings and ornaments: that a save made on the road plays on into the same state, that
 nobody dies where the forecast said it was easy, and that a robot who goes out with some sense wins as often as one who stays at
 home, while one who sends everybody all the time loses several times more creatures and, on the hardest level, the heart too.
+`SurroundingChecks` robs every place in turn and looks at the raid that follows, leaves a creature in its cell and gets one out.
 
 ## Out of scope for this prototype
 

@@ -15,6 +15,9 @@ namespace DK
 
         public static ModelKind Of(HeroKind kind) => ModelKind.Knight + (int)kind;
 
+        /// <summary>Whoever was talked round up there still looks like what it is.</summary>
+        public static ModelKind Of(HeroRecord who) => who.HasPast ? ModelKind.Beetle + (int)who.Past : Of(who.Kind);
+
         /// <summary>A sleeve, a forearm and a fist, hanging from the shoulder.</summary>
         static Sculpt Arm(float s, Color sleeve, Color hand, float thick = 0.032f) => new Sculpt().Soft(0.02f)
             .Paint(sleeve.r, sleeve.g, sleeve.b, 0.25f).Limb(0f, 0f, 0f, 0.03f * s, -0.11f, 0.01f, thick * 1.1f, thick)
