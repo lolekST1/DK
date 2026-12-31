@@ -1,6 +1,6 @@
 # Próba z graczami
 
-Plan z 31.12.2026. Etap 1 jest zbudowany, etapy 2 i 3 czekają na zgodę. Następuje po `WYPRAWY.md`, którego trzy etapy są już wydane.
+Plan z 31.12.2026. Etap 1 jest wydany, etap 2 trwa, a etap 3 czeka na zgodę i na raporty. Następuje po `WYPRAWY.md`, którego trzy etapy są już wydane.
 
 ## Po co
 
