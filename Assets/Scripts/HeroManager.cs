@@ -349,7 +349,7 @@ namespace DK
             if (honest)
             {
                 _data.NextWave = NextWave.Copy();
-                NextWave.Members.Remove(toughest);
+                NextWave.StayAtHome(toughest);
             }
             else toughest.Level = Mathf.Min(HeroChronicle.MaxLevel, toughest.Level + 1);
             return toughest.Name;

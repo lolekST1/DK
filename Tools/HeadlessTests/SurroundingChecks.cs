@@ -52,6 +52,13 @@ public static partial class TestHarness
         Check(forge.Members.Count == 2 && CountOf(forge, HeroKind.Sapper) == 1 && forge.Twists.Contains(Twist.BluntBlades), "without a forge they come with blunt blades and a sapper");
         Check(After(Errand.Forge, Company(HeroKind.Knight, HeroKind.Archer), Surroundings.RaidsToRebuild).Twists.Count == 0, "until it is rebuilt");
 
+        var both = new Surroundings();
+        both.Plunder(Errand.Forge, 0);
+        var told = both.Bend(Company(HeroKind.Knight, HeroKind.Archer), 0, new HeroChronicle(1));
+        both.Plunder(Errand.Farm, 0);
+        both.Bend(told, Errand.Farm, 0, new HeroChronicle(1));
+        Check(told.Members.Count == 1 && !told.Twists.Contains(Twist.WithSapper), "nobody warns of a sapper who stayed at home");
+
         var chronicle = new HeroChronicle(1);
         var pious = Company(HeroKind.Knight, HeroKind.Priest, HeroKind.Priest);
         pious.Members[1].Level = 2;

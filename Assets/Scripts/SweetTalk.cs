@@ -393,6 +393,7 @@ namespace DK
             "taken prisoner", "has to finish its soup", "zupa na górze",
             "Out of the cell and home again: ", "Out of the corner and home again: ", "Z kącika wraca do domu: ",
             "Called back now, they would leave the prisoner behind.", "Called home now, they would leave their friend at the table.", "Jeśli zawołasz ich teraz, przyjaciel zostanie na górze przy stole.",
+            "The prisoner is still up there.", "The friend is still sitting at the table.", "Przyjaciel wciąż siedzi na górze przy stole.",
             "Whoever is not got out in time changes sides and comes back with a raid.", "Whoever is not fetched in time gets a spoon and comes back with the hungry guests.", "Kogo nie zabierzesz na czas, ten dostanie łyżkę i wróci tu z głodnymi gośćmi.",
             "In ruins. Raids until it stands again: ", "Eaten bare. Visits until it is full again: ", "Zjedzone do czysta. Odwiedziny do uzupełnienia: ",
             "Rebuilt, and better guarded than before. ", "Full again, and somebody is watching the spoons. ", "Znowu pełno, ale ktoś pilnuje łyżek. ",

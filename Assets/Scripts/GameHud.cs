@@ -91,7 +91,7 @@ namespace DK
         readonly List<RawImage> _faces = new List<RawImage>(), _afterFaces = new List<RawImage>();
         RectTransform _toastRoot, _tip, _wave, _after, _twists, _card;
         TextMeshProUGUI _twistText;
-        const float TwistWide = 400f;
+        const float TwistWide = 540f;
         Image _statusPlate;
         TextMeshProUGUI _gold, _capacity, _crew, _roster, _payday, _status, _tipName, _tipText, _raid, _diagnostics;
         TextMeshProUGUI _grubs, _crates, _study, _waveText, _cardText;

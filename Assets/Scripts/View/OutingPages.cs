@@ -368,6 +368,7 @@ namespace DK
             if (report.Raids > 1) loot.Add(T("news of the next two raids", "wieści o dwóch następnych najazdach"));
             else if (report.Raids > 0) loot.Add(T("news of the next raid", "wieści o najbliższym najeździe"));
             text.Append(report.Rescued != null ? T("Out of the cell and home again: ", "Z niewoli wraca do domu: ") + report.Rescued + "."
+                : report.Where == Errand.Rescue ? T("The prisoner is still up there.", "Jeniec wciąż siedzi na górze.")
                 : loot.Count > 0 ? T("They have brought: ", "Drużyna przyniosła: ") + string.Join(", ", loot) + "."
                 : report.Recalled ? T("They turned back too early to bring anything.", "Drużyna zawróciła za wcześnie, żeby cokolwiek przynieść.") : T("They were beaten off and have brought nothing.", "Drużyna została odparta i nic nie przyniosła."));
             if (report.Gold > 0) text.Append(' ').Append(T("The gold is on the floor by the gate.", "Złoto leży na podłodze przy bramie."));

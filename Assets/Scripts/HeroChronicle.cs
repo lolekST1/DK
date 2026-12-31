@@ -163,6 +163,13 @@ namespace DK
         /// <summary>What the <see cref="Surroundings"/> have changed about it.</summary>
         public List<Twist> Twists = new List<Twist>();
 
+        /// <summary>One fewer. A sapper who stays at home is nothing to warn anybody of.</summary>
+        public void StayAtHome(HeroRecord who)
+        {
+            Members.Remove(who);
+            if (!Members.Exists(m => m.Kind == HeroKind.Sapper)) Twists.Remove(Twist.WithSapper);
+        }
+
         /// <summary>The same raid as another object: whoever shows one goes by that.</summary>
         public WavePlan Copy() => new WavePlan { Lord = Lord, Storm = Storm, Members = new List<HeroRecord>(Members), Twists = new List<Twist>(Twists) };
     }

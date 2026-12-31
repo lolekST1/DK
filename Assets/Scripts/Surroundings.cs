@@ -93,7 +93,7 @@ namespace DK
                     // Owed until there is a raid with somebody to spare.
                     int hungry = site.Owed && plan.Members.Count > 1 ? LastStranger(plan) : -1;
                     if (hungry < 0) break;
-                    plan.Members.RemoveAt(hungry);
+                    plan.StayAtHome(plan.Members[hungry]);
                     plan.Twists.Add(Twist.Fewer);
                     site.Owed = false;
                     break;
