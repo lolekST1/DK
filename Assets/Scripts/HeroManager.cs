@@ -287,8 +287,8 @@ namespace DK
             var plan = _planner.Plan(sent + WarBehind, last && !Storms && !LordSent, Boss);
             plan.Storm = last && Storms;
 
-            // Every other raid of a council is somebody's own.
-            if (Council && !last && sent % 2 == 1 && sent / 2 < Others.Length)
+            // Every other raid of a council is somebody's own, also where there is no last one to wait for.
+            if (Council && (!last || WavesBeforeLord == 0) && sent % 2 == 1 && sent / 2 < Others.Length)
                 plan.Members.Insert(0, Chronicle.Recruit(Others[sent / 2]));
 
             return plan;

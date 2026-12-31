@@ -215,7 +215,7 @@ namespace DK
                 case Feat.Turncoats: return T("Talk three captives round in one run", "Przekonaj w jednym lochu trzech więźniów");
                 case Feat.Explorer: return T("Open every buried chamber of a map", "Otwórz na jednej mapie wszystkie zasypane komnaty");
                 case Feat.Dethroned: return T("Break another keeper's heart", "Zniszcz serce rywala");
-                case Feat.EveryMap: return T("Win on all five maps", "Wygraj na każdej z pięciu map");
+                case Feat.EveryMap: return T("Win on every map", "Wygraj na każdej z map");
                 case Feat.FifteenRaids: return T("Live through 15 raids without end", "Przetrwaj 15 najazdów w trybie bez końca");
                 case Feat.TwentyFiveRaids: return T("Live through 25 raids without end", "Przetrwaj 25 najazdów w trybie bez końca");
                 case Feat.FiveDays: return T("Play five daily maps", "Rozegraj pięć map dnia");

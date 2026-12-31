@@ -23,6 +23,7 @@ namespace DK
         RivalRepelled,
         RaidsHeld,
         CreatureTaken,
+        GuardSlain,
     }
 
     /// <summary>One line of the chronicle, kept as facts and not as text, so that it reads in either language.</summary>
@@ -70,7 +71,9 @@ namespace DK
                 if (dungeon.Heroes.HeroCount == 0) Survived();
                 // Beaten is not dead. What becomes of a captive is told by the prison.
                 foreach (var captive in dungeon.Prison.Captives) if (killed && captive.Who == hero.Record) return;
-                OnHeroGone(hero.Record, killed, loot);
+                // A guard was at home, and never came back for anything.
+                if (hero.IsGuard && killed) Write(Deed.GuardSlain, hero.Record.Name, hero.Record.Level, 2 + hero.Record.Level);
+                else OnHeroGone(hero.Record, killed, loot);
             };
             dungeon.Heroes.DugThrough += _ => Once(Deed.DugIn, 4);
             dungeon.Heroes.WaveArrived += _ =>
@@ -187,6 +190,7 @@ namespace DK
                                                      : T($"{who} fell in battle", $"W walce poległ stwór, na którego wołano {who}");
                 case Deed.CreatureLeft: return T($"{who} had had enough and left", $"Stwór imieniem {who} miał już dość i opuścił loch");
                 case Deed.CreatureTaken: return T($"{who} was taken prisoner up there", $"Stwór imieniem {who} trafił na górze do niewoli");
+                case Deed.GuardSlain: return T($"{who} fell defending the castle", she ? $"{who} poległa, broniąc twierdzy" : $"{who} poległ, broniąc twierdzy");
                 case Deed.Turned: return T($"{who} changed sides in the cells", she ? $"{who} przeszła w więzieniu na Twoją stronę" : $"{who} przeszedł w więzieniu na Twoją stronę");
                 case Deed.Ransomed: return T($"{n} gold paid for {who}", $"Za więźnia ({who}) wpłynął okup w wysokości {n} szt. złota");
                 case Deed.Freed: return T($"{who} broke out of the cells", she ? $"{who} uciekła z więzienia" : $"{who} uciekł z więzienia");

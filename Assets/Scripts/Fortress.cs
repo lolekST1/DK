@@ -202,11 +202,11 @@ namespace DK
             return -1;
         }
 
-        /// <summary>Whether the keeper has anybody inside the walls.</summary>
+        /// <summary>Whether the keeper has anybody inside the walls. Whoever is in the hand is nowhere.</summary>
         public bool IsStormed()
         {
             foreach (var creature in _game.Creatures.Creatures)
-                if (creature.IsAlive && !creature.IsAway && Within(creature.CurrentCell, Wall)) return true;
+                if (creature.IsAlive && !creature.IsAway && !creature.IsHeld && Within(creature.CurrentCell, Wall)) return true;
 
             return false;
         }

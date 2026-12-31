@@ -153,6 +153,32 @@ public static partial class TestHarness
         RunFor(robot, Fortress.SecondsToRelieve + 40f);
         Check(left == game.Plan.Guards - 1 && GuardsOf(game).Count == game.Plan.Guards, "an empty post is taken in time");
 
+        Check(game.State.Annals.Exists(e => e.What == Deed.GuardSlain) && !game.State.Annals.Exists(e => e.What == Deed.FirstBlood),
+              "who falls at a post is not told of as a raider");
+
+        // --- in the hand is not inside ----------------------------------------
+        var guest = game.Creatures.Welcome(CreatureKind.Troll, game.State.Fortress.At(0, 0));
+        bool inside = castle.IsStormed();
+        Check(game.Hand.TryGrab(guest) && inside && !castle.IsStormed(), "whoever is held in the hand does not keep the castle from filling up");
+
+        // --- a council meets here as well -------------------------------------
+        var called = new RobotPlayer(Way("passive"), new GameState(MapCatalog.Make(MapKind.Fortress, Difficulty.Keeper, 101, false, new[] { Burden.Council })));
+        int commanders = 0;
+        for (int raid = 0; raid < 6; raid++)
+        {
+            called.Heroes.Raid();
+            foreach (var hero in called.Heroes.Heroes)
+            {
+                if (hero.IsGuard) continue;
+                if (HeroCatalog.Commands(hero.Kind)) commanders++;
+                hero.TakeDamage(99999, null);
+            }
+
+            RunFor(called, 0.1f);
+        }
+
+        Check(commanders == 3, $"a council sends its commanders to the castle too ({commanders})");
+
         castle.Bell.TakeDamage(100000, null);
         RunFor(robot, 0.5f);
         Check(robot.Result == Outcome.Won, "without a bell there is no castle");

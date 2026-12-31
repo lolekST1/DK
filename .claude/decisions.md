@@ -110,3 +110,11 @@ data | decyzja | uzasadnienie | jak cofnąć
 2026-12-31 | Wyprawy są w kampanii poza Pierwszym Wykopem, Oblężoną Salą i Milczącym Portalem; zastępuje wcześniejszy wpis o braku wypraw w kampanii | tak zakłada plan etapu 2 | `plan.Outings` na końcu `Lands.Plan`
 2026-12-31 | Jeniec czeka trzy najazdy, a nawróconego bohatera ludzie nie biorą do niewoli drugi raz | tyle samo, ile trwa odbudowa, więc gracz pamięta jedną liczbę | `RaidsToTurn` w `Outings.cs`
 2026-12-31 | Odbudowana strażnica przyspiesza najazdy o 15% już do końca gry | opis w planie mówi, że po odbudowie widzi więcej, i nie podaje końca | `EarlyPace` w `Surroundings.cs`
+2026-12-31 | „Zacznij etap 3” uznane za zgodę na przebudowę `HeroAI` | plan opisywał ją jako część tego etapu | commit b22f024
+2026-12-31 | Wypady z zamku to zwykłe najazdy na serce, wychodzące bramą na dziedzińcu | załoga nie opuszcza posterunków, więc wypad jej nie osłabia i nie trzeba drugiego zegara | `case MapKind.Fortress` w `MapPlan.cs`
+2026-12-31 | Puste posterunki obsadzają nowi co 80 s, ale nie wtedy, gdy w murach są stwory gracza | bez tego zamek dałoby się wybić po jednym obrońcy | `SecondsToRelieve` w `Fortress.cs`
+2026-12-31 | W zamku nie da się budować ani upuszczać stworów | inaczej można by je przenieść ręką prosto pod dzwon | `Vetoes`, `Veto` i `Barred` w `Fortress.cs`
+2026-12-31 | Księga zbiegów zapisuje uciekinierów z każdej gry, także z kampanii, najwyżej 12, a w zamku staje czterech | załoga złożona z samych weteranów byłaby za silna | `Remembered` i `InCastle` w `Fugitives.cs`
+2026-12-31 | Twierdza nie ma wypraw, zdarzeń ani gry bez końca | brama bohaterów stoi w zamku, a mapa musi się skończyć | `MapCatalog.CanBeEndless` i `case MapKind.Fortress`
+2026-12-31 | Siła obrońców ×1,6 | przy 1,8 i 2,2 roboty przegrywały mostem lub podkopem co najmniej połowę prób | `GuardStrength` w `MapPlan.cs`
+2026-12-31 | Wyczyn za wszystkie mapy nazywa się „Komplet lochów” i wymaga teraz także Twierdzy; kto miał go wcześniej, zachowuje go | map jest sześć, więc „pięć” byłoby nieprawdą | `Records.cs`, `SweetTalk.cs`

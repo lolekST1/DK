@@ -118,7 +118,7 @@ namespace DK
         void OnLoosed(ActorView who, Vector3 to)
         {
             // Hidden is also whoever the player is looking out of, and that one's arrows are seen.
-            if (who.Hidden && who.Source is CreatureAI { Side: Side.Rival }) return;
+            if (who.Hidden && (who.Source is CreatureAI { Side: Side.Rival } || who.Source is HeroAI { IsGuard: true })) return;
             Missile.Throw(who.Kind, who.Chest + who.transform.forward * 0.25f + Vector3.up * 0.1f, to, transform, _fx);
         }
 
@@ -182,7 +182,7 @@ namespace DK
 
         void OnHit(ICombatant victim, int amount)
         {
-            if (_rival != null && !_game.Fog.IsExplored(victim.Cell)) return;
+            if ((_rival != null || _game.Dungeon.Fortress != null) && !_game.Fog.IsExplored(victim.Cell)) return;
 
             var view = ActorView.Of(victim);
             if (view != null) view.Hit();
