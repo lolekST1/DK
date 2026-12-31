@@ -1,6 +1,6 @@
 # Wyprawy na górę
 
-Plan z 31.12.2026. Etap 1 jest w budowie, etapy 2 i 3 czekają na zgodę. Kontynuuje `PLAN.md`, którego pięć etapów jest już zbudowanych.
+Plan z 31.12.2026. Etap 1 jest zbudowany, etapy 2 i 3 czekają na zgodę. Kontynuuje `PLAN.md`, którego pięć etapów jest już zbudowanych.
 
 ## Po co
 
@@ -46,7 +46,7 @@ i od razu nadaje wypadom sens, a twierdza jest najdroższa i wymaga przebudowy.
 | Strażnica | 150 s | nazwiska i skład dwóch następnych najazdów | załoga z różnych gatunków |
 
 Na poziomie Nikczemnym najazdy przychodzą co 120 s. Krótki wypad mieści się więc między nimi, a najdłuższy zawsze
-o któryś zahacza. Wszystkie liczby są punktem wyjścia i dostroją je roboty.
+o któryś zahacza. Siła straży wynosi kolejno 25, 60, 105, 85 i 150, a z każdym najazdem rośnie o 12%.
 
 **Wynik** zależy od siły drużyny, dopasowania do celu i kości zapisanych w stanie gry. Przy celu łatwym stwory wracają co najwyżej ranne,
 a zginąć mogą tylko tam, gdzie ostrzegała ocena. Pobici na górze bohaterowie trafiają do kroniki z urazą do gatunku, który ich pobił.

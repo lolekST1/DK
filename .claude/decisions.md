@@ -95,3 +95,9 @@ data | decyzja | uzasadnienie | jak cofnąć
 2026-12-30 | Czytanie na głos działa zawsze w cukierkowym wyglądzie, bez osobnego przełącznika, z głośnością z menu pauzy (0 wycisza) | dziecko nie musi niczego włączać | usunąć linię z `ReadAloud` w `GameBootstrap.CreateView`
 2026-12-30 | Głos czyta zawsze z pełną głośnością, a muzyka i dźwięki cichną wtedy do 20%; suwak w menu ścisza tylko grę, 0 wyłącza też czytanie | muzyka zagłuszała głos, a głosu nie da się wzmocnić ponad 100% | `Hushed` w `ReadAloud.cs`
 2026-12-30 | W Edge czyta Zofia (naturalny głos przez internet), a w innych przeglądarkach i bez sieci głos systemowy | Zofia brzmi dużo naturalniej, ale udostępnia ją tylko Edge | usunąć warunek z `Zofia` w `Speech.jslib`
+2026-12-31 | Straże na górze są silniejsze niż w pierwszym szkicu i z każdym najazdem rosną o 12% | przy słabszych robot wysyłający wszystkich bez przerwy nie ponosił żadnych strat | liczby `Guard` i `GuardGrowth` w `OutingCatalog.cs`
+2026-12-31 | Kryterium etapu złagodzone: bezmyślne wypady kosztują kilka razy więcej stworów, a serce dopiero na poziomie Bezlitosnym | na Nikczemnym portal na bieżąco uzupełnia załogę, więc sama strata stworów nie wystarcza do porażki | `OutingBalanceChecks` w `OutingChecks.cs`
+2026-12-31 | Okno wypraw zatrzymuje czas gry | wybór załogi wymaga czytania, a tempo bez pośpiechu sprawdziło się w próbie | `GameClock.Stopped` w `OutingPages.cs`
+2026-12-31 | Ozdoby leżą na półce nad mapą, a nie na pasku narzędzi; jedno kliknięcie stawia jedną, skrót O | pasek zajmuje już całą dostępną szerokość | `BuildShelf` w `OutingPages.cs`
+2026-12-31 | Wypraw nie ma na Dwóch Tronach, mapie dnia ani w kampanii | tak zakłada plan etapu 1 | `MapPlan.Outings`
+2026-12-31 | Testy wypraw biegną w osobnym procesie obok reszty | cały zestaw trwa dzięki temu 36 s | lista `$beside` w `run.ps1`

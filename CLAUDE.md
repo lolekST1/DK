@@ -195,6 +195,11 @@ buys visual depth rather than the stacked floors the original has. Not worth eit
 - **Balance is checked by robots.** `RobotPlayer` plays whole maps in the harness. After changing any
   number run `Tools/HeadlessTests/run.ps1`, and `-Robots 3 -Plan <name>` for a closer look.
 
+- **Stage one of `docs/WYPRAWY.md`: outings and ornaments.** `Outings` sends creatures out through the hero gate
+  (`CreatureState.SettingOut`, then `Away`), `OutingCatalog` holds every number, `Ornaments` is the shelf and the floor. Allowed only where
+  `MapPlan.Outings` says so. A creature that is `IsAway` is still on the roster with its lair and wage, but not on the
+  `Battlefield`, not to be grabbed and not to be seen: ask `IsAway` before doing anything to "every creature". Outings have dice of their own, so
+  raids and maps stay as they were. `PlayerTool.PlaceOrnament` is not on the tool bar, which has no room left; the shelf in `OutingPages` stands in for it.
 - **Two languages.** Every text a player sees is written `T("English", "polski")` (`Lang.cs`) where it is
   used. Add both at once, and never keep such a text in a `static readonly` field: the language is loaded
   after those are made. Harness checks read the English one.
