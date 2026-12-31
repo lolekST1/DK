@@ -25,6 +25,12 @@ public static partial class TestHarness
     /// <summary>Whole sieges take long, so every way in is a process of its own: run.ps1 -Siege gate</summary>
     public static int Siege(string way)
     {
+        if (way == "idle")
+        {
+            IdleChecks();
+            return _failures == 0 ? 0 : 1;
+        }
+
         const int Maps = 3;
         int won = 0;
         for (int seed = 1; seed <= Maps; seed++)
@@ -44,6 +50,16 @@ public static partial class TestHarness
         FortressMapChecks();
         GarrisonChecks();
         FugitiveChecks();
+    }
+
+    static void IdleChecks()
+    {
+        var idle = AtTheCastle();
+        idle.Play(45f);
+        Check(idle.Result == Outcome.Lost, "whoever only waits gets a visit from the castle");
+        var gentle = AtTheCastle("gate", Difficulty.Gentle);
+        gentle.Play(45f);
+        Check(gentle.Result == Outcome.Won, $"on the easiest level the castle falls ({gentle.Describe()})");
     }
 
     static void FortressMapChecks()
@@ -140,14 +156,6 @@ public static partial class TestHarness
         castle.Bell.TakeDamage(100000, null);
         RunFor(robot, 0.5f);
         Check(robot.Result == Outcome.Won, "without a bell there is no castle");
-
-        // --- those who wait ---------------------------------------------------
-        var idle = AtTheCastle();
-        idle.Play(45f);
-        Check(idle.Result == Outcome.Lost, "whoever only waits gets a visit from the castle");
-        var gentle = AtTheCastle("gate", Difficulty.Gentle);
-        gentle.Play(45f);
-        Check(gentle.Result == Outcome.Won, $"on the easiest level the castle falls ({gentle.Describe()})");
     }
 
     static void FugitiveChecks()

@@ -137,7 +137,7 @@ namespace DK
                 var rect = UiKit.Rect(_page, "Best " + kind, Middle, new Vector2(MapCardAt(i), 290f), new Vector2(MapCard, 190f));
                 UiKit.Paint(rect, UiKit.Panel, Color.white);
                 UiKit.Label(UiKit.Rect(rect, "Name", new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(MapCard - 16f, 44f)),
-                            MapCatalog.NameOf(kind), 31f, UiKit.Gold, TextAlignmentOptions.Center, true);
+                            MapCatalog.NameOf(kind), 28f, UiKit.Gold, TextAlignmentOptions.Center, true);
                 string text = "<color=#bdab99>" + T("To the end: ", "Zwykła gra: ") + "</color>\n" + Told(records.BestOf(kind, false), false);
                 if (MapCatalog.CanBeEndless(kind)) text += "\n<color=#bdab99>" + T("Without end: ", "Bez końca: ") + "</color>\n" + Told(records.BestOf(kind, true), true);
                 UiKit.Label(UiKit.Rect(rect, "What", new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(MapCard - 20f, 118f)), text, 21f, UiKit.Bone, TextAlignmentOptions.Center);

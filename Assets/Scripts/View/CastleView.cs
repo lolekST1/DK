@@ -34,7 +34,7 @@ namespace DK
 
                 bool byTheGate = a == -Fortress.Wall && Mathf.Abs(c) == 2;
                 Put(Models.Battlement, cell, _grid.CellToWorld(cell) + Vector3.up * 0.92f, 0f, 1f);
-                if (byTheGate) Put(Models.Banner, cell, _grid.CellToWorld(cell) + Vector3.up * 0.95f, 195f, 1f);
+                if (byTheGate) Put(Models.CastleBanner, cell, _grid.CellToWorld(cell) + Vector3.up * 0.95f, 195f, 1f);
             }
 
             _bell = Put(Models.Of(Ornament.Bell), game.Fortress.Bell.Cell, _grid.CellToWorld(game.Fortress.Bell.Cell), 195f, BellSize).transform;
@@ -103,6 +103,13 @@ namespace DK
             for (int i = 0; i < 4; i++) c.Box(i % 2 == 0 ? 0.25f : -0.25f, 0.14f, i < 2 ? 0.25f : -0.25f, 0.14f, 0.20f, 0.14f, 0.025f);
             return c;
         });
+
+        /// <summary>Blue, with the bell on it, so that nobody takes it for one of ours.</summary>
+        public static Mesh CastleBanner => Sweet ? SweetBanner : Prop("CastleBanner", 0.02f, c => c.Soft(0.008f)
+            .Paint(0.33f, 0.20f, 0.10f, 0.3f).Limb(0f, 0.03f, 0f, 0f, 0.92f, 0f, 0.020f, 0.016f).Limb(-0.17f, 0.84f, 0.02f, 0.17f, 0.84f, 0.02f, 0.014f, 0.014f)
+            .Paint(0.10f, 0.24f, 0.62f, 0.2f).Box(0f, 0.60f, 0.028f, 0.150f, 0.235f, 0.012f, 0.008f)
+            .Soft(0.004f).Paint(0.95f, 0.72f, 0.24f, 1.6f, 0.15f).Ball(0f, 0.66f, 0.044f, 0.052f, 0.062f, 0.010f).Box(0f, 0.60f, 0.044f, 0.078f, 0.016f, 0.010f, 0.006f).Ball(0f, 0.57f, 0.044f, 0.020f, 0.020f, 0.010f)
+            .Paint(0.80f, 0.60f, 0.24f, 1.8f).Limb(0f, 0.92f, 0f, 0f, 1.03f, 0f, 0.026f, 0.003f));
 
         /// <summary>The same in gingerbread, with icing where the snow would lie and a sweet on each.</summary>
         static Mesh Gingerbread => Prop("Gingerbread", 0.034f, c =>

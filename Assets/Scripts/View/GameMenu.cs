@@ -110,7 +110,7 @@ namespace DK
                     Mark();
                 });
                 UiKit.Label(UiKit.Rect(rect, "Name", new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(MapCard - 16f, 44f)),
-                            MapCatalog.NameOf(kind), 31f, UiKit.Gold, TextAlignmentOptions.Center, true);
+                            MapCatalog.NameOf(kind), 28f, UiKit.Gold, TextAlignmentOptions.Center, true);
                 UiKit.Label(UiKit.Rect(rect, "Blurb", new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(MapCard - 26f, 116f)),
                             MapCatalog.BlurbOf(kind), 20f, UiKit.Bone, TextAlignmentOptions.Center);
             }
