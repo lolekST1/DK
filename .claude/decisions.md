@@ -119,3 +119,6 @@ data | decyzja | uzasadnienie | jak cofnąć
 2026-12-31 | Siła obrońców ×1,6 | przy 1,8 i 2,2 roboty przegrywały mostem lub podkopem co najmniej połowę prób | `GuardStrength` w `MapPlan.cs`
 2026-12-31 | Wyczyn za wszystkie mapy nazywa się „Komplet lochów” i wymaga teraz także Twierdzy; kto miał go wcześniej, zachowuje go | map jest sześć, więc „pięć” byłoby nieprawdą | `Records.cs`, `SweetTalk.cs`
 2026-12-31 | „Narada wojenna” wysyła na Twierdzy trzech dowódców wśród wypadów z zamku | utrudnienie dawało sławę i nic nie robiło; roboty dalej wygrywają bramą i mostem | warunek przy `Council` w `PlanWar`, `HeroManager.cs`
+2026-12-31 | Raport z partii jest zawsze pisany zwykłymi słowami, także w cukierkowym wyglądzie | dzięki temu raporty różnych osób da się porównać | usunąć `Plainly` w `PlayLog.cs`
+2026-12-31 | Przestój to 30 s bez kliknięcia, klawisza i kółka; sam ruch myszy się nie liczy | poruszona przypadkiem mysz ukrywałaby przestoje | `LullSeconds` w `PlayLog.cs`, `acted` w `PlayLogger.cs`
+2026-12-31 | Raport zapisuje najwyżej 600 zdarzeń | wystarcza na zwykłą partię, a zapis gry nie puchnie w grze bez końca | `MostNotes` w `PlayLog.cs`

@@ -29,7 +29,7 @@ the button on the title screen switches it; the choice is remembered.
 
 ### Controls
 
-The game opens on a title screen with a campaign, five single maps and four difficulties; clicking a difficulty
+The game opens on a title screen with a campaign, six single maps and four difficulties; clicking a difficulty
 starts the run, and no two maps come out the same. The row below has today's map, the rules of single
 maps, the book of deeds, the language and the look. Every tool has a button at the bottom of the screen — click it, or use the key. A price turns red when
 the vault cannot cover it.
@@ -146,6 +146,7 @@ Assets/Scripts/
   Burdens.cs          What a player can take on before a run, as changes to the plan
   Records.cs          Fame, the best of each map, feats and daily maps; outlives every save
   Annals.cs           What will be told about a run, kept as facts and worded when shown
+  PlayLog.cs          How a run was played, and the report made out of it
   MapMaker.cs         Lays a plan out from a seed: lakes, lava, granite, things to find
   Discoveries.cs      Hoards, old rooms, prisoners and tombs, sprung when dug into
   Outings.cs          Who is up in the world, for how long and what comes back with them
@@ -217,6 +218,9 @@ Assets/Scripts/View/  Everything seen and heard. Reads the rules above, never th
   ReadAloud.cs        In the candy look, finds the text that was clicked and has it read out
   GameMenu.cs         Title, pause, save and load, end of run
   SavePages.cs        The save slots, to fill and to load from
+  ReportPage.cs       The play report, to read and to copy
+  PlayLogger.cs       Tells PlayLog about frames and clicks, and keeps the last report
+  Clipboard.cs        Copies a text, or puts it up to be copied by hand (Assets/Plugins/WebGL/Clipboard.jslib)
   CampaignPages.cs    Map of the world and the page of spoils
   RecordsPages.cs     Rules of a run, today's map, the book of deeds, fame and chronicle at the end
   Parchment.cs        The parchment the map of the world is drawn on
@@ -318,6 +322,14 @@ best lines are shown when the run is over. A commander who falls leaves a banner
 **Music.** A lute while nothing is happening, drums when raiders are in the dungeon, horns over them when
 it is the heart they are after. Four loops of the same length, started together, so they stay in step.
 It can be switched off on its own in the pause menu.
+
+### Play report
+
+For whoever wants to know where a player got lost. `PlayLog` writes down when each tool was first used, the steps of
+the guidance, raids and losses, spells of thirty seconds without a click, the gold of every minute, who broke the heart
+and how long the frames took. The end screen and the pause menu show it as plain text with a button that copies it, and the
+title screen has the one of the last run. Nothing is sent anywhere, and nothing in it is about the player.
+`run.ps1 -Robots 1 -Plan balanced -Minutes` prints the same report for a robot.
 
 ### Prison
 

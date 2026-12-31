@@ -1,6 +1,6 @@
 # Wyprawy na górę
 
-Plan z 31.12.2026. Etapy 1 i 2 są zbudowane, etap 3 czeka na zgodę. Kontynuuje `PLAN.md`, którego pięć etapów jest już zbudowanych.
+Plan z 31.12.2026. Wszystkie trzy etapy są zbudowane i wydane. Kontynuuje `PLAN.md`, którego pięć etapów jest już zbudowanych.
 
 ## Po co
 
