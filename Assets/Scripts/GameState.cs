@@ -34,6 +34,9 @@ namespace DK
         public Outcome Result;
         public List<Entry> Annals = new List<Entry>();
 
+        /// <summary>How it was played. Empty in saves from before anybody asked.</summary>
+        public PlayLogData Log = new PlayLogData();
+
         public GameState() { }
 
         public GameState(MapPlan map) => Map = map;

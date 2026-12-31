@@ -5,7 +5,7 @@
 # -War, -Outings, -Balance and -Siege gate, tunnel, water, rush or idle are only them.
 # -Campaign 0 and 1 play the whole campaign, one side of every fork each; with -Trips they go on outings where a land has any.
 # With -Robots N it plays N whole runs with every strategy instead, and prints how they went;
-# -Plan picks one strategy, -Map one of MapKind (or -Land one of LandId) and -Minutes prints every minute of it; -Merciless is the top difficulty.
+# -Plan picks one strategy, -Map one of MapKind (or -Land one of LandId) and -Minutes prints every minute of it and the report a player would get; -Merciless is the top difficulty.
 # -Endless plays without end and -Under "Dark,Greed" with those burdens.
 param([switch]$Endless, [string]$Under = '', [int]$Robots = 0, [string]$Plan = '', [string]$Map = 'Hollow', [string]$Land = '', [int]$Campaign = -1, [switch]$Trips, [switch]$Minutes, [switch]$Merciless, [switch]$War, [switch]$Outings, [switch]$Balance, [string]$Siege = '')
 $ErrorActionPreference = 'Stop'

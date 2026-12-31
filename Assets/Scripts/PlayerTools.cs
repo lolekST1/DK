@@ -98,6 +98,9 @@ namespace DK
 
         public event Action<PlayerTool> ToolChanged;
 
+        /// <summary>Raised when something has been turned back into gold.</summary>
+        public event Action Sold;
+
         /// <summary>
         /// Set by the HUD: true while the pointer sits over a panel or a menu. Without it a
         /// click on "Treasury" would also paint the tile the button happens to cover.
@@ -415,7 +418,11 @@ namespace DK
             }
 
             // One to a click, or a drag would ransom them and then sell the floor they sat on.
-            if (CurrentTool == PlayerTool.Sell && Prison.Ransom(_cell)) return true;
+            if (CurrentTool == PlayerTool.Sell && Prison.Ransom(_cell))
+            {
+                Sold?.Invoke();
+                return true;
+            }
 
             // One to a click as well: a drag would empty the shelf in a row. With the last one gone, back to the pick.
             if (CurrentTool == PlayerTool.PlaceOrnament)
@@ -481,7 +488,10 @@ namespace DK
             // What stands on the floor goes before the floor does.
             int lost;
             bool sold = _defences.At(_cell) != null ? _defences.Sell(_cell, out lost) : _rooms.Sell(_cell.x, _cell.y, out lost);
-            if (sold) _resources.ReportSpill(lost);
+            if (!sold) return;
+
+            _resources.ReportSpill(lost);
+            Sold?.Invoke();
         }
     }
 }

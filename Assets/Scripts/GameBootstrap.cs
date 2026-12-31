@@ -43,6 +43,10 @@ namespace DK
         public CameraRig Rig { get; private set; }
         public PlayerTools Tools { get; private set; }
 
+        /// <summary>How the run is being played. Null behind the title, where nobody plays.</summary>
+        public PlayLog Log { get; private set; }
+        public PlayLogger Logger { get; private set; }
+
         Fx _fx;
         int _bodies;
         VolumeProfile _look;
@@ -57,6 +61,7 @@ namespace DK
             try
             {
                 Dungeon = new Dungeon(state, rules);
+                if (RunSettings.Started) Log = new PlayLog(Dungeon);
                 Director.Ended += Conclude;
             }
             catch (Exception e)
@@ -172,6 +177,13 @@ namespace DK
             Tools.Ornaments = Dungeon.Ornaments;
             Tools.Configure(Grid, Rooms, Economy, Hand, Spells, Defences, Research, Fog, light, camera);
             Make<HandView>("Hand").Configure(Tools, Hand, Rig);
+
+            if (Log != null)
+            {
+                Logger = Make<PlayLogger>("Play log");
+                Logger.Configure(Log, Director);
+                Tools.Sold += Log.Sold;
+            }
 
             var hud = Make<GameHud>("HUD");
             hud.Configure(this);

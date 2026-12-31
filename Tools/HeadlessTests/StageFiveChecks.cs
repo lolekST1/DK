@@ -12,6 +12,7 @@ public static partial class TestHarness
         EndlessChecks();
         DailyChecks();
         AnnalsChecks();
+        PlayLogChecks();
         RecordsChecks();
         GentleChecks();
         SweetChecks();

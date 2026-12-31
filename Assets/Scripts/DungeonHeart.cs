@@ -81,6 +81,9 @@ namespace DK
             }
         }
 
+        /// <summary>Whoever struck it last.</summary>
+        public ICombatant Striker { get; private set; }
+
         /// <summary>Raised once, when the last point of health goes.</summary>
         public event Action Destroyed;
 
@@ -190,6 +193,7 @@ namespace DK
         {
             if (amount <= 0 || !IsAlive) return;
 
+            Striker = from;
             Health = Mathf.Max(Unbreakable ? 1 : 0, Health - amount);
 
             if (_battlefield != null) _battlefield.ReportHit(this, amount);
