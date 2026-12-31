@@ -210,7 +210,9 @@ buys visual depth rather than the stacked floors the original has. Not worth eit
   without `IsGuard`. Guards are hidden under fog by `Stagehand.HideUnseen`. `Fugitives` has a PlayerPrefs key of its own.
 - **Play report (stage one of `docs/PROBA.md`).** `PlayLog` listens like `Annals` and must never change a run; a check plays one with it and one
   without. `GameBootstrap` makes it, not `Dungeon`, so `Log` and `Logger` are null behind the title. A new tool or room wants a `Mark` and a line in
-  `Unused`. Nothing about the player goes in, and nothing is ever sent.
+  `Unused`. Nothing about the player goes in.
+- **Sending reports.** `Mailbox` is the only thing that sends, only after a yes, and never from `MapPlan.Gentle` or `Lang.Sweet`, because children
+  play there. Whatever the report gains must stay true to the words of `GameMenu.AskToSend`; if it cannot, ask again under a new key. The other end is `Tools/n8n`.
 - **Two languages.** Every text a player sees is written `T("English", "polski")` (`Lang.cs`) where it is
   used. Add both at once, and never keep such a text in a `static readonly` field: the language is loaded
   after those are made. Harness checks read the English one.

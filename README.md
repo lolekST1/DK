@@ -220,6 +220,7 @@ Assets/Scripts/View/  Everything seen and heard. Reads the rules above, never th
   SavePages.cs        The save slots, to fill and to load from
   ReportPage.cs       The play report, to read and to copy
   PlayLogger.cs       Tells PlayLog about frames and clicks, and keeps the last report
+  Mailbox.cs          Sends the play report to the author once the player has agreed (Assets/Plugins/WebGL/Mailbox.jslib)
   Clipboard.cs        Copies a text, or puts it up to be copied by hand (Assets/Plugins/WebGL/Clipboard.jslib)
   CampaignPages.cs    Map of the world and the page of spoils
   RecordsPages.cs     Rules of a run, today's map, the book of deeds, fame and chronicle at the end
@@ -328,7 +329,16 @@ It can be switched off on its own in the pause menu.
 For whoever wants to know where a player got lost. `PlayLog` writes down when each tool was first used, the steps of
 the guidance, raids and losses, spells of thirty seconds without a click, the gold of every minute, who broke the heart
 and how long the frames took. The end screen and the pause menu show it as plain text with a button that copies it, and the
-title screen has the one of the last run. Nothing is sent anywhere, and nothing in it is about the player.
+title screen has the one of the last run. Nothing in it is about the player.
+
+The first time the game is opened it asks whether these reports may go to the author. Until somebody says yes nothing is
+sent, and the answer can be changed on the page of the report. A report goes out when the run ends, when the tab is hidden or closed
+and when another run begins,
+under a random number that is new every time a run is started or loaded. Nothing is ever sent from the Sugar Kingdom, neither its level nor its look.
+`Tools/n8n/grimburrow-raport.json` is the n8n workflow that takes them in: it checks what came, keeps at most 300 a day
+and puts one row for each run in a data table. `node Tools/n8n/check.mjs` tests what it lets in. Served from localhost, the game
+posts to `/report` there instead.
+
 `run.ps1 -Robots 1 -Plan balanced -Minutes` prints the same report for a robot.
 
 ### Prison

@@ -56,6 +56,13 @@ public static partial class TestHarness
         var again = new RobotPlayer(Way("passive"), SaveGame.Read(SaveGame.Write(idle.Dungeon.Store())));
         var resumed = new PlayLog(again.Dungeon);
         Check(resumed.Data.Lulls.Count == 1 && resumed.Data.Real == log.Data.Real && resumed.Data.Notes.Count == log.Data.Notes.Count, "all of it is in the save");
+        Check(log.Sitting.Length == 32 && resumed.Sitting != log.Sitting, "a run gone on with is another sitting, so that neither report replaces the other");
+
+        // The Sugar Kingdom is never sent, whatever the run looks like after it is loaded.
+        Check(log.Data.Sendable && resumed.Data.Sendable, "a run logged from the start may be sent");
+        resumed.Data.Sendable = false;
+        var sealedOff = new RobotPlayer(Way("passive"), SaveGame.Read(SaveGame.Write(again.Dungeon.Store())));
+        Check(!new PlayLog(sealedOff.Dungeon).Data.Sendable, "and one from the Sugar Kingdom never is, not even after a save");
 
         // A save from before there was a log.
         var old = idle.Dungeon.Store();
@@ -65,6 +72,7 @@ public static partial class TestHarness
         var begun = new PlayLog(late.Dungeon);
         begun.Tick(0.02f, true, true);
         Check(begun.Data.From == 600f && begun.Data.Gold.Count == 1 && begun.Report("test", 1, 1).Contains("Written down from 10:00"), "an older save starts its log where it is");
+        Check(!begun.Data.Sendable, "and is not sent, for nobody knows how it was played");
 
         idle.Heart.TakeDamage(idle.Heart.MaxHealth / 2, null);
         Check(log.Data.Notes.FindAll(n => n.What == Mark.HeartDown).Count == 2, "wounds of the heart are told by the quarter");

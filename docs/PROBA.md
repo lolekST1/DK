@@ -19,7 +19,12 @@ jak gra wygląda w rękach kogoś, kto widzi ją pierwszy raz. W tym planie nie 
 ## Etap 1. Raport z partii
 
 Gra zapisuje przebieg partii i na koniec pokazuje go jako zwykły tekst z przyciskiem „Kopiuj raport”. Gracz sam wkleja go
-do wiadomości. **Nic nie wysyła się samo**, a w raporcie nie ma imienia, adresu ani niczego spoza gry.
+do wiadomości, a w raporcie nie ma imienia, adresu ani niczego spoza gry.
+
+**Wysyłka za zgodą (dodana po wydaniu etapu 1).** Przy pierwszym uruchomieniu gra pyta, czy może wysyłać raporty autorowi.
+Bez zgody nic nie wychodzi z komputera gracza, a zdanie można zmienić na stronie raportu. Raport wychodzi po końcu partii
+oraz przy schowaniu lub zamknięciu karty, więc docierają też partie przerwane w połowie. Z Cukrowej Krainy nic nie jest
+wysyłane, bo grają w niej dzieci. Raporty odbiera n8n (`Tools/n8n/grimburrow-raport.json`).
 
 **Co jest w raporcie**
 
@@ -99,7 +104,7 @@ To założenia projektowe i mogą się zmienić po pierwszych raportach.
 
 ## Czego nie robić
 
-- Automatycznego wysyłania danych. Wymagałoby serwera i zgód, a przy pięciu osobach wystarczy wklejony tekst.
+- Wysyłania czegokolwiek bez wyraźnej zgody gracza ani czegokolwiek poza raportem.
 - Zmian w zasadach Cukrowej Krainy, bo jej spokojne tempo już się sprawdziło.
 - Nowej zawartości. Pomysły graczy zapisuję na później.
 
