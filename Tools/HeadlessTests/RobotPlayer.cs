@@ -30,6 +30,18 @@ public class RobotPlayer
 
         /// <summary>Takes gold for captives as soon as there is no place for them in the garrison.</summary>
         public bool Jails;
+
+        /// <summary>Sends parties up when there is time for it and enough of them stay.</summary>
+        public bool Raids;
+
+        /// <summary>Sends the best there are, wherever and whenever the gate lets them.</summary>
+        public bool Reckless;
+
+        public Plan As(string name) => new Plan
+        {
+            Name = name, Rooms = ((RoomType, int)[])Rooms.Clone(), Topics = Topics, OpensGate = OpensGate, MinesGems = MinesGems,
+            Fortifies = Fortifies, Casts = Casts, Separates = Separates, Jails = Jails,
+        };
     }
 
     const float Step = 1f / 20f;
@@ -95,6 +107,7 @@ public class RobotPlayer
         _gemsMarked = _gems == default;
         _gateMarked = state.Map.Rival;
 
+        _dungeon.Outings.Returned += report => _lost += report.Lost.Count;
         Creatures.CreatureLeft += (_, why) =>
         {
             _reasons.TryGetValue(why, out int n);
@@ -171,6 +184,7 @@ public class RobotPlayer
         if (_dungeon.Rival != null) Feud();
         if (_plan.Fortifies) Fortify();
         if (_plan.Casts) Cast();
+        if (_plan.Raids || _plan.Reckless) GoUp();
         if (_plan.Jails && _rooms.FreeLairCount == 0 && _dungeon.Prison.Captives.Count > 0) _dungeon.Prison.Ransom(_dungeon.Prison.Captives[0].Cell);
     }
 
@@ -425,6 +439,42 @@ public class RobotPlayer
             }
     }
 
+    /// <summary>By <see cref="Risk"/>.</summary>
+    readonly int[] _trips = new int[3];
+    int _lost;
+
+    void GoUp()
+    {
+        var outings = _dungeon.Outings;
+        if (outings.WantsAnswer)
+        {
+            if (_plan.Reckless || Heroes.SecondsToRaid > outings.SecondsLeft + 5f) outings.GoOn();
+            else outings.Recall();
+        }
+
+        if (outings.Blocker != null) return;
+
+        var fit = new List<CreatureAI>();
+        foreach (var creature in Creatures.Creatures)
+            if (creature.CanSetOut && (_plan.Reckless || creature.Health * 10 >= creature.MaxHealth * 8)) fit.Add(creature);
+
+        fit.Sort((a, b) => a.Might != b.Might ? b.Might.CompareTo(a.Might) : a.Id.CompareTo(b.Id));
+        int most = Math.Min(Outings.MostInParty, _plan.Reckless ? fit.Count : Creatures.CreatureCount / 2);
+        if (most == 0) return;
+        if (fit.Count > most) fit.RemoveRange(most, fit.Count - most);
+
+        // The dearest place there is that will do.
+        foreach (var errand in new[] { Errand.Watchtower, Errand.Forge, Errand.Chapel, Errand.Convoy, Errand.Farm })
+        {
+            if (!_plan.Reckless && (OutingCatalog.RiskOf(outings.OddsOf(errand, fit)) != Risk.Easy ||
+                                    Heroes.SecondsToRaid < OutingCatalog.Get(errand).Seconds + 20f)) continue;
+            var risk = OutingCatalog.RiskOf(outings.OddsOf(errand, fit));
+            if (!outings.Send(errand, fit)) continue;
+            _trips[(int)risk]++;
+            return;
+        }
+    }
+
     string DescribeRival()
     {
         var rival = _dungeon.Rival;
@@ -451,12 +501,24 @@ public class RobotPlayer
         foreach (var reason in _reasons) parts.Add(reason.Value + " " + reason.Key);
         return $"{_plan.Name,-9} {Result,-7} {Minutes,4:0}min wave {Heroes.WavesSent,2} heart {Heart.Health,3} gold {_economy.Gold,4}/{_economy.Capacity,-4} " +
                $"floor {_loose.Total,4} mined {_economy.TotalBanked,5} slain {Heroes.Repelled,2} away {Heroes.Escaped,2} stolen {Heroes.GoldStolen,4} " +
-               $"dead {Creatures.Fallen,2} left {Creatures.Departed,2} unpaid {Creatures.MissedPayments,2} topics {_research.KnownCount} lv {levels,2} jail {_dungeon.Prison.Taken}/{_dungeon.Prison.Turned}/{_dungeon.Prison.Ransomed}/{_dungeon.Prison.Freed} | {string.Join(", ", parts)}" + DescribeRival();
+               $"dead {Creatures.Fallen,2} left {Creatures.Departed,2} unpaid {Creatures.MissedPayments,2} topics {_research.KnownCount} lv {levels,2} {(_plan.Raids || _plan.Reckless ? "trips " + string.Join("/", _trips) + " lost " + _lost + " " : "")}jail {_dungeon.Prison.Taken}/{_dungeon.Prison.Turned}/{_dungeon.Prison.Ransomed}/{_dungeon.Prison.Freed} | {string.Join(", ", parts)}" + DescribeRival();
     }
 
     // ---------------------------------------------------------------- the ways
 
-    public static List<Plan> Plans() => new List<Plan>
+    public static List<Plan> Plans()
+    {
+        var plans = Homebodies();
+        var raider = plans.Find(p => p.Name == "balanced").As("raider");
+        raider.Raids = true;
+        var daredevil = plans.Find(p => p.Name == "balanced").As("daredevil");
+        daredevil.Reckless = true;
+        plans.Add(raider);
+        plans.Add(daredevil);
+        return plans;
+    }
+
+    static List<Plan> Homebodies() => new List<Plan>
     {
         new Plan { Name = "passive", Rooms = new[] { (RoomType.Treasury, 6) } },
         new Plan

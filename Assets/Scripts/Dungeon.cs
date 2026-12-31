@@ -32,6 +32,8 @@ namespace DK
         public readonly EvilHand Hand;
         public readonly Spellbook Spells;
         public readonly Possession Possession;
+        public readonly Outings Outings;
+        public readonly Ornaments Ornaments;
 
         /// <summary>The other keeper, or null on a map without one.</summary>
         public readonly Rival Rival;
@@ -148,6 +150,9 @@ namespace DK
             Incidents = Make<Incidents>("Incidents");
             if (plan.Incidents)
                 Incidents.Configure(Grid, Rooms, Spillage, Economy, Creatures, Heroes, Research, Workshop, Defences, IsOccupied, plan.Seed, state.Incident);
+            Ornaments = new Ornaments(Grid, Rooms, Defences, state.Ornaments);
+            Outings = Make<Outings>("Outings");
+            Outings.Configure(plan, Rooms, Spillage, Creatures, Heroes, Research, Workshop, Larder, Ornaments, state.Outings);
             if (plan.Rival) Rival = new Rival(this, fresh);
             Annals = new Annals(this);
             if (fresh) return;

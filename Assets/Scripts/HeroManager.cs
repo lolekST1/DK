@@ -82,6 +82,9 @@ namespace DK
         /// <summary>The next raid, once it is close enough for word to have come. Otherwise null.</summary>
         public WavePlan NextWave => _data.HasNextWave ? _data.NextWave : null;
 
+        /// <summary>The one after it, when somebody has been up to look. Otherwise null.</summary>
+        public WavePlan WaveAfter => _data.HasWaveAfter ? _data.WaveAfter : null;
+
         /// <summary>Heroes killed inside the dungeon.</summary>
         public int Repelled { get => _data.Repelled; private set => _data.Repelled = value; }
 
@@ -223,9 +226,11 @@ namespace DK
         /// <summary>Sends one raid through the gate. Public so tests do not have to wait.</summary>
         public void Raid()
         {
-            var wave = NextWave ?? PlanWave();
-            _data.HasNextWave = false;
-            _data.NextWave = new WavePlan();
+            var wave = NextWave ?? PlanWave(WavesSent);
+            _data.HasNextWave = _data.HasWaveAfter;
+            _data.NextWave = _data.WaveAfter;
+            _data.HasWaveAfter = false;
+            _data.WaveAfter = new WavePlan();
 
             bool storm = wave.Storm || HeartExposed != null && HeartExposed();
             float pace = float.MaxValue;
@@ -249,17 +254,17 @@ namespace DK
         /// The last wave is the Marshal. He is not a bigger knight — he walks past the vault and
         /// goes for the heart — while whoever came with him keeps the garrison busy.
         /// </summary>
-        WavePlan PlanWave()
+        WavePlan PlanWave(int sent)
         {
-            if (Endless) return PlanEndless();
+            if (Endless) return PlanEndless(sent);
 
-            bool last = WavesSent >= WavesBeforeLord;
-            var plan = _planner.Plan(WavesSent + WarBehind, last && !Storms && !LordSent, Boss);
+            bool last = sent >= WavesBeforeLord;
+            var plan = _planner.Plan(sent + WarBehind, last && !Storms && !LordSent, Boss);
             plan.Storm = last && Storms;
 
             // Every other raid of a council is somebody's own.
-            if (Council && !last && WavesSent % 2 == 1 && WavesSent / 2 < Others.Length)
-                plan.Members.Insert(0, Chronicle.Recruit(Others[WavesSent / 2]));
+            if (Council && !last && sent % 2 == 1 && sent / 2 < Others.Length)
+                plan.Members.Insert(0, Chronicle.Recruit(Others[sent / 2]));
 
             return plan;
         }
@@ -269,14 +274,14 @@ namespace DK
         /// the companies there are the raids go on growing by a head for every two of them, until the dungeon
         /// holds no more. From there on only their strength grows.
         /// </summary>
-        WavePlan PlanEndless()
+        WavePlan PlanEndless(int sent)
         {
             int every = Council ? 3 : 5;
-            var plan = _planner.Plan(WavesSent, false, Boss, Mathf.Max(0, WavesSent - WavePlanner.LongestWar + 1) / 2, MaxHeroes - 1);
-            if (WavesSent % every == every - 1)
-                plan.Members.Insert(0, Chronicle.Recruit(Everybody[WavesSent / every % Everybody.Length]));
+            var plan = _planner.Plan(sent, false, Boss, Mathf.Max(0, sent - WavePlanner.LongestWar + 1) / 2, MaxHeroes - 1);
+            if (sent % every == every - 1)
+                plan.Members.Insert(0, Chronicle.Recruit(Everybody[sent / every % Everybody.Length]));
             // Past the war as it is known up there, some of them no longer come for the gold.
-            plan.Storm = WavesSent >= WavePlanner.LongestWar && WavesSent % 2 == 1;
+            plan.Storm = sent >= WavePlanner.LongestWar && sent % 2 == 1;
             return plan;
         }
 
@@ -334,8 +339,27 @@ namespace DK
 
         void Scout()
         {
-            _data.NextWave = PlanWave();
+            _data.NextWave = PlanWave(WavesSent);
             _data.HasNextWave = true;
+        }
+
+        /// <summary>
+        /// Settles who comes in the next raid and, for two, in the one after it. Returns how many
+        /// of them there are: nothing comes after a last raid that somebody leads.
+        /// </summary>
+        public int ScoutAhead(int raids)
+        {
+            if (raids <= 0 || LordSent && !Endless) return 0;
+            if (NextWave == null) Scout();
+            if (raids < 2 || NextWave.Lord) return 1;
+
+            if (WaveAfter == null)
+            {
+                _data.WaveAfter = PlanWave(WavesSent + 1);
+                _data.HasWaveAfter = true;
+            }
+
+            return 2;
         }
 
         /// <summary>Heroes who were in the dungeon before the keeper was. They do not run, but they are out of practice.</summary>

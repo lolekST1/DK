@@ -54,6 +54,10 @@ namespace DK
         public CreaturesData Creatures = new CreaturesData();
         public HeroesData Heroes = new HeroesData();
 
+        // Not in saves from before there was anywhere to go: nobody is away then, and nothing was brought back.
+        public OutingData Outings = new OutingData();
+        public OrnamentsData Ornaments = new OrnamentsData();
+
         /// <summary>The other keeper. Empty unless <see cref="MapPlan.Rival"/>.</summary>
         public RivalData Rival = new RivalData();
 
@@ -349,9 +353,10 @@ namespace DK
         public float RaidTimer;
         /// <summary>How long they have been digging at a gate that was shut on them.</summary>
         public float Digging;
-        public bool GateOpened, LordSent, LordDefeated, HasNextWave;
+        public bool GateOpened, LordSent, LordDefeated, HasNextWave, HasWaveAfter;
         public int Repelled, Escaped, GoldStolen, GoldRecovered, WavesSent;
         public WavePlan NextWave = new WavePlan();
+        public WavePlan WaveAfter = new WavePlan();
         public ChronicleData Chronicle = new ChronicleData();
     }
 

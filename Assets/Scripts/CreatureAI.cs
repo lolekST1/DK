@@ -19,6 +19,12 @@ namespace DK
 
         /// <summary>The player is in there, see <see cref="Possession"/>.</summary>
         Possessed,
+
+        /// <summary>On its way to the hero gate, see <see cref="Outings"/>.</summary>
+        SettingOut,
+
+        /// <summary>Up there. On the books and nowhere on the map.</summary>
+        Away,
     }
 
     /// <summary>
@@ -124,6 +130,12 @@ namespace DK
 
         public int Id => _data.Id;
 
+        /// <summary>The figures of its kind, before anything it has learnt.</summary>
+        public CreatureCatalog.Entry Stats => _stats;
+
+        /// <summary>What it is worth in a fight as it stands, wounds and all.</summary>
+        public float Might => Mathf.Sqrt(Health * Damage / _stats.AttackInterval);
+
         CreatureData _data = new CreatureData();
 
         /// <summary>The rules of the map it lives on. Set before <see cref="Configure"/>.</summary>
@@ -168,7 +180,7 @@ namespace DK
             }
 
             if (_rooms != null) _rooms.RegisterWorker(Id, this, _data.Home);
-            if (_battlefield != null && !IsHeld && !IsResting) _battlefield.Register(this);
+            if (_battlefield != null && !IsHeld && !IsResting && !IsAway) _battlefield.Register(this);
         }
 
         void Arrive(Vector2Int spawnCell, Soul soul)
@@ -251,7 +263,7 @@ namespace DK
             // A dead creature stops on the spot, the way HeroAI does. The manager clears it
             // out on its next pass, and Unity's Destroy only takes effect at the end of the
             // frame — without this it keeps swinging from beyond the grave in between.
-            if (!IsAlive || State == CreatureState.Held) return;
+            if (!IsAlive || State == CreatureState.Held || IsAway) return;
 
             float dt = Time.deltaTime;
             if (IsResting && _battlefield != null && _battlefield.IsPresent(this)) GoToRest();
@@ -292,6 +304,9 @@ namespace DK
                     break;
                 case CreatureState.Possessed:
                     _data.SwingTimer -= dt;
+                    break;
+                case CreatureState.SettingOut:
+                    TickSettingOut(dt);
                     break;
             }
         }
@@ -356,7 +371,7 @@ namespace DK
         public bool TakeBribe()
         {
             const float Tempted = 0.25f;
-            if (!IsAlive || Sheltered || State == CreatureState.Leaving) return false;
+            if (!IsAlive || Sheltered || IsAway || State == CreatureState.Leaving) return false;
             if (MissedPaydays == 0 && Anger < Tempted && (Soul == null || Soul.Trait != Trait.Greedy)) return false;
 
             BeginLeaving();
@@ -620,7 +635,7 @@ namespace DK
         /// </summary>
         public void Rally(Vector2Int cell)
         {
-            if (!IsAlive || IsResting || State == CreatureState.Leaving || State == CreatureState.Held || State == CreatureState.Possessed) return;
+            if (!IsAlive || IsResting || IsAway || State == CreatureState.Leaving || State == CreatureState.Held || State == CreatureState.Possessed) return;
             if (State == CreatureState.Fighting && _enemy != null && _enemy.IsAlive && CanHit(_enemy)) return;
             if (!_walker.SetPath(cell)) return;
 
@@ -822,7 +837,7 @@ namespace DK
         public bool IsHeld => State == CreatureState.Held;
 
         /// <summary>One that has given up and is walking out cannot be talked round by force.</summary>
-        public bool CanBeGrabbed => Side == Side.Dungeon && IsAlive && !IsResting && !HasLeft && State != CreatureState.Leaving && State != CreatureState.Possessed && !IsHeld;
+        public bool CanBeGrabbed => Side == Side.Dungeon && IsAlive && !IsResting && !HasLeft && State != CreatureState.Leaving && State != CreatureState.Possessed && !IsHeld && !IsAway;
 
         /// <summary>
         /// Lifts it off the floor. It comes off the battlefield too, so a hero mid-swing loses
@@ -858,12 +873,69 @@ namespace DK
         /// <summary>Hurries it along, at the cost of a little blood and a little goodwill.</summary>
         public void Slap()
         {
-            if (!IsAlive || IsHeld || IsResting) return;
+            if (!IsAlive || IsHeld || IsResting || IsAway) return;
 
             _data.Hustle = SlapSeconds;
             if (!Sheltered) Health = Mathf.Max(1, Health - Mathf.Max(1, MaxHealth / 20));
             Annoy(0.04f);
             if (State == CreatureState.Sleeping) State = CreatureState.Idle;
+        }
+
+        // ---------------------------------------------------------------- up there
+
+        public bool IsAway => State == CreatureState.Away;
+
+        /// <summary>Anybody the hand could lift can be sent, as long as it is not busy fighting.</summary>
+        public bool CanSetOut => CanBeGrabbed && State != CreatureState.SettingOut && State != CreatureState.Fighting;
+
+        public bool SetOut(Vector2Int gate)
+        {
+            if (!CanSetOut || !_walker.SetPath(gate)) return false;
+
+            LeaveWork();
+            _data.Seat = gate;
+            State = CreatureState.SettingOut;
+            return true;
+        }
+
+        void TickSettingOut(float dt)
+        {
+            if (Walk(dt)) return;
+
+            // The roof came down in front of it.
+            if (CurrentCell != _data.Seat)
+            {
+                Rethink();
+                return;
+            }
+
+            _enemy = null;
+            _walker.Stop();
+            if (_battlefield != null) _battlefield.Unregister(this);
+            State = CreatureState.Away;
+        }
+
+        /// <summary>Not going after all.</summary>
+        public void StandDown()
+        {
+            if (State == CreatureState.SettingOut) Rethink();
+        }
+
+        /// <summary>Home again, with whatever it got up there. Wounds alone never kill it.</summary>
+        public void ComeBack(Vector2Int cell, int wounds)
+        {
+            if (!IsAway) return;
+
+            transform.position = _grid.CellToWorld(cell);
+            Health = Mathf.Max(1, Health - wounds);
+            Rethink();
+            if (_battlefield != null) _battlefield.Register(this);
+        }
+
+        /// <summary>It stayed up there. The manager strikes it off like anybody else who fell.</summary>
+        public void Perish()
+        {
+            if (IsAway) Health = 0;
         }
 
         // ---------------------------------------------------------------- the player inside
@@ -922,7 +994,7 @@ namespace DK
         /// <summary>Closes wounds outside a lair. Returns how many points actually went in.</summary>
         public int Heal(int amount)
         {
-            if (!IsAlive || amount <= 0) return 0;
+            if (!IsAlive || IsAway || amount <= 0) return 0;
 
             int before = Health;
             Health = Mathf.Min(MaxHealth, Health + amount);
