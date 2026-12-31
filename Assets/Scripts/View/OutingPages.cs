@@ -14,7 +14,7 @@ namespace DK
     /// </summary>
     public class OutingPages : MonoBehaviour
     {
-        const float Width = 1240f, Tall = 800f, CardWide = 384f, FaceWide = 190f, FaceTall = 124f, NoteWide = 430f;
+        const float Width = 1240f, Tall = 846f, CardWide = 384f, FaceWide = 190f, FaceTall = 124f, NoteWide = 430f;
         const int FacesInRow = 6;
 
         static readonly Color Picked = new Color(2.1f, 1.45f, 0.75f);
@@ -42,7 +42,7 @@ namespace DK
 
         UiButton _open, _send;
         RectTransform _window, _note, _shelf;
-        TextMeshProUGUI _line, _clock;
+        TextMeshProUGUI _line, _clock, _news;
         readonly List<Card> _cards = new List<Card>();
         readonly List<Face> _faces = new List<Face>();
         readonly List<CreatureAI> _party = new List<CreatureAI>();
@@ -65,6 +65,7 @@ namespace DK
             _outings.SetOff += () => hud.Say(T("The party is on its way up: ", "Drużyna rusza na górę. Cel: ") + OutingCatalog.NameOf(_outings.Where), UiKit.Gold, Gate);
             _outings.CalledOff += () => hud.Say(T("Somebody is coming in, so the party has turned back", "Ktoś właśnie wchodzi do lochu, więc drużyna zawróciła"), UiKit.Blood, Gate);
             _outings.Returned += Report;
+            _outings.Turned += who => hud.Say(T(who.Name + " has gone over to the other side and will come with a raid", "Na górze przekabacili jednego z Twoich: " + who.Name + " wróci tu z najazdem"), UiKit.Blood, Gate);
             _ornaments.Changed += BuildShelf;
             game.Tools.ToolChanged += _ => LightShelf();
             game.Director.Ended += _ =>
@@ -134,6 +135,7 @@ namespace DK
             _window = null;
             _send = null;
             _line = null;
+            _news = null;
             _cards.Clear();
             _faces.Clear();
             GameClock.Stopped = _game.Rig.Locked = _game.Director.Finished;
@@ -153,14 +155,15 @@ namespace DK
                     Refresh();
                 });
                 UiKit.Label(UiKit.Rect(rect, "Name", topLeft, new Vector2(20f, -12f), new Vector2(CardWide - 40f, 42f)), entry.Name, 31f, UiKit.Gold, TextAlignmentOptions.Left, true);
-                UiKit.Label(UiKit.Rect(rect, "Blurb", topLeft, new Vector2(20f, -56f), new Vector2(CardWide - 40f, 78f)), entry.Blurb + ".", 21f, UiKit.Bone, TextAlignmentOptions.TopLeft);
+                UiKit.Label(UiKit.Rect(rect, "Blurb", topLeft, new Vector2(20f, -56f), new Vector2(CardWide - 40f, 78f)), BlurbOf(errand), 21f, UiKit.Bone, TextAlignmentOptions.TopLeft);
                 UiKit.Label(UiKit.Rect(rect, "Prize", topLeft, new Vector2(20f, -138f), new Vector2(CardWide - 40f, 56f)),
                             T("Brings: ", "Łup: ") + entry.Prize + T(". ", ". ") + entry.Advice + ".", 21f, UiKit.Ash, TextAlignmentOptions.TopLeft);
                 var state = UiKit.Label(UiKit.Rect(rect, "State", topLeft, new Vector2(20f, -212f), new Vector2(CardWide - 40f, 34f)), "", 23f, UiKit.Bone);
                 _cards.Add(new Card { Errand = errand, Button = button, State = state });
             }
 
-            UiKit.Label(UiKit.Rect(panel, "Who", topLeft, new Vector2(32f, -354f), new Vector2(Width - 64f, 36f)),
+            _news = Small(UiKit.Label(UiKit.Rect(panel, "News", topLeft, new Vector2(32f, -352f), new Vector2(Width - 64f, 34f)), "", 22f, UiKit.Ash));
+            UiKit.Label(UiKit.Rect(panel, "Who", topLeft, new Vector2(32f, -396f), new Vector2(Width - 64f, 36f)),
                         T($"Who is to go? {Outings.MostInParty} at most, and nobody guards your heart in the meantime.", $"Kto ma iść? Najwyżej {Outings.MostInParty}, a kto wyruszy, ten w tym czasie nie broni serca."), 25f, UiKit.Bone);
 
             var creatures = _game.Creatures.Creatures;
@@ -168,7 +171,7 @@ namespace DK
             float scale = 1f;
             while (Mathf.CeilToInt(creatures.Count / (float)(int)(FacesInRow / scale)) * (FaceTall + 8f) * scale > 304f) scale *= 0.95f;
             int inRow = (int)(FacesInRow / scale);
-            var crew = UiKit.Rect(panel, "Crew", topLeft, new Vector2(28f, -396f), Vector2.zero);
+            var crew = UiKit.Rect(panel, "Crew", topLeft, new Vector2(28f, -438f), Vector2.zero);
             crew.localScale = new Vector3(scale, scale, 1f);
             for (int i = 0; i < creatures.Count; i++)
             {
@@ -195,12 +198,14 @@ namespace DK
             var text = new StringBuilder(Name(_outings.Where)).Append("\n\n");
             foreach (var creature in _game.Creatures.Creatures)
                 if (Contains(_outings.Party, creature.Id)) text.Append(creature.Soul.Name).Append(", ").Append(creature.KindName).Append('\n');
+            bool halves = _outings.HalfWay && _outings.Where != Errand.Rescue;
             text.Append('\n').Append(
                 _outings.Phase == OutingPhase.Leaving ? T("They are still on their way to the gate.", "Drużyna idzie jeszcze do bramy.")
                 : _outings.Phase == OutingPhase.Returning ? T("They have been called back and are on their way home.", "Drużyna została odwołana i wraca już do domu.")
+                : _outings.Where == Errand.Rescue ? T("Called back now, they would leave the prisoner behind.", "Odwołana teraz drużyna zostawi jeńca na górze.")
                 : _outings.HalfWay || _game.Plan.Gentle ? T("They have what they came for in sight.", "Drużyna ma już swój cel w zasięgu ręki.")
                 : T("Called back before they are half way, they would come home with nothing.", "Drużyna nie dotarła jeszcze do połowy drogi, więc odwołana teraz wróci z pustymi rękami."));
-            if (_outings.HalfWay && !_game.Plan.Gentle && _outings.Phase != OutingPhase.Returning) text.Append(' ').Append(T("Called back now, they would bring half of it.", "Odwołana teraz przyniesie połowę łupu."));
+            if (halves && !_game.Plan.Gentle && _outings.Phase != OutingPhase.Returning) text.Append(' ').Append(T("Called back now, they would bring half of it.", "Odwołana teraz przyniesie połowę łupu."));
             UiKit.Label(UiKit.Rect(panel, "Journey", middle, new Vector2(0f, 10f), new Vector2(Width - 200f, Tall - 260f)), text.ToString(), 29f, UiKit.Bone, TextAlignmentOptions.Center);
 
             if (_outings.Phase == OutingPhase.Returning) return;
@@ -231,11 +236,13 @@ namespace DK
             foreach (var card in _cards)
             {
                 bool spent = _outings.IsSpent(card.Errand);
+                int ruined = _outings.RaidsToRebuild(card.Errand);
                 card.Button.Tint = spent ? Dim : card.Errand == _where ? Picked : Color.white;
                 float seconds = OutingCatalog.Get(card.Errand).Seconds;
                 var risk = OutingCatalog.RiskOf(_outings.OddsOf(card.Errand, _party));
                 bool rated = !spent && !gentle && _party.Count > 0;
-                card.State.text = spent ? T("Nothing left there until the next raid", "Nic tam nie ma do następnego najazdu")
+                card.State.text = ruined > 0 ? T("In ruins. Raids until it stands again: ", "W ruinie. Najazdy do odbudowy: ") + ruined
+                    : spent ? T("Nothing left there until the next raid", "Nic tam nie ma do następnego najazdu")
                     : T("Back in ", "Powrót po ") + seconds + " s" + (rated ? ",  " + OutingCatalog.NameOf(risk) : "");
                 card.State.color = rated ? ColourOf(risk) : UiKit.Ash;
             }
@@ -248,6 +255,10 @@ namespace DK
                     : gentle ? T("wants to go", "chętnie pójdzie") : face.Who.Health + "/" + face.Who.MaxHealth + T(" health", " zdrowia");
             }
 
+            // In a child's world nothing is robbed, so there is nothing to answer for.
+            _news.text = gentle || _where == null ? "" : _where == Errand.Rescue
+                ? T("Whoever is not got out in time changes sides and comes back with a raid.", "Kogo nie odbijesz na czas, ten przejdzie na stronę ludzi i wróci tu z najazdem.") : Surroundings.NewsOf(_where.Value);
+
             string why = null;
             bool ready = _where is Errand where ? _outings.CanSend(where, _party, out why) : false;
             if (_where == null) why = _outings.Blocker ?? T("there is nowhere left to go until the next raid", "do następnego najazdu nie ma już dokąd iść");
@@ -255,6 +266,14 @@ namespace DK
             _line.text = ready ? gentle ? T("Off they go! Everybody comes back, and with a present.", "Można ruszać! Wrócą wszyscy, i to z prezentem.") : Forecast(_where.Value)
                                : char.ToUpper(why[0]) + why.Substring(1) + ".";
             _line.color = ready ? gentle ? Leaf : ColourOf(OutingCatalog.RiskOf(_outings.OddsOf(_where.Value, _party))) : UiKit.Bone;
+        }
+
+        string BlurbOf(Errand errand)
+        {
+            string text = OutingCatalog.Get(errand).Blurb + ".";
+            if (errand == Errand.Rescue)
+                return _outings.Captive.Soul.Name + ". " + text + " " + T("Raids left: ", "Zostało najazdów: ") + _outings.RaidsToRescue + ".";
+            return _outings.IsRebuilt(errand) ? T("Rebuilt, and better guarded than before. ", "Odbudowane i lepiej strzeżone niż dotąd. ") + text : text;
         }
 
         string Forecast(Errand where)
@@ -348,13 +367,17 @@ namespace DK
             if (report.Scroll) loot.Add(T("a scroll for the library", "zwój dla biblioteki"));
             if (report.Raids > 1) loot.Add(T("news of the next two raids", "wieści o dwóch następnych najazdach"));
             else if (report.Raids > 0) loot.Add(T("news of the next raid", "wieści o najbliższym najeździe"));
-            text.Append(loot.Count > 0 ? T("They have brought: ", "Drużyna przyniosła: ") + string.Join(", ", loot) + "."
+            text.Append(report.Rescued != null ? T("Out of the cell and home again: ", "Z niewoli wraca do domu: ") + report.Rescued + "."
+                : loot.Count > 0 ? T("They have brought: ", "Drużyna przyniosła: ") + string.Join(", ", loot) + "."
                 : report.Recalled ? T("They turned back too early to bring anything.", "Drużyna zawróciła za wcześnie, żeby cokolwiek przynieść.") : T("They were beaten off and have brought nothing.", "Drużyna została odparta i nic nie przyniosła."));
             if (report.Gold > 0) text.Append(' ').Append(T("The gold is on the floor by the gate.", "Złoto leży na podłodze przy bramie."));
+            if (report.Ruined) text.Append(' ').Append(Surroundings.NewsOf(report.Where));
+            if (report.Taken != null)
+                text.Append("\n<color=#db291a>").Append(T("Taken prisoner: ", "W niewoli: ")).Append(report.Taken).Append(T($". You have {_outings.RaidsToRescue} raids to get your creature out.", $". Kto nie zostanie odbity na czas, przejdzie na stronę ludzi. Zostało najazdów: {_outings.RaidsToRescue}.")).Append("</color>");
             if (report.Lost.Count > 0) text.Append("\n<color=#db291a>").Append(T("Did not come back: ", "Nie wrócili: ")).Append(string.Join(", ", report.Lost)).Append(".</color>");
             else if (report.Wounded > 0) text.Append('\n').Append(T("Wounded: ", "Ranni: ")).Append(report.Wounded).Append('.');
 
-            string title = report.Home == 0 ? T("Nobody came back", "Nikt nie wrócił") : loot.Count > 0 ? T("Home again", "Powrót z wyprawy") : T("Empty-handed", "Z pustymi rękami");
+            string title = report.Home == 0 ? T("Nobody came back", "Nikt nie wrócił") : loot.Count > 0 || report.Rescued != null ? T("Home again", "Powrót z wyprawy") : T("Empty-handed", "Z pustymi rękami");
             if (!report.HasOrnament)
             {
                 Note(title, text.ToString(), 0f, (T("Good", "Dobrze"), DropNote));

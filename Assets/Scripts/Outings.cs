@@ -133,6 +133,7 @@ namespace DK
         public int RaidsToRescue => Mathf.Max(0, _data.CaptiveUntil - _heroes.WavesSent);
 
         /// <summary>How many raids are left before a robbed place stands again, or 0.</summary>
+        public bool IsRebuilt(Errand errand) => RaidsToRebuild(errand) == 0 && _heroes.Around.GuardFactor(errand) > 1f;
         public int RaidsToRebuild(Errand errand) => _heroes.Around.RaidsLeft(errand, _heroes.WavesSent);
 
         /// <summary>Waiting for an answer, and nothing more pressing going on.</summary>

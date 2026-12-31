@@ -207,7 +207,7 @@ namespace DK
             _sound.Play(steel ? Sfx.Clash : Sfx.Thud, at, 0.75f);
         }
 
-        ActorView Embody(HeroAI hero) => ActorView.Create(hero, Models.Of(hero.Kind), transform, _fx, Color.clear);
+        ActorView Embody(HeroAI hero) => ActorView.Create(hero, Models.Of(hero.Record), transform, _fx, Color.clear);
 
         ActorView Embody(CreatureAI creature) => ActorView.Create(creature, Models.Of(creature.Kind, creature.Was), transform, _fx,
             creature.Side == Side.Rival ? RoomView.ForeignTint : creature.Kind == CreatureKind.Turncoat ? new Color(1.3f, 0.16f, 0.12f, 0.38f) : Color.clear);
@@ -236,7 +236,7 @@ namespace DK
             body.transform.SetPositionAndRotation(At(captive.Cell.x, captive.Cell.y), Quaternion.Euler(0f, 180f, 0f));
             body.Captive = captive;
             _captives[captive] = body;
-            ActorView.Create(body, Models.Of(captive.Who.Kind), transform, _fx, Lang.Sweet ? Color.clear : new Color(0.35f, 0.36f, 0.45f, 0.35f));
+            ActorView.Create(body, Models.Of(captive.Who), transform, _fx, Lang.Sweet ? Color.clear : new Color(0.35f, 0.36f, 0.45f, 0.35f));
 
             var cage = body.gameObject;
             cage.AddComponent<MeshFilter>().sharedMesh = Models.Cage;
