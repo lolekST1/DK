@@ -246,7 +246,7 @@ namespace DK
 
             return data.Upgrades.TrueForAll(Known) && data.Spoils.Upgrades.TrueForAll(Known) &&
                    (!data.HasSpoils || data.Spoils.Upgrades.Count > 0) &&
-                   Lives(data.Companion) && data.Spoils.Creatures.TrueForAll(Lives) && data.Veterans.TrueForAll(v => Known(v.Kind));
+                   Lives(data.Companion) && data.Spoils.Creatures.TrueForAll(Lives) && data.Veterans.TrueForAll(v => Known(v.Kind) && Known(v.Past));
         }
 
         public static Campaign Load() => Read(PlayerPrefs.GetString(Key, ""));

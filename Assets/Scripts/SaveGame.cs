@@ -163,12 +163,17 @@ namespace DK
             bool Lives(CreatureData c) => Walks(c) && Known(c.Kind) && Known(c.Was) && Known(c.State) && Known(c.Job) &&
                                           Inside(c.Seat) && Inside(c.Meal) && Inside(c.Home);
             if (!state.Creatures.All.TrueForAll(Lives) || !map.Company.TrueForAll(c => Known(c.Was))) return false;
-            if (!state.Prison.Captives.TrueForAll(c => Known(c.Who.Kind) && Inside(c.Cell))) return false;
-            if (!state.Heroes.NextWave.Members.TrueForAll(m => Known(m.Kind)) || !state.Heroes.WaveAfter.Members.TrueForAll(m => Known(m.Kind)) || !state.Heroes.Chronicle.Waiting.TrueForAll(m => Known(m.Kind))) return false;
+            bool Comes(HeroRecord m) => Known(m.Kind) && Known(m.Past);
+            if (!state.Prison.Captives.TrueForAll(c => Comes(c.Who) && Inside(c.Cell))) return false;
+            if (!state.Heroes.NextWave.Members.TrueForAll(Comes) || !state.Heroes.WaveAfter.Members.TrueForAll(Comes) || !state.Heroes.Chronicle.Waiting.TrueForAll(Comes)) return false;
+            if (!state.Heroes.NextWave.Twists.TrueForAll(Known) || !state.Heroes.WaveAfter.Twists.TrueForAll(Known)) return false;
             var trip = state.Outings;
             if (!Known(trip.Phase) || trip.Phase != OutingPhase.None && !map.Outings || !Known(trip.Where) || !trip.Offers.TrueForAll(Known) || !trip.Spent.TrueForAll(Known)) return false;
-            // Somebody away whom nobody is waiting for would never come home. The dead are about to be struck off anyway.
-            if (!state.Creatures.All.TrueForAll(c => c.Health <= 0 || c.State != CreatureState.Away && c.State != CreatureState.SettingOut || trip.Phase != OutingPhase.None && trip.Party.Contains(c.Id))) return false;
+            if (trip.Sites.Length != OutingCatalog.All.Length || !Known(trip.Captive.Kind) || trip.Captive.Level < 0 || trip.Captive.Level > CreatureCatalog.MaxLevel) return false;
+            // Nobody can be got out of an empty cell.
+            if (!trip.HasCaptive && (trip.Offers.Contains(Errand.Rescue) || trip.Phase != OutingPhase.None && trip.Where == Errand.Rescue)) return false;
+            // Somebody away whom nobody is waiting for would never come home. Whoever is dead or taken is about to be struck off anyway.
+            if (!state.Creatures.All.TrueForAll(c => c.Health <= 0 || c.HasLeft || c.State != CreatureState.Away && c.State != CreatureState.SettingOut || trip.Phase != OutingPhase.None && trip.Party.Contains(c.Id))) return false;
             if (state.Ornaments.Stock.Length != OutingCatalog.Ornaments.Length || !Array.TrueForAll(state.Ornaments.Stock, n => n >= 0) ||
                 !state.Ornaments.Pieces.TrueForAll(p => Known(p.Kind) && Inside(p.Cell))) return false;
             if (map.Rival)
@@ -183,7 +188,7 @@ namespace DK
                 if (!rival.Crew.TrueForAll(d => Walks(d) && Known(d.State) && Inside(d.Target)) || !rival.Creatures.All.TrueForAll(Lives)) return false;
             }
 
-            return state.Heroes.All.TrueForAll(h => Walks(h) && Known(h.Kind) && Known(h.State) && Inside(h.Gate) && Inside(h.Goal));
+            return state.Heroes.All.TrueForAll(h => Walks(h) && Known(h.Kind) && Comes(h.Record) && Known(h.State) && Inside(h.Gate) && Inside(h.Goal));
         }
     }
 }

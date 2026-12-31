@@ -424,7 +424,7 @@ public static partial class TestHarness
     /// of playing where they lost: pwsh -File Tools/HeadlessTests/run.ps1 -Campaign 0 (or 1, for
     /// the other side of every fork). Takes a minute or two.
     /// </summary>
-    public static int PlayCampaign(int side)
+    public static int PlayCampaign(int side, bool trips)
     {
         var ways = new[] { "sentry", "barracks", "scholar", "drill", "horde", "balanced", "sorcerer" };
         var campaign = new Campaign(Difficulty.Keeper, 1000 + side);
@@ -436,7 +436,9 @@ public static partial class TestHarness
             foreach (var way in ways)
             {
                 var state = campaign.Enter(land);
-                var robot = new RobotPlayer(Way(way), state);
+                var plan = Way(way);
+                plan.Raids = trips;
+                var robot = new RobotPlayer(plan, state);
                 robot.Play(45f);
                 Console.WriteLine($"{land}: " + robot.Describe());
                 if (!campaign.Conclude(robot.Dungeon.Store())) continue;

@@ -938,6 +938,15 @@ namespace DK
             if (IsAway) Health = 0;
         }
 
+        /// <summary>Alive, and in somebody else's cell up there. Off the books like anybody else who left.</summary>
+        public void FallCaptive()
+        {
+            if (!IsAway) return;
+
+            LeaveReason = T("taken prisoner", "niewola");
+            HasLeft = true;
+        }
+
         // ---------------------------------------------------------------- the player inside
 
         public void Possess()

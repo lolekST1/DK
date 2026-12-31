@@ -15,7 +15,8 @@ public static partial class TestHarness
         OutingSaveChecks();
         OutingGentleChecks();
         OrnamentChecks();
-        OutingBalanceChecks();
+        SurroundingChecks();
+        MercilessOutingChecks();
         Console.WriteLine(_failures == 0 ? "All checks of the outings passed." : $"{_failures} check(s) of the outings FAILED.");
         return _failures == 0 ? 0 : 1;
     }
@@ -48,7 +49,6 @@ public static partial class TestHarness
         foreach (var kind in MapCatalog.All)
             Check(NewDungeon(kind).Outings.Allowed == (kind != MapKind.Thrones), $"{kind}: there is a way up unless there is a rival");
         Check(!MapCatalog.Daily(20000).Outings, "nor on the map of the day");
-        Check(!new Campaign(Difficulty.Keeper, 5).Enter(Lands.OnStep(0)[0]).Map.Outings, "nor in the campaign");
 
         for (int seed = 1; seed <= 20; seed++)
         {
@@ -145,7 +145,7 @@ public static partial class TestHarness
 
     static void OutingRiskChecks()
     {
-        int home = 0, lost = 0, won = 0;
+        int home = 0, lost = 0, won = 0, taken = 0;
         for (int seed = 1; seed <= 12; seed++)
         {
             var robot = Camp(1, CreatureKind.Fly, Difficulty.Keeper, seed);
@@ -157,7 +157,7 @@ public static partial class TestHarness
             outings.Returned += r =>
             {
                 report = r;
-                if (r.Lost.Count == 0) return;
+                if (r.Home > 0) return;
 
                 // The moment between the news and the books: a save made in it has to load.
                 var saved = SaveGame.Read(SaveGame.Write(robot.Dungeon.Store()));
@@ -172,12 +172,13 @@ public static partial class TestHarness
             Until(robot, () => report != null, 280f, "and it is over one way or another");
             home += report.Home;
             lost += report.Lost.Count;
+            if (report.Taken != null) taken++;
             if (report.Share > 0f) won++;
             RunFor(robot, 0.2f);
             Check(robot.Creatures.CreatureCount == report.Home && robot.Creatures.Fallen == report.Lost.Count, "whoever stayed up there is off the books");
         }
 
-        Check(home + lost == 12 && lost > 1 && won < 6, $"mad outings cost lives ({lost} of 12 lost, {won} worked out)");
+        Check(home + lost + taken == 12 && lost + taken > 1 && taken > 0 && won < 6, $"mad outings cost lives ({lost} of 12 lost, {taken} taken, {won} worked out)");
 
         var camp = Camp(5);
         var grudges = camp.Heroes.Chronicle.Waiting;
@@ -340,6 +341,13 @@ public static partial class TestHarness
         Check(ornaments.Place(Ornament.Statue, last) && ornaments.Take(last) && !ornaments.Take(last) && ornaments.InStock(Ornament.Statue) == 2, "it can be picked up again");
     }
 
+    public static int OutingBalance()
+    {
+        OutingBalanceChecks();
+        Console.WriteLine(_failures == 0 ? "All checks of what outings are worth passed." : $"{_failures} check(s) of what outings are worth FAILED.");
+        return _failures == 0 ? 0 : 1;
+    }
+
     /// <summary>
     /// Outings are a way to play and not the way to play: somebody who goes when there is time
     /// does as well as somebody who stays at home, and somebody who always goes buries several
@@ -347,28 +355,32 @@ public static partial class TestHarness
     /// </summary>
     static void OutingBalanceChecks()
     {
-        (int won, int dead) Play(string name, Difficulty difficulty, params int[] seeds)
-        {
-            int won = 0, dead = 0;
-            foreach (int seed in seeds)
-            {
-                var robot = new RobotPlayer(Way(name), new GameState(MapCatalog.Make(MapKind.Hollow, difficulty, seed)));
-                robot.Play();
-                Console.WriteLine("    " + robot.Describe());
-                if (robot.Result == Outcome.Won) won++;
-                dead += robot.Creatures.Fallen;
-            }
+        var stays = PlayAll("balanced", Difficulty.Keeper, 101, 202);
+        var sensible = PlayAll("raider", Difficulty.Keeper, 101, 202);
+        var reckless = PlayAll("daredevil", Difficulty.Keeper, 101, 202);
+        Check(sensible.won >= stays.won, $"going up when there is time costs no wins ({sensible.won} against {stays.won} of 2)");
+        Check(reckless.dead > 3 * Math.Max(3, sensible.dead), $"always being up there costs the garrison ({reckless.dead} dead or taken against {sensible.dead})");
+    }
 
-            return (won, dead);
+    /// <summary>The other half of it, which runs beside the first.</summary>
+    static void MercilessOutingChecks()
+    {
+        int held = PlayAll("balanced", Difficulty.Overlord, 202, 303).won, bare = PlayAll("daredevil", Difficulty.Overlord, 202, 303).won;
+        Check(bare < held, $"and on the top difficulty the heart as well ({bare} against {held} of 2)");
+    }
+
+    static (int won, int dead) PlayAll(string name, Difficulty difficulty, params int[] seeds)
+    {
+        int won = 0, dead = 0;
+        foreach (int seed in seeds)
+        {
+            var robot = new RobotPlayer(Way(name), new GameState(MapCatalog.Make(MapKind.Hollow, difficulty, seed)));
+            robot.Play();
+            Console.WriteLine("    " + robot.Describe());
+            if (robot.Result == Outcome.Won) won++;
+            dead += robot.Creatures.Fallen + robot.Taken;
         }
 
-        var stays = Play("balanced", Difficulty.Keeper, 101, 202);
-        var sensible = Play("raider", Difficulty.Keeper, 101, 202);
-        var reckless = Play("daredevil", Difficulty.Keeper, 101, 202);
-        Check(sensible.won >= stays.won, $"going up when there is time costs no wins ({sensible.won} against {stays.won} of 2)");
-        Check(reckless.dead > 3 * Math.Max(3, sensible.dead), $"always being up there costs the garrison ({reckless.dead} dead against {sensible.dead})");
-
-        int held = Play("balanced", Difficulty.Overlord, 202, 303).won, bare = Play("daredevil", Difficulty.Overlord, 202, 303).won;
-        Check(bare < held, $"and on the top difficulty the heart as well ({bare} against {held} of 2)");
+        return (won, dead);
     }
 }

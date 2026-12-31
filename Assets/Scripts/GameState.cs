@@ -334,6 +334,9 @@ namespace DK
         public Vector2Int Gate, Goal;
         public float Pace = 1000f, Prayer, SwingTimer, DecisionCooldown;
 
+        /// <summary>How much of its usual load it can carry.</summary>
+        public float Sack = 1f;
+
         /// <summary>No way out, so it goes for the heart instead.</summary>
         public bool Cornered;
 

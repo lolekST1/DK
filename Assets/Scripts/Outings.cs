@@ -44,6 +44,14 @@ namespace DK
         /// <summary>Past the half of it, so there is something to bring back.</summary>
         public bool HalfWay;
         public bool Recalled;
+
+        /// <summary>By <see cref="Errand"/>, without the last. See <see cref="Surroundings"/>.</summary>
+        public SiteData[] Sites = { new SiteData(), new SiteData(), new SiteData(), new SiteData(), new SiteData() };
+
+        /// <summary>Who is held up there, and the first raid it would come back with on the other side.</summary>
+        public bool HasCaptive;
+        public Follower Captive = new Follower();
+        public int CaptiveUntil;
     }
 
     /// <summary>What came of an outing, for whoever tells the player.</summary>
@@ -62,6 +70,12 @@ namespace DK
 
         /// <summary>Names of those who did not come back.</summary>
         public List<string> Lost = new List<string>();
+
+        /// <summary>Who was taken alive, and who was got out again. Null for nobody.</summary>
+        public string Taken, Rescued;
+
+        /// <summary>Whether the place lies in ruins now.</summary>
+        public bool Ruined;
     }
 
     /// <summary>
@@ -73,6 +87,9 @@ namespace DK
     {
         public const int MostInParty = 5;
         public const int Places = 3;
+
+        /// <summary>How many raids are sent before somebody held up there changes sides.</summary>
+        public const int RaidsToTurn = 3;
 
         /// <summary>The way home for a party called back.</summary>
         public const float SecondsHome = 15f;
@@ -111,6 +128,13 @@ namespace DK
         public IReadOnlyList<int> Party => _data.Party;
         public bool IsSpent(Errand errand) => _data.Spent.Contains(errand);
 
+        /// <summary>Which of the creatures is held up there, or null, and how many raids are left to get it out.</summary>
+        public Follower Captive => _data.HasCaptive ? _data.Captive : null;
+        public int RaidsToRescue => Mathf.Max(0, _data.CaptiveUntil - _heroes.WavesSent);
+
+        /// <summary>How many raids are left before a robbed place stands again, or 0.</summary>
+        public int RaidsToRebuild(Errand errand) => _heroes.Around.RaidsLeft(errand, _heroes.WavesSent);
+
         /// <summary>Waiting for an answer, and nothing more pressing going on.</summary>
         public bool WantsAnswer => Phase == OutingPhase.Asking && _heroes.HeroCount == 0;
 
@@ -135,6 +159,9 @@ namespace DK
         public event Action Asked;
         public event Action<OutingReport> Returned;
 
+        /// <summary>Nobody came for the one in the cell, so it comes back with a raid.</summary>
+        public event Action<HeroRecord> Turned;
+
         public void Configure(MapPlan plan, RoomManager rooms, LooseGold loose, CreatureManager creatures, HeroManager heroes,
                               Research research, Workshop workshop, Larder larder, Ornaments ornaments, OutingData data = null)
         {
@@ -150,7 +177,11 @@ namespace DK
             _data = data ?? new OutingData();
             if (!Allowed) return;
 
-            heroes.WaveArrived += _ => DrawPlaces();
+            heroes.WaveArrived += _ =>
+            {
+                TurnCaptive();
+                DrawPlaces();
+            };
             if (_data.Running) return;
 
             _data.Running = true;
@@ -163,8 +194,13 @@ namespace DK
             _data.Offers.Add(others[_data.Dice.Next(others.Count)]);
         }
 
-        /// <summary>A forge has nothing to give a dungeon that may not have a workshop.</summary>
-        List<Errand> Exist() => new List<Errand>(OutingCatalog.All).FindAll(e => e != Errand.Forge || !_plan.Banned.Contains(RoomType.Workshop));
+        /// <summary>
+        /// What stands. A forge has nothing to give a dungeon that may not have a workshop, nor a chapel
+        /// one without a library.
+        /// </summary>
+        List<Errand> Exist() => new List<Errand>(OutingCatalog.All).FindAll(e =>
+            !(e == Errand.Forge && _plan.Banned.Contains(RoomType.Workshop)) && !(e == Errand.Chapel && _plan.Banned.Contains(RoomType.Library)) &&
+            !_heroes.Around.IsRuined(e, _heroes.WavesSent));
 
         /// <summary>Whatever was not on the map comes first, so that every raid changes something.</summary>
         void DrawPlaces()
@@ -174,7 +210,8 @@ namespace DK
             fresh.RemoveAll(_data.Offers.Contains);
             _data.Offers.Clear();
             _data.Spent.Clear();
-            while (_data.Offers.Count < Places)
+            int places = _data.HasCaptive ? Places - 1 : Places;
+            while (_data.Offers.Count < places && fresh.Count + seen.Count > 0)
             {
                 var from = fresh.Count > 0 ? fresh : seen;
                 int i = _data.Dice.Next(from.Count);
@@ -182,8 +219,25 @@ namespace DK
                 from.RemoveAt(i);
             }
 
+            if (_data.HasCaptive) _data.Offers.Add(Errand.Rescue);
             _data.Offers.Sort();
             Changed?.Invoke();
+        }
+
+        /// <summary>Not while somebody is on the way to get it out: they were told there was time.</summary>
+        void TurnCaptive()
+        {
+            if (!_data.HasCaptive || RaidsToRescue > 0 || Phase != OutingPhase.None && Where == Errand.Rescue) return;
+
+            var turned = new HeroRecord
+            {
+                Name = _data.Captive.Soul.Name, Kind = HeroKind.Knight, Level = Mathf.Min(HeroChronicle.MaxLevel, _data.Captive.Level),
+                Stubborn = true, HasPast = true, Past = _data.Captive.Kind,
+            };
+            _data.HasCaptive = false;
+            _data.Captive = new Follower();
+            _heroes.Chronicle.PutOff(turned);
+            Turned?.Invoke(turned);
         }
 
         // ---------------------------------------------------------------- who to send
@@ -204,7 +258,7 @@ namespace DK
 
         /// <summary>They are on their guard up there as well, the longer the war goes on.</summary>
         public float GuardOf(Errand errand) =>
-            OutingCatalog.Get(errand).Guard * _heroes.Strength * (1f + OutingCatalog.GuardGrowth * (_heroes.WavesSent + _heroes.WarBehind));
+            OutingCatalog.Get(errand).Guard * _heroes.Around.GuardFactor(errand) * _heroes.Strength * (1f + OutingCatalog.GuardGrowth * (_heroes.WavesSent + _heroes.WarBehind));
 
         public float OddsOf(Errand errand, IEnumerable<CreatureAI> party) => StrengthOf(errand, party) / Mathf.Max(1f, GuardOf(errand));
 
@@ -394,7 +448,7 @@ namespace DK
 
             var report = new OutingReport { Where = Where, Recalled = early };
             // Half of it, and less for a party that could not carry even that off.
-            report.Share = early ? _data.HalfWay ? 0.5f * Mathf.Min(1f, _data.Odds) : 0f : won ? 1f : 0f;
+            report.Share = early ? _data.HalfWay && Where != Errand.Rescue ? 0.5f * Mathf.Min(1f, _data.Odds) : 0f : won ? 1f : 0f;
 
             // Asked before anybody is hurt: the one the guards will remember.
             CreatureAI fiercest = null;
@@ -405,7 +459,15 @@ namespace DK
             {
                 if (!early && !_plan.Gentle && _data.Dice.Next(100) < DeathOf(risk, won))
                 {
-                    report.Lost.Add(creature.Soul != null ? creature.Soul.Name : creature.KindName);
+                    // Alive if they have a cell free. A turncoat they do not take twice.
+                    if (Where != Errand.Rescue && !_data.HasCaptive && creature.Kind != CreatureKind.Turncoat && _data.Dice.Next(2) == 0)
+                    {
+                        Imprison(creature);
+                        report.Taken = creature.Soul.Name;
+                        continue;
+                    }
+
+                    report.Lost.Add(creature.Soul.Name);
                     creature.Perish();
                     continue;
                 }
@@ -413,19 +475,53 @@ namespace DK
                 int hurt = _plan.Gentle || early && !_data.HalfWay ? 0 : HurtBy(risk, won || early);
                 if (early) hurt /= 2;
                 creature.ComeBack(GateTile(place++), creature.Health * hurt / 100);
-                if (creature.Soul != null) creature.Soul.Remember(T("Has been up there: ", "Wyprawa na górę: ") + entry.Name);
+                creature.Soul.Remember(T("Has been up there: ", "Wyprawa na górę: ") + entry.Name);
                 report.Home++;
                 if (hurt > 0) report.Wounded++;
             }
 
-            if (report.Home > 0) Unload(entry, report);
-            else report.Share = 0f;
+            if (report.Home == 0) report.Share = 0f;
+            else if (Where != Errand.Rescue) Unload(entry, report);
+            else if (won) BringBack(report, GateTile(place));
 
-            if (won && !_plan.Gentle && fiercest != null && _heroes.Chronicle.Waiting.Count < MostGrudges)
-                _heroes.Chronicle.Wrong(entry.Keeper, fiercest.Kind, _data.Dice);
+            // Nobody up there minds a child, and a cell is not a place anybody has to rebuild.
+            if (won && !_plan.Gentle && Where != Errand.Rescue)
+            {
+                report.Ruined = true;
+                if (!IsSpent(Where)) _data.Spent.Add(Where);
+                _heroes.Plunder(Where);
+                // The other places have answers of their own; a farm has a family.
+                if (Where == Errand.Farm && _heroes.Chronicle.Waiting.Count < MostGrudges)
+                    _heroes.Chronicle.Wrong(entry.Keeper, fiercest.Kind, _data.Dice);
+            }
 
             Clear();
             Returned?.Invoke(report);
+        }
+
+        void Imprison(CreatureAI creature)
+        {
+            _data.HasCaptive = true;
+            _data.Captive = new Follower { Kind = creature.Kind, Level = creature.Level, Soul = creature.Soul };
+            _data.CaptiveUntil = _heroes.WavesSent + RaidsToTurn;
+            creature.FallCaptive();
+
+            // In the place of the one they have just come from, so that there are never more than there is room for.
+            int here = _data.Offers.IndexOf(Where);
+            if (here < 0 && _data.Offers.Count == Places) here = Places - 1;
+            if (here >= 0) _data.Offers.RemoveAt(here);
+            _data.Offers.Add(Errand.Rescue);
+        }
+
+        void BringBack(OutingReport report, Vector2Int cell)
+        {
+            var home = _data.Captive;
+            _data.HasCaptive = false;
+            _data.Captive = new Follower();
+            _data.Offers.Remove(Errand.Rescue);
+            home.Soul.Remember(T("Got out of a cell up there", "Powrót z niewoli"));
+            _creatures.Welcome(home.Kind, cell, home);
+            report.Rescued = home.Soul.Name;
         }
 
         /// <summary>How much of its health, in a hundred, it left up there.</summary>

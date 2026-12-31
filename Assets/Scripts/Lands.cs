@@ -329,6 +329,8 @@ namespace DK
                     break;
             }
 
+            // Not where the first steps are learnt, nor under siege, nor where nobody can be replaced.
+            plan.Outings = id != LandId.FirstDig && id != LandId.BesiegedHall && id != LandId.SilentPortal;
             return Challenge.Soften(plan);
         }
 
