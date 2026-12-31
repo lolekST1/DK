@@ -119,7 +119,7 @@ namespace DK
 
                         plan.Members.RemoveAt(i);
                         // Somebody with a score to settle only puts it off.
-                        if (priest.Level > 0 || priest.HasGrudge) chronicle.PutOff(priest);
+                        if (!priest.IsStranger) chronicle.PutOff(priest);
                         if (!plan.Twists.Contains(Twist.NoPriests)) plan.Twists.Add(Twist.NoPriests);
                     }
 
@@ -140,7 +140,7 @@ namespace DK
 
         /// <summary>The last of them whom nobody would miss, or -1.</summary>
         static int LastStranger(WavePlan plan) =>
-            plan.Members.FindLastIndex(m => m.Level == 0 && !m.HasGrudge && !m.HasPast && !HeroCatalog.Commands(m.Kind));
+            plan.Members.FindLastIndex(m => m.IsStranger && !HeroCatalog.Commands(m.Kind));
 
         /// <summary>What is different about a raid, and why.</summary>
         public static string TextOf(Twist twist)

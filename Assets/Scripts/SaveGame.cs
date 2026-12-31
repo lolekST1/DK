@@ -163,13 +163,13 @@ namespace DK
             bool Lives(CreatureData c) => Walks(c) && Known(c.Kind) && Known(c.Was) && Known(c.State) && Known(c.Job) &&
                                           Inside(c.Seat) && Inside(c.Meal) && Inside(c.Home);
             if (!state.Creatures.All.TrueForAll(Lives) || !map.Company.TrueForAll(c => Known(c.Was))) return false;
-            bool Comes(HeroRecord m) => Known(m.Kind) && Known(m.Past);
+            bool Comes(HeroRecord m) => Known(m.Kind) && Known(m.Past) && Known(m.PastSoul.Trait);
             if (!state.Prison.Captives.TrueForAll(c => Comes(c.Who) && Inside(c.Cell))) return false;
             if (!state.Heroes.NextWave.Members.TrueForAll(Comes) || !state.Heroes.WaveAfter.Members.TrueForAll(Comes) || !state.Heroes.Chronicle.Waiting.TrueForAll(Comes)) return false;
             if (!state.Heroes.NextWave.Twists.TrueForAll(Known) || !state.Heroes.WaveAfter.Twists.TrueForAll(Known)) return false;
             var trip = state.Outings;
             if (!Known(trip.Phase) || trip.Phase != OutingPhase.None && !map.Outings || !Known(trip.Where) || !trip.Offers.TrueForAll(Known) || !trip.Spent.TrueForAll(Known)) return false;
-            if (trip.Sites.Length != OutingCatalog.All.Length || !Known(trip.Captive.Kind) || trip.Captive.Level < 0 || trip.Captive.Level > CreatureCatalog.MaxLevel) return false;
+            if (trip.Sites.Length != OutingCatalog.All.Length || !Known(trip.Captive.Kind) || !Known(trip.Captive.Soul.Trait) || trip.Captive.Level < 0 || trip.Captive.Level > CreatureCatalog.MaxLevel) return false;
             // Nobody can be got out of an empty cell.
             if (!trip.HasCaptive && (trip.Offers.Contains(Errand.Rescue) || trip.Phase != OutingPhase.None && trip.Where == Errand.Rescue)) return false;
             // Somebody away whom nobody is waiting for would never come home. Whoever is dead or taken is about to be struck off anyway.

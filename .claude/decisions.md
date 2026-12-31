@@ -107,3 +107,6 @@ data | decyzja | uzasadnienie | jak cofnąć
 2026-12-31 | Połowa stworów, które by zginęły na wyprawie, trafia do niewoli, a naraz siedzi tam tylko jeden | jeden cel ratunkowy da się pokazać i zapamiętać | `Imprison` w `Outings.cs`
 2026-12-31 | Wypraw nie ma też w Pierwszym Wykopie | ta kraina uczy podstaw i nie pozwala budować komnat | koniec `Lands.Plan`
 2026-12-31 | `WavePlanner` zostaje bez zmian, okolica zmienia gotowy plan | skutki trzeba nakładać również na najazd ułożony wcześniej | `Surroundings.Bend`
+2026-12-31 | Wyprawy są w kampanii poza Pierwszym Wykopem, Oblężoną Salą i Milczącym Portalem; zastępuje wcześniejszy wpis o braku wypraw w kampanii | tak zakłada plan etapu 2 | `plan.Outings` na końcu `Lands.Plan`
+2026-12-31 | Jeniec czeka trzy najazdy, a nawróconego bohatera ludzie nie biorą do niewoli drugi raz | tyle samo, ile trwa odbudowa, więc gracz pamięta jedną liczbę | `RaidsToTurn` w `Outings.cs`
+2026-12-31 | Odbudowana strażnica przyspiesza najazdy o 15% już do końca gry | opis w planie mówi, że po odbudowie widzi więcej, i nie podaje końca | `EarlyPace` w `Surroundings.cs`

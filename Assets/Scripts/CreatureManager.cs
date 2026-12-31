@@ -291,7 +291,7 @@ namespace DK
         public CreatureAI Convert(HeroRecord who, Vector2Int cell)
         {
             // Was one of ours before that, and is again.
-            if (who.HasPast) return Welcome(who.Past, cell, new Follower { Kind = who.Past, Level = who.Level, Soul = new Soul(_data.Souls) { Name = who.Name } });
+            if (who.HasPast) return Welcome(who.Past, cell, new Follower { Kind = who.Past, Level = who.Level, Soul = who.PastSoul });
 
             var soul = new Soul(_data.Souls) { Name = who.Name };
             soul.Remember(T("Changed sides", "Zmiana stron"));

@@ -33,6 +33,10 @@ namespace DK
         /// <summary>One of the keeper's own once, taken up there and talked round. See <see cref="Outings"/>.</summary>
         public bool HasPast;
         public CreatureKind Past;
+        public Soul PastSoul = new Soul();
+
+        /// <summary>Nobody anybody would miss. Everybody else has to turn up sooner or later.</summary>
+        public bool IsStranger => Level == 0 && !HasGrudge && !HasPast;
 
         /// <summary>Never turns to run, so is never seen twice.</summary>
         public bool Stubborn;
@@ -243,7 +247,7 @@ namespace DK
 
                 // In the place of a stranger of the same trade if there is one, or a dungeon that
                 // lets people go meets raids that only ever get bigger.
-                int stranger = plan.Members.FindIndex(m => m.Kind == veteran.Kind && m.Level == 0);
+                int stranger = plan.Members.FindIndex(m => m.Kind == veteran.Kind && m.IsStranger);
                 if (stranger >= 0) plan.Members[stranger] = veteran;
                 else plan.Members.Add(veteran);
             }

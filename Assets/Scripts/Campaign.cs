@@ -111,7 +111,7 @@ namespace DK
             // Whoever has been announced for the next raid is no longer waiting, and no less alive.
             if (state.Heroes.HasNextWave)
                 foreach (var hero in state.Heroes.NextWave.Members)
-                    if (hero.Level > 0 && !HeroCatalog.Commands(hero.Kind)) Data.Veterans.Add(Copy(hero));
+                    if (!hero.IsStranger && !HeroCatalog.Commands(hero.Kind)) Data.Veterans.Add(Copy(hero));
             foreach (var hero in state.Heroes.All)
                 if (hero.HasRecord && hero.Health > 0 && !HeroCatalog.Commands(hero.Kind)) Data.Veterans.Add(Copy(hero.Record));
             if (Data.Veterans.Count > LongestMemory) Data.Veterans.RemoveRange(0, Data.Veterans.Count - LongestMemory);
@@ -246,7 +246,7 @@ namespace DK
 
             return data.Upgrades.TrueForAll(Known) && data.Spoils.Upgrades.TrueForAll(Known) &&
                    (!data.HasSpoils || data.Spoils.Upgrades.Count > 0) &&
-                   Lives(data.Companion) && data.Spoils.Creatures.TrueForAll(Lives) && data.Veterans.TrueForAll(v => Known(v.Kind) && Known(v.Past));
+                   Lives(data.Companion) && data.Spoils.Creatures.TrueForAll(Lives) && data.Veterans.TrueForAll(v => Known(v.Kind) && Known(v.Past) && Known(v.PastSoul.Trait));
         }
 
         public static Campaign Load() => Read(PlayerPrefs.GetString(Key, ""));

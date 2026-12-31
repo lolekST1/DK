@@ -233,7 +233,7 @@ namespace DK
             var turned = new HeroRecord
             {
                 Name = _data.Captive.Soul.Name, Kind = HeroKind.Knight, Level = Mathf.Min(HeroChronicle.MaxLevel, _data.Captive.Level),
-                Stubborn = true, HasPast = true, Past = _data.Captive.Kind,
+                Stubborn = true, HasPast = true, Past = _data.Captive.Kind, PastSoul = _data.Captive.Soul,
             };
             _data.HasCaptive = false;
             _data.Captive = new Follower();
@@ -486,7 +486,7 @@ namespace DK
             else if (won) BringBack(report, GateTile(place));
 
             // Nobody up there minds a child, and a cell is not a place anybody has to rebuild.
-            if (won && !_plan.Gentle && Where != Errand.Rescue)
+            if (won && report.Home > 0 && !_plan.Gentle && Where != Errand.Rescue)
             {
                 report.Ruined = true;
                 if (!IsSpent(Where)) _data.Spent.Add(Where);

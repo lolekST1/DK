@@ -22,6 +22,7 @@ namespace DK
         AllRead,
         RivalRepelled,
         RaidsHeld,
+        CreatureTaken,
     }
 
     /// <summary>One line of the chronicle, kept as facts and not as text, so that it reads in either language.</summary>
@@ -80,6 +81,7 @@ namespace DK
             dungeon.Creatures.CreatureLeft += (creature, _) =>
             {
                 if (creature.Health <= 0) Write(Deed.CreatureFell, creature.Soul.Name, creature.Level, 2 + creature.Level * 2);
+                else if (creature.IsAway) Write(Deed.CreatureTaken, creature.Soul.Name, creature.Level, 4 + creature.Level);
                 else Write(Deed.CreatureLeft, creature.Soul.Name, creature.Level, 2 + creature.Level);
             };
             dungeon.Prison.Changed += (captive, fate) =>
@@ -122,7 +124,7 @@ namespace DK
             }
 
             if (HeroCatalog.Commands(hero.Kind)) Write(Deed.CommanderSlain, hero.Name, (int)hero.Kind, 9);
-            else if (hero.Level > 0) Write(Deed.VeteranSlain, hero.Name, hero.Level, 3 + hero.Level);
+            else if (hero.Level > 0 && !hero.HasPast) Write(Deed.VeteranSlain, hero.Name, hero.Level, 3 + hero.Level);
             else Once(Deed.FirstBlood, 5, hero.Name);
         }
 
@@ -184,6 +186,7 @@ namespace DK
                 case Deed.CreatureFell: return n > 0 ? T($"{who} fell in battle, a creature of level {n}", $"W walce poległ stwór poziomu {n}, na którego wołano {who}")
                                                      : T($"{who} fell in battle", $"W walce poległ stwór, na którego wołano {who}");
                 case Deed.CreatureLeft: return T($"{who} had had enough and left", $"Stwór imieniem {who} miał już dość i opuścił loch");
+                case Deed.CreatureTaken: return T($"{who} was taken prisoner up there", $"Stwór imieniem {who} trafił na górze do niewoli");
                 case Deed.Turned: return T($"{who} changed sides in the cells", she ? $"{who} przeszła w więzieniu na Twoją stronę" : $"{who} przeszedł w więzieniu na Twoją stronę");
                 case Deed.Ransomed: return T($"{n} gold paid for {who}", $"Za więźnia ({who}) wpłynął okup w wysokości {n} szt. złota");
                 case Deed.Freed: return T($"{who} broke out of the cells", she ? $"{who} uciekła z więzienia" : $"{who} uciekł z więzienia");

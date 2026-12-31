@@ -195,6 +195,11 @@ public static partial class TestHarness
         var lost = Bereft(0);
         outings = lost.Dungeon.Outings;
         name = outings.Captive.Soul.Name;
+        var soul = outings.Captive.Soul;
+        soul.Kills = 7;
+        // Somebody else of the same trade waits as well, and neither may take the other's place.
+        lost.Heroes.Chronicle.Wrong(HeroKind.Knight, CreatureKind.Troll, new Dice(3));
+        var cousin = lost.Heroes.Chronicle.Waiting[0];
         HeroRecord turned = null;
         outings.Turned += who => turned = who;
         for (int raid = 0; raid < Outings.RaidsToTurn; raid++) lost.Heroes.Raid();
@@ -202,8 +207,13 @@ public static partial class TestHarness
         Check(!((List<Errand>)outings.Offers).Contains(Errand.Rescue) && outings.Offers.Count == Outings.Places, "and there is no cell to open any more");
         lost.Heroes.ScoutAhead(1);
         Check(lost.Heroes.NextWave.Members.Contains(turned), "it comes with the next raid there is");
+        var crowd = new HeroChronicle(1);
+        crowd.PutOff(turned);
+        crowd.PutOff(cousin);
+        var both = new WavePlanner(1, crowd).Plan(0, false);
+        Check(both.Members.Contains(turned) && both.Members.Contains(cousin), "and nobody with a past is taken for a stranger");
         var back = lost.Creatures.Convert(turned, lost.Dungeon.Grid.BaseCell + new Vector2Int(2, 0));
-        Check(back.Kind == CreatureKind.Fly && back.Soul.Name == name, "and talked round again is what it was");
+        Check(back.Kind == CreatureKind.Fly && back.Soul.Name == name && back.Soul.Kills == 7 && back.Soul.Trait == soul.Trait, "and talked round again is what it was");
     }
 
     static void SurroundingSaveChecks()

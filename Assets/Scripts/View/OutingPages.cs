@@ -155,7 +155,11 @@ namespace DK
                     Refresh();
                 });
                 UiKit.Label(UiKit.Rect(rect, "Name", topLeft, new Vector2(20f, -12f), new Vector2(CardWide - 40f, 42f)), entry.Name, 31f, UiKit.Gold, TextAlignmentOptions.Left, true);
-                UiKit.Label(UiKit.Rect(rect, "Blurb", topLeft, new Vector2(20f, -56f), new Vector2(CardWide - 40f, 78f)), BlurbOf(errand), 21f, UiKit.Bone, TextAlignmentOptions.TopLeft);
+                var blurb = UiKit.Label(UiKit.Rect(rect, "Blurb", topLeft, new Vector2(20f, -56f), new Vector2(CardWide - 40f, 78f)), BlurbOf(errand), 21f, UiKit.Bone, TextAlignmentOptions.TopLeft);
+                // A place that has been rebuilt has more to say than there is room for.
+                blurb.enableAutoSizing = true;
+                blurb.fontSizeMin = 14f;
+                blurb.fontSizeMax = 21f;
                 UiKit.Label(UiKit.Rect(rect, "Prize", topLeft, new Vector2(20f, -138f), new Vector2(CardWide - 40f, 56f)),
                             T("Brings: ", "Łup: ") + entry.Prize + T(". ", ". ") + entry.Advice + ".", 21f, UiKit.Ash, TextAlignmentOptions.TopLeft);
                 var state = UiKit.Label(UiKit.Rect(rect, "State", topLeft, new Vector2(20f, -212f), new Vector2(CardWide - 40f, 34f)), "", 23f, UiKit.Bone);

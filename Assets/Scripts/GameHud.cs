@@ -485,7 +485,7 @@ namespace DK
         {
             var creatures = _game.Creatures;
             var heroes = _game.Heroes;
-            creatures.CreatureArrived += c => { if (c.Kind != CreatureKind.Turncoat) Say(T($"{c.Soul.Name} the {CreatureCatalog.NameOf(c.Kind)} has come through the portal",
+            creatures.CreatureArrived += c => { if (CellOf(c) == _game.Rooms.PortalCell) Say(T($"{c.Soul.Name} the {CreatureCatalog.NameOf(c.Kind)} has come through the portal",
                                                       $"Przez portal przybywa {c.Soul.Name} ({CreatureCatalog.NameOf(c.Kind).ToLowerInvariant()})"), UiKit.Bone, CellOf(c), c); };
             creatures.CreatureLeft += (c, why) => Say(T($"{c.Soul.Name} the {c.KindName} is gone: {why}",
                                                           $"{c.Soul.Name}, {c.KindName.ToLowerInvariant()}, opuszcza loch: {why}"), UiKit.Blood, CellOf(c));
@@ -910,10 +910,12 @@ namespace DK
             return Builder.ToString();
         }
 
+        static string TradeOf(HeroRecord who) => who.HasPast ? CreatureCatalog.NameOf(who.Past) : HeroCatalog.NameOf(who.Kind);
+
         string Describe(Captive who)
         {
             Builder.Length = 0;
-            Builder.Append(Title(who.Who.Epithet)).Append(HeroCatalog.NameOf(who.Who.Kind)).Append(T(", your captive", ", w Twojej niewoli"))
+            Builder.Append(Title(who.Who.Epithet)).Append(TradeOf(who.Who)).Append(T(", your captive", ", w Twojej niewoli"))
                    .Append(T("\n<color=#ffcc61>Ransom: ", "\n<color=#ffcc61>Okup: ")).Append(Prison.RansomOf(who)).Append(T(" gold</color> (with the selling tool)", " szt. złota</color> (narzędzie sprzedaży)"))
                    .Append(T("\nTalked round: ", "\nPrzekonywanie: ")).Append(Percent(who.Worked / Prison.SecondsFor(who)));
             if (_game.Rooms.FreeLairCount == 0) Builder.Append(T("\n<color=#db291a>Nobody changes sides without a free lair</color>", "\n<color=#db291a>Bez wolnego legowiska nie przejdzie na Twoją stronę</color>"));
@@ -949,8 +951,8 @@ namespace DK
         static string Describe(HeroAI who)
         {
             Builder.Length = 0;
-            Builder.Append(Title(who.Record.Epithet)).Append(HeroCatalog.Commands(who.Kind) ? T("Commander", "Dowódca") : who.Record.HasPast ? CreatureCatalog.NameOf(who.Record.Past) : HeroCatalog.NameOf(who.Kind));
-            if (who.Record.Level > 0) Builder.Append(T(", been here " + (who.Record.Level == 1 ? "before" : who.Record.Level + " times"), ", " + (who.Record.Level + 1) + ". raz w lochu"));
+            Builder.Append(Title(who.Record.Epithet)).Append(HeroCatalog.Commands(who.Kind) ? T("Commander", "Dowódca") : TradeOf(who.Record));
+            if (who.Record.Level > 0 && !who.Record.HasPast) Builder.Append(T(", been here " + (who.Record.Level == 1 ? "before" : who.Record.Level + " times"), ", " + (who.Record.Level + 1) + ". raz w lochu"));
             Builder.Append(", ").Append(who.Health).Append('/').Append(who.MaxHealth).Append(T(" health", " zdrowia")).Append("\n<color=#bdab99>").Append(Advice(who.Kind)).Append("</color>");
             if (who.Record.Grudge.HasValue)
                 Builder.Append("\n<color=#db291a>").Append(T("Armed against every " + CreatureCatalog.NameOf(who.Record.Grudge.Value), "Ma sposób na pokonanie " + OfMany(who.Record.Grudge.Value))).Append("</color>");
