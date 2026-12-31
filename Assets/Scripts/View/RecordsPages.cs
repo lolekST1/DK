@@ -86,7 +86,7 @@ namespace DK
                 fame.Append(difficulty == all[0] ? "" : ", ").Append(Challenge.Get(difficulty).Name.ToLowerInvariant()).Append(' ')
                     .Append(Records.FameFactor(difficulty, RunSettings.Endless, RunSettings.Burdens)).Append('%');
             Line(fame + ".", 28f, new Vector2(0f, -228f), UiKit.Gold);
-            if (RunSettings.Endless) Line(T("Two Thrones always has an end, because one of you has to fall. So does the Sugar Kingdom, because nobody can.", "Dwa Trony zawsze mają swój koniec, bo któreś z serc musi pęknąć. Cukrowa Kraina też go ma, bo tam nie pęka żadne."), 25f, new Vector2(0f, -270f), UiKit.Ash);
+            if (RunSettings.Endless) Line(T("Two Thrones and the Fortress always have an end, because somebody has to fall there. So does the Sugar Kingdom, because nobody can.", "Dwa Trony i Twierdza zawsze mają swój koniec, bo ktoś musi tam przegrać. Cukrowa Kraina też go ma, bo tam nie przegrywa nikt."), 25f, new Vector2(0f, -270f), UiKit.Ash);
             Choice(T("Done", "Gotowe"), -345f, ShowTitle);
         }
 
@@ -134,13 +134,13 @@ namespace DK
             for (int i = 0; i < MapCatalog.All.Length; i++)
             {
                 var kind = MapCatalog.All[i];
-                var rect = UiKit.Rect(_page, "Best " + kind, Middle, new Vector2((i - 2) * 338f, 290f), new Vector2(324f, 190f));
+                var rect = UiKit.Rect(_page, "Best " + kind, Middle, new Vector2(MapCardAt(i), 290f), new Vector2(MapCard, 190f));
                 UiKit.Paint(rect, UiKit.Panel, Color.white);
-                UiKit.Label(UiKit.Rect(rect, "Name", new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(304f, 44f)),
-                            MapCatalog.NameOf(kind), 32f, UiKit.Gold, TextAlignmentOptions.Center, true);
+                UiKit.Label(UiKit.Rect(rect, "Name", new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(MapCard - 16f, 44f)),
+                            MapCatalog.NameOf(kind), 28f, UiKit.Gold, TextAlignmentOptions.Center, true);
                 string text = "<color=#bdab99>" + T("To the end: ", "Zwykła gra: ") + "</color>\n" + Told(records.BestOf(kind, false), false);
                 if (MapCatalog.CanBeEndless(kind)) text += "\n<color=#bdab99>" + T("Without end: ", "Bez końca: ") + "</color>\n" + Told(records.BestOf(kind, true), true);
-                UiKit.Label(UiKit.Rect(rect, "What", new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(296f, 118f)), text, 22f, UiKit.Bone, TextAlignmentOptions.Center);
+                UiKit.Label(UiKit.Rect(rect, "What", new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(MapCard - 20f, 118f)), text, 21f, UiKit.Bone, TextAlignmentOptions.Center);
             }
 
             var feats = (Feat[])System.Enum.GetValues(typeof(Feat));

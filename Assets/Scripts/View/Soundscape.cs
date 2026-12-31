@@ -27,6 +27,7 @@ namespace DK
         Fire,
         Horn,
         Learned,
+        Bell,
     }
 
     /// <summary>
@@ -332,6 +333,15 @@ namespace DK
                 float env = Mathf.Min(1f, t * 7f) * Mathf.Clamp01((1.5f - t) * 2.4f), sum = 0f;
                 for (int h = 1; h < 7; h++) sum += Sin((98f + 4f * Mathf.Min(1f, t * 3f)) * h, t) / h;
                 return sum * env;
+            });
+
+            // The partials of a bell are not those of a string, which is what makes it one.
+            Set(Sfx.Bell, 3.2f, 0.5f, t =>
+            {
+                float sum = 0f;
+                foreach (var (ratio, loud, fade) in new[] { (0.5f, 0.6f, 0.9f), (1f, 1f, 1.3f), (1.2f, 0.7f, 1.7f), (1.5f, 0.4f, 2.2f), (2f, 0.7f, 2.4f), (2.74f, 0.35f, 4f), (3.76f, 0.2f, 6f) })
+                    sum += Sin(196f * ratio, t) * loud * Mathf.Exp(-t * fade);
+                return sum * Mathf.Min(1f, t * 300f) * Mathf.Clamp01((3.2f - t) * 4f);
             });
 
             Set(Sfx.Learned, 1.4f, 0.34f, t => Fanfare(t, new[] { 440f, 554.4f, 659.3f, 880f }, 0.11f));

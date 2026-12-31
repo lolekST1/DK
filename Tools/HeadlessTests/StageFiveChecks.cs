@@ -122,7 +122,7 @@ public static partial class TestHarness
         {
             var all = new RobotPlayer(Way("passive"), new GameState(MapCatalog.Make(kind, Difficulty.Overlord, 5, true, Burdens.All)));
             RunFor(all, 5f);
-            Check(all.Result == Outcome.Playing && all.Dungeon.Plan.Endless == (kind != MapKind.Thrones), $"every burden at once on {MapCatalog.NameOf(kind)}");
+            Check(all.Result == Outcome.Playing && all.Dungeon.Plan.Endless == MapCatalog.CanBeEndless(kind), $"every burden at once on {MapCatalog.NameOf(kind)}");
         }
     }
 
@@ -291,7 +291,7 @@ public static partial class TestHarness
         Check(late.Late && !late.IsRecord, "and says so");
         Check(book.Data.Day == 11 && book.Data.DaysPlayed == 2, "yesterday is over");
         book.Settle(Finished(MapCatalog.Daily(14), Outcome.Lost, 2));
-        Check(book.Data.DaysInRow == 1 && book.Data.Bests.Count == 6, "a missed day breaks the row, and none of them touch the other records");
+        Check(book.Data.DaysInRow == 1 && book.Data.Bests.Count == MapCatalog.All.Length + 1, "a missed day breaks the row, and none of them touch the other records");
 
         // --- keeping it -----------------------------------------------------
         Check(book.Save() && Records.Write(Records.Load().Data) == Records.Write(book.Data), "the book is there next time");

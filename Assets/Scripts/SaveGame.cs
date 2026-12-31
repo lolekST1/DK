@@ -188,7 +188,10 @@ namespace DK
                 if (!rival.Crew.TrueForAll(d => Walks(d) && Known(d.State) && Inside(d.Target)) || !rival.Creatures.All.TrueForAll(Lives)) return false;
             }
 
-            return state.Heroes.All.TrueForAll(h => Walks(h) && Known(h.Kind) && Comes(h.Record) && Known(h.State) && Inside(h.Gate) && Inside(h.Goal));
+            if (!map.Defenders.TrueForAll(Comes)) return false;
+            if (map.Castle && (!Inside(state.Fortress.Centre) || !Inside(state.Fortress.Bell.Cell) || !Inside(state.Fortress.At(Fortress.Wall, Fortress.Wall)) || !Inside(state.Fortress.At(-Fortress.Wall, -Fortress.Wall)))) return false;
+
+            return state.Heroes.All.TrueForAll(h => Walks(h) && Known(h.Kind) && Comes(h.Record) && Known(h.State) && Inside(h.Gate) && Inside(h.Goal) && Inside(h.Post) && Inside(h.Call));
         }
     }
 }

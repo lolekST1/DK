@@ -96,6 +96,9 @@ Nowa pojedyncza mapa, na której role są odwrócone. Zaczynasz z małym obozem 
 
 *Gotowe, gdy:* roboty wygrywają każdą z trzech dróg na co najmniej dwóch mapach z trzech, a atak wszystkimi od razu przez bramę przegrywa.
 
+**Zrobione 31.12.2026.** Roboty wygrywają bramą na trzech mapach z trzech, podkopem na dwóch, a przez wodę na trzech. Atak wszystkimi
+od razu przegrywa na każdej. Na najłatwiejszym poziomie zamku broni pięciu obrońców, na leniwym dziewięciu, a na dwóch trudniejszych dwunastu.
+
 ## Co trzeba zmienić w kodzie
 
 | Co | Etap | Rodzaj zmiany |

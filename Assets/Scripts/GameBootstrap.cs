@@ -86,6 +86,8 @@ namespace DK
 
             Verdict = RunSettings.Records.Settle(Dungeon.Store(), campaign != null && campaign.IsOver);
             RunSettings.Records.Save();
+            RunSettings.Fugitives.Settle(Dungeon.State);
+            RunSettings.Fugitives.Save();
         }
 
         /// <summary>Writes the run down as it stands. False when there is nowhere to keep it.</summary>
@@ -159,6 +161,7 @@ namespace DK
             sound.Configure(Rig);
             UiButton.AnyClicked = () => sound.Play(Sfx.Click);
             Make<DefenceView>("Defences view").Configure(Defences, light, _fx, sound);
+            if (Dungeon.Fortress != null) Make<CastleView>("Castle view").Configure(Dungeon, light, sound);
             if (Plan.Outings) Make<OrnamentView>("Ornaments view").Configure(Grid, Dungeon.Ornaments, light, sound);
             Make<Stagehand>("Stagehand").Configure(this, light, rooms, _fx, sound);
 

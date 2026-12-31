@@ -61,6 +61,9 @@ namespace DK
         /// <summary>The other keeper. Empty unless <see cref="MapPlan.Rival"/>.</summary>
         public RivalData Rival = new RivalData();
 
+        /// <summary>The heroes' own castle. Empty unless <see cref="MapPlan.Castle"/>.</summary>
+        public FortressData Fortress = new FortressData();
+
         /// <summary>Who is on the battlefield, in the order they got there.</summary>
         public List<int> Combatants = new List<int>();
 
@@ -342,6 +345,11 @@ namespace DK
 
         /// <summary>Came for the heart, whatever its trade usually comes for.</summary>
         public bool Storming;
+
+        /// <summary>Keeps a post in a castle, and where it has been called to from there and for how long.</summary>
+        public bool OnGuard, Called;
+        public Vector2Int Post, Call;
+        public float Watch;
 
         /// <summary>Until a commander can do again what only they do, how often they have, and how far the pick is through the rock.</summary>
         public float TrickTimer, DigTimer;

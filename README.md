@@ -163,12 +163,15 @@ Assets/Scripts/
   Battlefield.cs      Combatant roster and "who is near enough to hit"
   HeroManager.cs      Hero gate: raid clock, roster, loot stolen and recovered
   HeroChronicle.cs    Who got away, what they learned, and who is in the next raid
+  HeroOrders.cs       What a hero is here for: the vault, the heart, or a post in the castle
   HeroAI.cs           Advancing → Fighting → Escaping, and robbing a vault tile
   HeroCatalog.cs      Health, damage, loot and intent per hero kind
   CreatureManager.cs  Portal roster: arrivals, payday, departures
   CreatureAI.cs       What a creature needs and when it stops: sleep, food, fights, leaving
   Prison.cs           Captives: who is taken, talked round, sold or let out
   Possession.cs       Being one of the creatures: what it costs and when it ends
+  Fortress.cs         The castle: its bell, the posts, what they hear and who relieves whom
+  Fugitives.cs        Who got away in any run, to be met again in the castle
   Rival.cs            The other keeper: what it digs, builds and hires, and when it attacks
   RivalDigger.cs      Its digger: walks, digs and carries gold home
   Jobs.cs             What it does otherwise: train, study, build crates, stand watch
@@ -202,6 +205,7 @@ Assets/Scripts/View/  Everything seen and heard. Reads the rules above, never th
   Models.cs, ModelsRoster.cs, ModelsCommanders.cs  Every creature, prop and icon, described with Sculpt
   ActorView.cs        A body for an imp, creature or hero: walk, swing, die
   RoomView.cs         Torches, room furniture, gold piles, the portal and the gate
+  CastleView.cs       Battlements, colours over the gate and the bell
   OrnamentView.cs, ModelsOrnaments.cs  Ornaments on the floor and the light they give
   DefenceView.cs      Doors that sink for those who live here, traps that go off
   Missile.cs          Arrows and fire in flight
@@ -270,7 +274,7 @@ his health down while he is on the map.
 
 ### Maps
 
-`MapCatalog` describes five, and nothing about a map is written anywhere else:
+`MapCatalog` describes six, and nothing about a map is written anywhere else:
 
 | Map | Size | What is different |
 | --- | --- | --- |
@@ -279,6 +283,7 @@ his health down while he is on the map.
 | The Miser's Dig | 40×40 | No workshop or guard post; 3000 gold in the vault also wins, and after six minutes the heroes dig their own way in |
 | Cinder Deep | 64×64 | Lava, granite ridges, the longest walks |
 | Two Thrones | 60×60 | Another keeper in the opposite corner; the first heart to break loses |
+| The Fortress | 64×64 | The heroes are at home in a castle; break its bell |
 
 Water and lava stop everybody but not arrows or fire, so a tower across a lake is a good idea.
 Granite cannot be dug. A fire trap beside lava needs no crates. Digging into a hidden chamber
@@ -290,8 +295,8 @@ gold and guards in it. Before the first raid a tomb has only the gold.
 **Without end.** The rules page of the title screen turns off the last raid. Every fifth raid then
 has a commander at its head, companies go on growing after the tenth until ten heroes come at once, everybody in them
 grows stronger with each raid, and past the tenth every other raid goes for the heart instead of the gold.
-There is no winning it; what counts is how many raids the heart outlives. Two Thrones is left out,
-because one of the two keepers has to fall.
+There is no winning it; what counts is how many raids the heart outlives. Two Thrones and the Fortress are left out,
+because somebody has to fall there.
 
 **Burdens.** Six of them, each a change to the `MapPlan` and nothing else, each worth more fame: no
 torches, commanders ahead of their time, greedy creatures, barren rock, raids that come faster, no
@@ -342,6 +347,18 @@ out, then tunnels over, gathers and marches. An attack leaves its own dungeon th
 the time to strike back. It knows where your heart is; that is the one thing it is told. Difficulty
 changes the length of the truce and the size of its garrison.
 
+### The Fortress
+
+A castle stands on the keeper's map, with a bell for a heart and up to twelve defenders. There are three ways in: the
+gate, which is near and where most of them stand, a few weak spots in the granite wall, and a flooded hall
+that wants a bridge. Five tiles dug in quick succession near the walls bring a patrol to look, so whoever digs slowly is not
+heard, and a bridge never is. Each blow at the bell calls everybody to it. While nobody of yours is inside, an
+empty post is taken again every eighty seconds. A rally costs nothing here. Sorties go for your heart, and after ten
+minutes they come whether you have dug your way to the castle or not.
+
+The first posts go to heroes who got away from you in earlier runs, campaign included. `Fugitives.cs` keeps their
+names in the browser, apart from any save.
+
 ### Events
 
 Now and then something wants an answer, and forty seconds later it settles itself with the last,
@@ -370,7 +387,7 @@ nobody opens it within three raids the creature comes back with a raid, on the o
 
 The first whole trip to each place brings an ornament as well, and later ones do now and then. Ornaments cost nothing, give nothing, and stand on
 any floor of yours that has no room on it. On the easiest level every trip is safe and always brings one.
-There nothing is ruined and nobody is taken. Two Thrones and today's map have no outings, and in the campaign neither have
+There nothing is ruined and nobody is taken. Two Thrones, the Fortress and today's map have no outings, and in the campaign neither have
 The First Dig, The Besieged Hall and The Silent Portal.
 
 ### Campaign
@@ -405,7 +422,7 @@ plans. A dungeon that does nothing has to lose, so does a crowd with nothing beh
 least two of three sensible plans have to win. `-Robots 3 -Plan turtle` plays one plan on three maps
 and prints how it went; add `-Merciless` for the hard setting. `-Land GraniteMarch` plays one land,
 `-Map Thrones` plays against the other keeper, `-War` runs only the checks of that keeper,
-`-Outings` only those of the outings, `-Balance` only what outings are worth,
+`-Siege gate`, `tunnel`, `water`, `rush` or `idle` only one way of dealing with the castle, `-Outings` only those of the outings, `-Balance` only what outings are worth,
 and `-Campaign 0` and `-Campaign 1` play the whole campaign, one side of every fork each, with `-Trips` going on outings.
 `-Plan Farm` (or any other place) plays somebody who robs that one place and nothing else.
 `-Endless` takes the last raid away and `-Under "Dark,Greed"` adds burdens.
@@ -692,6 +709,10 @@ a date always gives the same map, and that a torn book of records is replaced ra
 nobody dies where the forecast said it was easy, and that a robot who goes out with some sense wins as often as one who stays at
 home, while one who sends everybody all the time loses several times more creatures and, on the hardest level, the heart too.
 `SurroundingChecks` robs every place in turn and looks at the raid that follows, leaves a creature in its cell and gets one out.
+
+`FortressChecks` covers the castle: that every way in is there on every seed, that noise brings a patrol, that a siege goes on
+where it was saved, and that robots win by each of the three ways on at least two maps of three, while one who
+sends everybody through the gate at once loses, and so does one who only waits.
 
 ## Out of scope for this prototype
 

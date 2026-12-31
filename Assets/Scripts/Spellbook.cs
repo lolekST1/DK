@@ -64,6 +64,9 @@ namespace DK
                 _data.Cooldowns[i] = Mathf.Max(0f, _data.Cooldowns[i] - Time.deltaTime);
         }
 
+        /// <summary>See <see cref="MapPlan.Castle"/>.</summary>
+        public bool FreeRally;
+
         /// <summary>Each extra imp costs more than the last, so a crew is bought and not farmed.</summary>
         public int CostOf(Spell spell)
         {
@@ -71,7 +74,7 @@ namespace DK
             {
                 case Spell.Lightning: return 60;
                 case Spell.Heal: return 50;
-                case Spell.Rally: return 30;
+                case Spell.Rally: return FreeRally ? 0 : 30;
                 default: return 150 + 50 * Mathf.Max(0, _impCount() - _data.StartingImps);
             }
         }

@@ -38,6 +38,9 @@ namespace DK
         /// <summary>The other keeper, or null on a map without one.</summary>
         public readonly Rival Rival;
 
+        /// <summary>The heroes' castle, or null on a map without one.</summary>
+        public readonly Fortress Fortress;
+
         /// <summary>What will be told about all this.</summary>
         public readonly Annals Annals;
 
@@ -66,7 +69,7 @@ namespace DK
             Rooms.Configure(Grid, state.Rooms);
             Spillage = Make<LooseGold>("LooseGold");
             Spillage.Configure(Grid, state.Loose);
-            if (fresh) MapMaker.LayOut(plan, Grid, Rooms, state.Finds, state.Rival);
+            if (fresh) MapMaker.LayOut(plan, Grid, Rooms, state.Finds, state.Rival, state.Fortress);
 
             Fog = new Exploration(Grid, state.Fog, plan.Dark ? 1 : Exploration.Sight);
             var refuge = state.Finds.Find(f => f.Kind == FindKind.Refuge);
@@ -114,6 +117,7 @@ namespace DK
             Heroes.Endless = plan.Endless;
             Heroes.WarBehind = plan.WarBehind;
             Heroes.Purse = plan.Purse;
+            Heroes.GuardStrength = plan.GuardStrength;
             Heroes.Prison = Prison;
             Heroes.Around = new Surroundings(state.Outings);
             Heroes.HeartExposed = () => Heart.IsMoving;
@@ -146,6 +150,7 @@ namespace DK
             Hand = new EvilHand(Grid, state.Held);
             Spells = Make<Spellbook>("Spellbook");
             Spells.Configure(Grid, Economy, Heroes, Creatures, Fog, () => _imps.Count, SummonImp, Research, state.Spells);
+            Spells.FreeRally = plan.Castle;
             Possession = Make<Possession>("Possession");
             Possession.Configure(Economy);
             Incidents = Make<Incidents>("Incidents");
@@ -155,6 +160,7 @@ namespace DK
             Outings = Make<Outings>("Outings");
             Outings.Configure(plan, Rooms, Spillage, Creatures, Heroes, Research, Workshop, Larder, Ornaments, state.Outings);
             if (plan.Rival) Rival = new Rival(this, fresh);
+            if (plan.Castle) Fortress = new Fortress(this, fresh);
             Annals = new Annals(this);
             if (fresh) return;
 
@@ -189,6 +195,7 @@ namespace DK
                     foreach (var creature in Creatures.Creatures) if (creature.Level >= MapPlan.ChampionLevel) count++;
                     return count;
                 case Goal.Conquer: return Mathf.FloorToInt(100f * Rival.Heart.Damage);
+                case Goal.Silence: return Mathf.FloorToInt(100f * Fortress.Bell.Damage);
                 default: return 0;
             }
         }

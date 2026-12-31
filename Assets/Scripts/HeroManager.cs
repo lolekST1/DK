@@ -48,6 +48,7 @@ namespace DK
         public HeroKind Boss = HeroKind.Lord;
         public bool Storms, Council, Endless;
         public int WarBehind, Purse;
+        public float GuardStrength = 1f;
 
         /// <summary>Set while the heart is out in the open, which nobody up there means to miss.</summary>
         public Func<bool> HeartExposed;
@@ -73,7 +74,16 @@ namespace DK
 
         public IReadOnlyList<HeroAI> Heroes => _heroes;
 
-        public int HeroCount => _heroes.Count;
+        /// <summary>Those who are here on a raid. Whoever keeps a post in a castle is at home there.</summary>
+        public int HeroCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (var hero in _heroes) if (!hero.IsGuard) count++;
+                return count;
+            }
+        }
 
         public Battlefield Battlefield => _battlefield;
 
@@ -191,7 +201,7 @@ namespace DK
                 _data.RaidTimer = FirstRaidDelay;
             }
 
-            if (_heroes.Count >= MaxHeroes) return;
+            if (HeroCount >= MaxHeroes) return;
 
             _data.RaidTimer -= dt;
             if (NextWave == null && _data.RaidTimer <= ScoutSeconds) Scout();
@@ -239,7 +249,7 @@ namespace DK
             float pace = float.MaxValue;
             foreach (var member in wave.Members) pace = Mathf.Min(pace, HeroCatalog.Get(member.Kind).MoveSpeed);
 
-            for (int i = 0; i < wave.Members.Count && _heroes.Count < MaxHeroes; i++)
+            for (int i = 0; i < wave.Members.Count && HeroCount < MaxHeroes; i++)
             {
                 var hero = BuildHero(wave.Members[i], i, pace, wave.Twists);
                 if (storm) hero.Storm();
@@ -277,8 +287,8 @@ namespace DK
             var plan = _planner.Plan(sent + WarBehind, last && !Storms && !LordSent, Boss);
             plan.Storm = last && Storms;
 
-            // Every other raid of a council is somebody's own.
-            if (Council && !last && sent % 2 == 1 && sent / 2 < Others.Length)
+            // Every other raid of a council is somebody's own, also where there is no last one to wait for.
+            if (Council && (!last || WavesBeforeLord == 0) && sent % 2 == 1 && sent / 2 < Others.Length)
                 plan.Members.Insert(0, Chronicle.Recruit(Others[sent / 2]));
 
             return plan;
@@ -393,6 +403,17 @@ namespace DK
                 _data.All.Add(hero.Store());
                 RaidArrived?.Invoke(hero);
             }
+        }
+
+        /// <summary>Gives somebody a post to keep, from the start or on the way there from another place.</summary>
+        public void Garrison(HeroRecord who, Vector2Int post, Vector2Int? from = null)
+        {
+            var hero = Embody(null, who.Kind, Strength * GuardStrength);
+            hero.Enlist(who, from ?? post, 1000f, 0f);
+            hero.Guard(post);
+            _heroes.Add(hero);
+            _data.All.Add(hero.Store());
+            RaidArrived?.Invoke(hero);
         }
 
         /// <summary>Somebody let out of a cell: hardly on their feet, and off to the gate.</summary>

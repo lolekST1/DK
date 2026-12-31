@@ -191,11 +191,13 @@ namespace DK
             }
 
             // Only somebody with a tale to take home bothers to live to tell it.
-            if (IsAlive && !IsFleeing && Record != null && !Record.Stubborn && !Besieges && Health * 4 <= MaxHealth)
+            if (IsAlive && !IsFleeing && Record != null && !Record.Stubborn && Order.MayLeave && Health * 4 <= MaxHealth)
             {
                 IsFleeing = true;
                 BeginEscape();
             }
+
+            if (IsAlive && from != null && from.IsAlive) Order.Struck(this, from);
 
             // Turn on whatever hit it, unless it is already carrying loot — then the gate
             // matters more than the fight, and it will only stop for whatever blocks the way.
@@ -308,12 +310,72 @@ namespace DK
             Prayers++;
         }
 
-        bool Besieges => _stats.GoesForTheHeart || _data.Cornered || _data.Storming;
+        /// <summary>What it is here for, which can change on the way.</summary>
+        HeroOrder Order => _data.OnGuard ? HeroOrder.Guard : _stats.GoesForTheHeart || _data.Cornered || _data.Storming ? HeroOrder.Siege : HeroOrder.Robbery;
 
         public bool IsStorming => _data.Storming;
 
         /// <summary>Sends it for the heart instead of the gold. Whoever already has some goes home with it.</summary>
         public void Storm() => _data.Storming = CarriedGold <= 0 && !IsFleeing;
+
+        // ---------------------------------------------------------------- keeping a post
+
+        /// <summary>Belongs to a castle, and not to a raid. See <see cref="GuardOrder"/>.</summary>
+        public bool IsGuard => _data.OnGuard;
+
+        /// <summary>Where it stands when nothing is the matter.</summary>
+        public Vector2Int Post => _data.Post;
+
+        /// <summary>Somewhere else than at its post, for a reason.</summary>
+        public bool IsCalled => _data.Called;
+
+        /// <summary>Where it should be right now.</summary>
+        internal Vector2Int Station => _data.Called ? _data.Call : _data.Post;
+
+        const float SecondsOnWatch = 12f;
+
+        public void Guard(Vector2Int post)
+        {
+            _data.OnGuard = true;
+            _data.Post = post;
+        }
+
+        /// <summary>Sends it to a spot to see what is going on there. It comes back by itself.</summary>
+        public void Call(Vector2Int cell)
+        {
+            _data.Watch = SecondsOnWatch;
+            if (_data.Called && _data.Call == cell) return;
+
+            _data.Called = true;
+            _data.Call = cell;
+            if (State == HeroState.Fighting) return;
+            _walker.Stop();
+            _data.HasGoal = false;
+            _data.DecisionCooldown = 0f;
+        }
+
+        /// <summary>On its way to where it should be. False once there, or when there is no way.</summary>
+        internal bool TryReturn()
+        {
+            if (CurrentCell == Station || !_walker.SetPath(Station)) return false;
+
+            _data.Goal = Station;
+            _data.HasGoal = true;
+            return true;
+        }
+
+        internal void KeepWatch()
+        {
+            _data.Watch -= SecondsPerDecision;
+            if (_data.Watch <= 0f) _data.Called = false;
+        }
+
+        /// <summary>Everybody who is about, whichever side they are on.</summary>
+        internal IReadOnlyList<ICombatant> Company => _battlefield.Combatants;
+
+        internal bool Sees(ICombatant enemy) => Defences.ClearShot(_grid, _defences, CurrentCell, enemy.Cell);
+
+        internal bool CanGetAt(ICombatant enemy) => CanHit(enemy) || _grid.Joined(CurrentCell, enemy.Cell);
 
         // ---------------------------------------------------------------- what only commanders do
 
@@ -445,6 +507,8 @@ namespace DK
             if (gold > 0 && _loose != null) _loose.Drop(_data.Goal, gold);
         }
 
+        const float SecondsPerDecision = 0.5f;
+
         void TickAdvancing(float dt)
         {
             if (TryFindFight()) return;
@@ -460,59 +524,25 @@ namespace DK
             if (_data.HasGoal)
             {
                 _data.HasGoal = false;
-
-                // Arrived. Either at the heart it is besieging, or at the vault tile it came
-                // for — and a tile another hero may have already emptied.
-                if (Besieges)
-                {
-                    if (TrySiegeHeart()) return;
-                }
-                else if (CurrentCell == _data.Goal && Prison != null && Prison.CaptiveAt(_data.Goal) != null)
-                {
-                    Prison.Free(_data.Goal);
-                }
-                else if (CurrentCell == _data.Goal && Rob(_data.Goal) > 0)
-                {
-                    BeginEscape();
-                    return;
-                }
+                if (Order.Arrive(this)) return;
             }
 
             _data.DecisionCooldown -= dt;
             if (_data.DecisionCooldown > 0f) return;
-            _data.DecisionCooldown = 0.5f;
+            _data.DecisionCooldown = SecondsPerDecision;
 
-            if (_data.Cornered && _walker.SetPath(_data.Gate))
-            {
-                _data.Cornered = false;
-                BeginEscape();
-                return;
-            }
-
-            if (Besieges)
-            {
-                // No loot, no leaving: it came for the heart and stays until one of them is
-                // finished. Standing still is right if it cannot reach it — the defenders will
-                // come to it, which is the fight either way.
-                TrySiegeHeart();
-                return;
-            }
-
-            if (TrySelectCaptive() || TrySelectVault()) return;
-
-            // Nothing left worth stealing. Go home rather than stand in the corridor.
-            BeginEscape();
+            Order.Decide(this);
         }
 
         void TickFighting(float dt)
         {
-            if (_enemy == null || !_enemy.IsAlive || (_battlefield != null && !_battlefield.IsPresent(_enemy)))
+            if (_enemy == null || !_enemy.IsAlive || (_battlefield != null && !_battlefield.IsPresent(_enemy)) || !Order.Minds(this, _enemy))
             {
                 _enemy = null;
                 _walker.Stop();
                 _data.HasGoal = false;
                 _data.DecisionCooldown = 0f;
-                State = (CarriedGold > 0 || IsFleeing) && !Besieges
+                State = (CarriedGold > 0 || IsFleeing) && Order.MayLeave
                     ? HeroState.Escaping
                     : HeroState.Advancing;
 
@@ -613,7 +643,7 @@ namespace DK
 
         // ---------------------------------------------------------------- helpers
 
-        void BeginEscape()
+        internal void BeginEscape()
         {
             State = HeroState.Escaping;
             _enemy = null;
@@ -621,12 +651,39 @@ namespace DK
             _walker.SetPath(_data.Gate);
         }
 
+        /// <summary>The way home it had no hope of is open again.</summary>
+        internal bool TryLeaveCorner()
+        {
+            if (!_data.Cornered || !_walker.SetPath(_data.Gate)) return false;
+
+            _data.Cornered = false;
+            BeginEscape();
+            return true;
+        }
+
+        internal bool TryFreeCaptive()
+        {
+            if (CurrentCell != _data.Goal || Prison == null || Prison.CaptiveAt(_data.Goal) == null) return false;
+
+            Prison.Free(_data.Goal);
+            return true;
+        }
+
+        /// <summary>Helps itself where it stands, and is off with it. Another may have been here first.</summary>
+        internal bool TryRob()
+        {
+            if (CurrentCell != _data.Goal || Rob(_data.Goal) <= 0) return false;
+
+            BeginEscape();
+            return true;
+        }
+
         /// <summary>
         /// Walks at the heart, and starts swinging once it is next to it. The heart is a
         /// structure, so it never turns up in an ordinary enemy search — it has to be asked
         /// for by name, and only what came for it does that.
         /// </summary>
-        bool TrySiegeHeart()
+        internal bool TrySiegeHeart()
         {
             if (_heart == null || !_heart.IsAlive) return false;
 
@@ -640,7 +697,7 @@ namespace DK
         }
 
         /// <summary>Friends before gold, for everybody who has any. A thief works alone.</summary>
-        bool TrySelectCaptive()
+        internal bool TrySelectCaptive()
         {
             if (Prison == null || !_stats.FightsBack) return false;
 
@@ -656,7 +713,7 @@ namespace DK
         }
 
         /// <summary>Nearest vault tile that actually has gold on it and can be walked to.</summary>
-        bool TrySelectVault()
+        internal bool TrySelectVault()
         {
             if (_rooms == null) return false;
 
@@ -733,10 +790,14 @@ namespace DK
         bool TryFindFight()
         {
             if (_battlefield == null || !_stats.FightsBack) return false;
-            if (!_battlefield.TryFindNearestEnemy(this, _stats.AlertRange, out var enemy)) return false;
+            _minds ??= other => Order.Minds(this, other);
+            if (!_battlefield.TryFindNearestEnemy(this, _stats.AlertRange, false, out var enemy, _minds)) return false;
 
             return Engage(enemy);
         }
+
+        // Kept, because it is asked about every frame.
+        System.Predicate<ICombatant> _minds;
 
         bool Engage(ICombatant enemy)
         {

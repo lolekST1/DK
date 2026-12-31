@@ -56,6 +56,18 @@ namespace DK
         /// <summary>The book of what has been done so far, for as long as the browser keeps it.</summary>
         public static Records Records => _records ??= Records.Load();
 
+        static Fugitives _fugitives;
+
+        /// <summary>Whoever has got away so far, and will be found in the castle.</summary>
+        public static Fugitives Fugitives => _fugitives ??= Fugitives.Load();
+
+        static MapPlan Single()
+        {
+            var plan = MapCatalog.Make(Map, Difficulty, Seed, Endless, Burdens);
+            Fugitives.Man(plan);
+            return plan;
+        }
+
         public static GameState TakeState()
         {
             var state = Loaded;
@@ -63,7 +75,7 @@ namespace DK
             if (state != null || !Started) (Land, Day) = (LandId.None, 0);
             if (state == null)
                 // Behind the title it is always the same quiet corner of the smallest map.
-                return new GameState(Started && Day > 0 ? MapCatalog.Daily(Day) : Started ? MapCatalog.Make(Map, Difficulty, Seed, Endless, Burdens) : MapCatalog.Make(MapKind.Hollow, Difficulty.Keeper, ClassicSeed));
+                return new GameState(Started && Day > 0 ? MapCatalog.Daily(Day) : Started ? Single() : MapCatalog.Make(MapKind.Hollow, Difficulty.Keeper, ClassicSeed));
 
             // So that playing it again means this one.
             Started = true;

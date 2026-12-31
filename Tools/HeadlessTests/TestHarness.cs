@@ -23,6 +23,7 @@ public static partial class TestHarness
         StageThreeChecks();
         StageFourChecks();
         StageFiveChecks();
+        FortressChecks();
         BalanceChecks();
 
         var world = NewWorld("Main", 1337);

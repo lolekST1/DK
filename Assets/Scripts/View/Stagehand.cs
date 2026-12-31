@@ -118,7 +118,7 @@ namespace DK
         void OnLoosed(ActorView who, Vector3 to)
         {
             // Hidden is also whoever the player is looking out of, and that one's arrows are seen.
-            if (who.Hidden && who.Source is CreatureAI { Side: Side.Rival }) return;
+            if (who.Hidden && (who.Source is CreatureAI { Side: Side.Rival } || who.Source is HeroAI { IsGuard: true })) return;
             Missile.Throw(who.Kind, who.Chest + who.transform.forward * 0.25f + Vector3.up * 0.1f, to, transform, _fx);
         }
 
@@ -182,7 +182,7 @@ namespace DK
 
         void OnHit(ICombatant victim, int amount)
         {
-            if (_rival != null && !_game.Fog.IsExplored(victim.Cell)) return;
+            if ((_rival != null || _game.Dungeon.Fortress != null) && !_game.Fog.IsExplored(victim.Cell)) return;
 
             var view = ActorView.Of(victim);
             if (view != null) view.Hit();
@@ -195,7 +195,7 @@ namespace DK
                 return;
             }
 
-            bool steel = victim is HeroAI;
+            bool steel = victim is HeroAI || victim is DungeonHeart { Side: Side.Hero };
             _fx.Burst(FxKind.Sparks, at, steel ? 10 : 4, new Color(2.8f, 1.9f, 0.9f), 2.4f, 0.04f, 0.3f);
             if (!steel) _fx.Burst(FxKind.Chips, at, 7, new Color(0.45f, 0.02f, 0.02f, 1f), 1.7f, 0.05f, 0.7f);
             if (victim.IsStructure)
@@ -214,14 +214,14 @@ namespace DK
 
         ActorView Embody(RivalDigger digger) => ActorView.Create(digger, ModelKind.Imp, transform, _fx, RoomView.ForeignTint);
 
-        /// <summary>What the other keeper's people do in the dark is not for the player to see.</summary>
-        void HideRival()
+        /// <summary>What the other keeper's people or a garrison do in the dark is not for the player to see.</summary>
+        void HideUnseen()
         {
-            if (_rival == null) return;
+            if (_rival == null && _game.Dungeon.Fortress == null) return;
 
             foreach (var view in ActorView.All)
             {
-                if (view.Source == null || !(view.Source is ICombatant who) || who.Side != Side.Rival) continue;
+                if (view.Source == null || !(view.Source is ICombatant who) || who.Side != Side.Rival && !(who is HeroAI { IsGuard: true })) continue;
                 bool dark = !_game.Fog.IsExplored(who.Cell);
                 if (view.Hidden != dark) view.Hidden = dark;
             }
@@ -265,6 +265,8 @@ namespace DK
             var at = hero.transform.position;
             bool lord = HeroCatalog.Commands(hero.Kind);
             Embody(hero);
+            // Somebody has taken a post, a long way off and without a word.
+            if (hero.IsGuard) return;
 
             _light.Flash(at + Vector3.up, new Color(2.5f, 4f, 7f), 6f, 1.1f);
             _fx.Ring(at, 3.5f, new Color(0.8f, 1.5f, 3f, 1f), 0.9f);
@@ -446,7 +448,7 @@ namespace DK
         void LateUpdate()
         {
             ShakeDust();
-            HideRival();
+            HideUnseen();
             _sound.Dread = Mathf.MoveTowards(_sound.Dread, Tension(), Time.unscaledDeltaTime * 0.4f);
 
             _v.Clear();
