@@ -152,6 +152,19 @@ namespace DK
             "The Miser's Dig", "Penny's Pantry", "Spiżarnia Skąpca",
             "Cinder Deep", "The Cocoa Volcano", "Kakaowy Wulkan",
             "Two Thrones", "Two Cakes", "Dwa Torty",
+            "The Fortress", "The Gingerbread Castle", "Piernikowy Zamek",
+            "This time the castle is theirs. Break the gate, dig under the wall or bridge the flooded hall", "Somebody has baked a whole castle. Go in by the door, nibble through a wall or cross the lemonade", "Ktoś upiekł cały zamek! Można wejść drzwiami, przegryźć się przez ścianę albo przejść po moście nad lemoniadą",
+            "Break the bell of the castle", "Eat the bell of the gingerbread castle", "Zjedz dzwon z piernikowego zamku",
+            "Castle bell ", "Gingerbread bell ", "Piernikowy dzwon ",
+            "The castle stands open. Get your creatures ready, then lead them to the bell with a rally, which costs nothing here.", "The castle door is open. Send for the ice cream van right under the bell, and every sweetie will come running. It is free here.", "Zamek stoi otworem. Zaproś lodziarnię pod sam dzwon, a słodziaki przybiegną tam wszystkie naraz, i to za darmo.",
+            "Get into the castle by its gate, under the wall or over the flooded hall. Whoever digs slowly near the walls is not heard.", "Go in by the castle door, nibble through a wall or build a bridge over the lemonade. Munch quietly near the walls, somebody is napping in there.", "Do zamku wejdziesz drzwiami, dziurą wygryzioną w ścianie albo mostem nad lemoniadą. Przy ścianach chrup cichutko, bo w środku ktoś drzemie.",
+            "They have heard you digging, and somebody is coming to look", "Somebody in the castle has heard the munching and is coming to look", "W zamku usłyszeli chrupanie i ktoś idzie zobaczyć, kto tak smacznie je",
+            "The bell is ringing, and the whole garrison is running to it", "Ding dong! The whole castle is running to the bell in slippers", "Bim-bom! Cały zamek biegnie do dzwonu w samych kapciach",
+            "There is the bell of the castle", "There is the gingerbread bell", "Widać już piernikowy dzwon",
+            "Those who once got away from you keep the castle: ", "Old friends live in this castle: ", "W zamku mieszkają starzy znajomi: ",
+            ", got away from you before", ", has been to tea before", ", był już kiedyś na podwieczorku",
+            "The bell is broken, and there is nobody left in the castle for it to call.", "The bell is eaten, and the whole castle is asleep with crumbs on its chin.", "Po dzwonie zostały okruszki, a cały zamek śpi z lukrem na brodzie.",
+            "The bell of the castle rings on, and tonight it rings for those who kept it.", "The gingerbread bell rings on. It must be time for another helping.", "Piernikowy dzwon dzwoni dalej, więc pora na dokładkę.",
             "A small dig in plain rock, and the best place to learn", "A small, soft place. If you fall over, you bounce", "Mała i miękka kraina, w której kto się przewróci, ten się odbije",
             "Lakes to bridge or to hide behind, and chambers somebody left in a hurry", "Lakes of lemonade. The fish have had enough and moved to the tap", "Jeziora lemoniady. Rybom kręciło w nosie od bąbelków, więc przeniosły się do kranu",
             "No workshop and no guard posts. Fill the vault before it is emptied for you", "No workshop, no deckchairs. Uncle Penny only lends them to snails", "Bez warsztatu i leżaków, bo Wujek Skąpiec pożycza je tylko ślimakom",
@@ -427,7 +440,7 @@ namespace DK
             "No mercy asked", "Eyes bigger than the stomach", "Oczy większe niż brzuch",
             "A persuasive jailer", "Teacher of the year", "Wychowanie przedszkolne",
             "One throne", "One cake", "Jeden tort",
-            "Lord of five dungeons", "Five desserts", "Pięć deserów",
+            "Lord of every dungeon", "Every dessert", "Komplet deserów",
             "The mountain stands", "The meringue stands", "Beza nie do ruszenia");
 
         static Dictionary<string, (string, string)> Texts(params string[] texts)

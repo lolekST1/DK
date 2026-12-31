@@ -111,6 +111,11 @@ namespace DK
                 if (_game.Heart.IsMoving) Block(_game.Heart.Cell.x * Scale - 2, _game.Heart.Cell.y * Scale - 2, Scale + 4, new Color32(255, 40, 30, 255));
             }
 
+            var castle = _game.Dungeon.Fortress;
+            if (castle != null && _game.Fog.IsExplored(castle.Bell.Cell)) Block((castle.Bell.Cell.x - 1) * Scale, (castle.Bell.Cell.y - 1) * Scale, 3 * Scale, new Color32(255, 214, 120, 255));
+            // The way in that everybody knows about, until somebody has been through it.
+            else if (castle != null && blink) Block((castle.Gate.x - 1) * Scale, (castle.Gate.y - 1) * Scale, 3 * Scale, new Color32(90, 160, 240, 255));
+
             foreach (var view in ActorView.All)
             {
                 if (view.Source == null || view.Source is CaptiveBody || view.Hidden) continue;

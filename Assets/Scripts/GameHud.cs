@@ -357,6 +357,7 @@ namespace DK
                 case Goal.HoldOut: return T("Hold out ", "Wytrwaj ") + $"{Mathf.Max(0, all - now) / 60}:{Mathf.Max(0, all - now) % 60:00}";
                 case Goal.MoveHeart: return _game.Heart.IsHeldUp ? T("The heart is held up", "Serce nie może przejść") : T("The way of the heart ", "Droga serca ") + now + "%";
                 case Goal.Scholar: return T("Subjects ", "Badania ") + now + "/" + all;
+                case Goal.Silence: return T("Castle bell ", "Dzwon twierdzy ") + (all - now) + "%";
                 case Goal.Conquer: return T("Their heart ", "Serce rywala ") + (all - now) + "%";
                 default: return T("Champions ", "Mistrzowie ") + now + "/" + all;
             }
@@ -448,6 +449,11 @@ namespace DK
 
             if (rival != null) return _game.Plan.GoalText + ".";
 
+            if (_game.Dungeon.Fortress is Fortress castle)
+                return _game.Grid.IsConnectedToBase(castle.Bell.Cell)
+                    ? T("The castle stands open. Get your creatures ready, then lead them to the bell with a rally, which costs nothing here.", "Droga do twierdzy stoi otworem. Przygotuj stwory do walki, a potem poprowadź je pod dzwon zbiórką, która nic tu nie kosztuje.")
+                    : T("Get into the castle by its gate, under the wall or over the flooded hall. Whoever digs slowly near the walls is not heard.", "Do twierdzy dostaniesz się bramą, podkopem pod murem albo mostem przez zalane lochy. Przy murach kop powoli, a nikt Cię nie usłyszy.");
+
             if (_game.Plan.Storms)
                 return heroes.WavesUntilLord == 0 && heroes.WavesSent > 0
                     ? T("They have stopped caring about the gold. Every raid from now on is after the heart.", "Złoto przestało ich obchodzić i od tej pory każdy najazd idzie prosto po serce.")
@@ -496,7 +502,7 @@ namespace DK
             };
             heroes.WaveArrived += plan =>
             {
-                var first = heroes.HeroCount > 0 ? heroes.Heroes[heroes.HeroCount - 1] : null;
+                var first = heroes.HeroCount > 0 ? heroes.Heroes[heroes.Heroes.Count - 1] : null;
                 var gate = first != null ? CellOf(first) : _game.Rooms.HeroGateCell;
                 Say(plan.Lord ? Boss + T(" has come for the heart", " przychodzi po serce")
                     : plan.Storm ? T("They are storming the heart", "Szturm na serce lochu")
@@ -539,10 +545,25 @@ namespace DK
                 };
             }
 
+            var castle = _game.Dungeon.Fortress;
+            if (castle != null)
+            {
+                bool rung = castle.Bell.Damage > 0f;
+                castle.Heard += noise => Say(T("They have heard you digging, and somebody is coming to look", "W twierdzy usłyszeli kopanie i ktoś idzie sprawdzić, co się dzieje"), UiKit.Blood, noise);
+                castle.Bell.Damaged += (_, _) =>
+                {
+                    if (!rung) Say(T("The bell is ringing, and the whole garrison is running to it", "Dzwon bije na trwogę i cała załoga twierdzy biegnie go bronić"), UiKit.Blood, castle.Bell.Cell);
+                    rung = true;
+                };
+                if (_game.Plan.Defenders.Count > 0 && _game.Director.Elapsed <= 0f)
+                    Say(T("Those who once got away from you keep the castle: ", "Twierdzy bronią ci, którzy kiedyś Ci uciekli: ") + string.Join(", ", _game.Plan.Defenders.ConvertAll(d => d.Name)), UiKit.Blood, castle.Gate);
+            }
+
             _game.Fog.Revealed += (x, z) =>
             {
                 var cell = new Vector2Int(x, z);
                 if (rival != null && cell == rival.Heart.Cell) Say(T("You have found the other keeper's heart", "Serce rywala odnalezione"), new Color(0.80f, 0.55f, 1f), cell);
+                if (castle != null && cell == castle.Bell.Cell) Say(T("There is the bell of the castle", "Widać już dzwon twierdzy"), UiKit.Gold, cell);
                 if (cell == _game.Rooms.PortalCell) Say(T("You have found the portal", "Portal odnaleziony"), new Color(0.80f, 0.55f, 1f), cell);
                 if (cell == _game.Rooms.HeroGateCell) Say(T("A hero gate. They will come through it", "To brama bohaterów. Tędy będą wchodzić"), new Color(0.55f, 0.80f, 1f), cell);
             };
@@ -952,11 +973,12 @@ namespace DK
         {
             Builder.Length = 0;
             Builder.Append(Title(who.Record.Epithet)).Append(HeroCatalog.Commands(who.Kind) ? T("Commander", "Dowódca") : TradeOf(who.Record));
-            if (who.Record.Level > 0 && !who.Record.HasPast) Builder.Append(T(", been here " + (who.Record.Level == 1 ? "before" : who.Record.Level + " times"), ", " + (who.Record.Level + 1) + ". raz w lochu"));
+            if (who.IsGuard && who.Record.Level > 0) Builder.Append(T(", got away from you before", who.Record.Female ? ", kiedyś Ci uciekła" : ", kiedyś Ci uciekł"));
+            else if (who.Record.Level > 0 && !who.Record.HasPast) Builder.Append(T(", been here " + (who.Record.Level == 1 ? "before" : who.Record.Level + " times"), ", " + (who.Record.Level + 1) + ". raz w lochu"));
             Builder.Append(", ").Append(who.Health).Append('/').Append(who.MaxHealth).Append(T(" health", " zdrowia")).Append("\n<color=#bdab99>").Append(Advice(who.Kind)).Append("</color>");
             if (who.Record.Grudge.HasValue)
                 Builder.Append("\n<color=#db291a>").Append(T("Armed against every " + CreatureCatalog.NameOf(who.Record.Grudge.Value), "Ma sposób na pokonanie " + OfMany(who.Record.Grudge.Value))).Append("</color>");
-            Builder.Append(who.Record.Stubborn ? T("\nWill never run", "\nNigdy nie ucieka") : who.IsFleeing ? T("\nRunning for the gate", "\nUcieka do bramy") : T("\nWill run when badly hurt", "\nCiężko ranny rzuci się do ucieczki"));
+            Builder.Append(who.IsGuard ? T("\nKeeps the castle", "\nBroni twierdzy") : who.Record.Stubborn ? T("\nWill never run", "\nNigdy nie ucieka") : who.IsFleeing ? T("\nRunning for the gate", "\nUcieka do bramy") : T("\nWill run when badly hurt", "\nCiężko ranny rzuci się do ucieczki"));
             if (who.CarriedGold > 0) Builder.Append(T("\n<color=#ffcc61>Carrying ", "\n<color=#ffcc61>Niesie złoto: ")).Append(who.CarriedGold).Append(T(" gold", "")).Append("</color>");
             return Builder.ToString();
         }

@@ -737,7 +737,9 @@ namespace DK
         // Kept, because it is asked about every frame.
         Predicate<ICombatant> _canGetAt;
 
-        bool CanGetAt(ICombatant enemy) => CanHit(enemy) || _grid.Joined(CurrentCell, enemy.Cell);
+        /// <summary>A garrison at home in its castle is left alone until somebody is sent there, like another keeper's.</summary>
+        bool CanGetAt(ICombatant enemy) => CanHit(enemy) ||
+            _grid.Joined(CurrentCell, enemy.Cell) && !(enemy is HeroAI { IsGuard: true } && !Battlefield.InReach(this, enemy, Battlefield.FeudRange));
 
         /// <summary>
         /// With nobody left in the way, another keeper's heart is next. The other keeper's

@@ -195,7 +195,7 @@ namespace DK
                 case Feat.Turncoats: return T("A persuasive jailer", "Dar przekonywania");
                 case Feat.Explorer: return T("No stone unturned", "Do ostatniego kamienia");
                 case Feat.Dethroned: return T("One throne", "Jeden tron");
-                case Feat.EveryMap: return T("Lord of five dungeons", "Pięć lochów");
+                case Feat.EveryMap: return T("Lord of every dungeon", "Komplet lochów");
                 case Feat.FifteenRaids: return T("A tough nut", "Twardy orzech");
                 case Feat.TwentyFiveRaids: return T("The mountain stands", "Niewzruszona góra");
                 case Feat.FiveDays: return T("Day after day", "Dzień za dniem");

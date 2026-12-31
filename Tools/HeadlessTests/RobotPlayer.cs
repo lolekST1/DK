@@ -40,11 +40,29 @@ public class RobotPlayer
         /// <summary>Sends the best there are, wherever and whenever the gate lets them.</summary>
         public bool Reckless;
 
+        /// <summary>How it means to get into a castle, where there is one.</summary>
+        public Way? Into;
+
         public Plan As(string name) => new Plan
         {
             Name = name, Rooms = ((RoomType, int)[])Rooms.Clone(), Topics = Topics, OpensGate = OpensGate, MinesGems = MinesGems,
             Fortifies = Fortifies, Casts = Casts, Separates = Separates, Jails = Jails,
         };
+    }
+
+    public enum Way
+    {
+        /// <summary>By the gate, with a garrison got ready for it, and the yard first.</summary>
+        Gate,
+
+        /// <summary>Through the weak spot at the side, one tile at a time.</summary>
+        Tunnel,
+
+        /// <summary>Over the flooded hall.</summary>
+        Water,
+
+        /// <summary>By the gate, with whoever there is, as soon as there is anybody.</summary>
+        Rush,
     }
 
     const float Step = 1f / 20f;
@@ -108,7 +126,7 @@ public class RobotPlayer
             if (IsGem(x, z) && IsGem(x + 1, z) && IsGem(x, z + 1)) _gems = new Vector2Int(x, z);
         _portalMarked = !_rooms.HasPortal;
         _gemsMarked = _gems == default;
-        _gateMarked = state.Map.Rival;
+        _gateMarked = state.Map.Rival || state.Map.Castle;
 
         _dungeon.Outings.Returned += report =>
         {
@@ -190,6 +208,7 @@ public class RobotPlayer
             }
 
         if (_dungeon.Rival != null) Feud();
+        if (_dungeon.Fortress != null) Besiege();
         if (_plan.Fortifies) Fortify();
         if (_plan.Casts) Cast();
         if (_plan.Raids || _plan.Reckless) GoUp();
@@ -219,6 +238,107 @@ public class RobotPlayer
             }
         }
         else _storming = _gathered = false;
+    }
+
+    readonly List<Vector2Int> _approach = new List<Vector2Int>();
+
+    /// <summary>
+    /// Digs up to the castle its own way, waits outside until everybody is there, and goes in.
+    /// Falls back when it has gone wrong, and comes home when they come out.
+    /// </summary>
+    void Besiege()
+    {
+        var castle = _dungeon.Fortress;
+        var way = _plan.Into ?? Way.Gate;
+        var data = _dungeon.State.Fortress;
+        bool rush = way == Way.Rush;
+
+        if (Heroes.HeroCount > 0 && !_storming)
+        {
+            _spells.Cast(Spell.Rally, _grid.BaseCell + new Vector2Int(0, 2));
+            return;
+        }
+
+        float theirs = 0f;
+        foreach (var hero in Heroes.Heroes) if (hero.IsGuard) theirs += hero.Health * HeroCatalog.Get(hero.Kind).Damage / 1000f;
+        bool strong = rush ? Creatures.CreatureCount >= 3 : Creatures.CreatureCount >= 7 && Might(Creatures) > theirs * (_storming ? 0.25f : 0.9f);
+        if (!strong)
+        {
+            _storming = _gathered = false;
+            return;
+        }
+
+        if (!_wayDug)
+        {
+            _wayDug = true;
+            Approach(way, data);
+        }
+
+        // The last of the water, plank by plank.
+        foreach (var cell in _approach) if (_grid.GetTileState(cell.x, cell.y) == TileState.Water) _rooms.Build(cell.x, cell.y, RoomType.Bridge);
+        if (!_grid.IsConnectedToBase(castle.Bell.Cell)) return;
+
+        _storming = true;
+        if (rush || AtTheWall(way)) _spells.Cast(Spell.Rally, way == Way.Gate && YardHeld(data) ? data.At(-4, 2) : castle.Bell.Cell);
+        else _spells.Cast(Spell.Rally, _camp);
+    }
+
+    /// <summary>Whether anybody is still behind the gate.</summary>
+    bool YardHeld(FortressData data)
+    {
+        foreach (var hero in Heroes.Heroes)
+            if (hero.IsGuard && Math.Abs(hero.CurrentCell.x - data.At(-4, 0).x) + Math.Abs(hero.CurrentCell.y - data.At(-4, 0).y) < 6) return true;
+        return false;
+    }
+
+    void Approach(Way way, FortressData data)
+    {
+        // Looked up on the ground: a person would have to find these.
+        var into = data.At(-Fortress.Wall - 1, 0);
+        for (int a = -Fortress.Wall + 1; a < Fortress.Wall; a++)
+        {
+            var side = data.At(a, -Fortress.Wall);
+            if (way == Way.Tunnel && _grid.GetTileState(side.x, side.y) == TileState.Rock) into = side;
+            var pool = data.At(a, Fortress.Wall);
+            if (way != Way.Water || _grid.GetTileState(pool.x, pool.y) != TileState.Water) continue;
+            into = data.At(a, Fortress.Wall + 7);
+            for (int c = Fortress.Wall + 6; c >= Fortress.Wall; c--) _approach.Add(data.At(a, c));
+            break;
+        }
+
+        // Well clear of the walls until the last moment, which is what makes it quiet.
+        var route = Tunnel.Route(_grid, _grid.BaseCell, c => c == into, 1, 2, c => c != into && !(way == Way.Tunnel && c == data.At(0, 0)) && Loud(c, into, data));
+        if (route == null) route = Tunnel.Route(_grid, _grid.BaseCell, c => c == into, 1, 2);
+        foreach (var cell in route) _grid.MarkForDigging(cell.x, cell.y);
+        _camp = route[Math.Max(0, route.Count - (way == Way.Water ? 3 : 7))];
+    }
+
+    /// <summary>Near the wall, and not on the straight line up to the place it is after.</summary>
+    static bool Loud(Vector2Int cell, Vector2Int into, FortressData data)
+    {
+        int reach = Fortress.Wall + Fortress.Earshot;
+        if (Math.Max(Math.Abs(cell.x - data.Centre.x), Math.Abs(cell.y - data.Centre.y)) > reach) return false;
+        int ahead = (cell.x - into.x) * data.Ahead.x + (cell.y - into.y) * data.Ahead.y, across = (cell.x - into.x) * data.Across.x + (cell.y - into.y) * data.Across.y;
+        return ahead != 0 && across != 0;
+    }
+
+    bool AtTheWall(Way way)
+    {
+        if (_gathered) return true;
+
+        int near = 0;
+        foreach (var creature in Creatures.Creatures)
+            if (Math.Abs(creature.CurrentCell.x - _camp.x) + Math.Abs(creature.CurrentCell.y - _camp.y) < 6) near++;
+        return _gathered = near * 3 >= Creatures.CreatureCount * 2;
+    }
+
+    string DescribeCastle()
+    {
+        var castle = _dungeon.Fortress;
+        if (castle == null) return "";
+        int guards = 0;
+        foreach (var hero in Heroes.Heroes) if (hero.IsGuard) guards++;
+        return $"\n    castle bell {castle.Bell.Health}/{castle.Bell.MaxHealth} guards {guards} patrols {castle.Patrols} storming {_storming} gathered {_gathered} open {_grid.IsConnectedToBase(castle.Bell.Cell)}";
     }
 
     Vector2Int _camp;
@@ -333,6 +453,9 @@ public class RobotPlayer
 
             int distance = Math.Abs(x - _grid.BaseCell.x) + Math.Abs(z - _grid.BaseCell.y);
             if (distance >= best) continue;
+
+            // Nor those by the castle: there is a time and a way for that.
+            if (_dungeon.Fortress != null && _dungeon.Fortress.Within(new Vector2Int(x, z), 14)) continue;
 
             // Nor those on the other keeper's half.
             if (_dungeon.Rival != null && Math.Abs(x - _dungeon.Rival.Heart.Cell.x) + Math.Abs(z - _dungeon.Rival.Heart.Cell.y) < distance + 4) continue;
@@ -513,7 +636,7 @@ public class RobotPlayer
         foreach (var reason in _reasons) parts.Add(reason.Value + " " + reason.Key);
         return $"{_plan.Name,-9} {Result,-7} {Minutes,4:0}min wave {Heroes.WavesSent,2} heart {Heart.Health,3} gold {_economy.Gold,4}/{_economy.Capacity,-4} " +
                $"floor {_loose.Total,4} mined {_economy.TotalBanked,5} slain {Heroes.Repelled,2} away {Heroes.Escaped,2} stolen {Heroes.GoldStolen,4} " +
-               $"dead {Creatures.Fallen,2} left {Creatures.Departed,2} unpaid {Creatures.MissedPayments,2} topics {_research.KnownCount} lv {levels,2} {(_plan.Raids || _plan.Reckless ? "trips " + string.Join("/", _trips) + " lost " + _lost + " taken " + Taken + "/" + _rescued + " " : "")}jail {_dungeon.Prison.Taken}/{_dungeon.Prison.Turned}/{_dungeon.Prison.Ransomed}/{_dungeon.Prison.Freed} | {string.Join(", ", parts)}" + DescribeRival();
+               $"dead {Creatures.Fallen,2} left {Creatures.Departed,2} unpaid {Creatures.MissedPayments,2} topics {_research.KnownCount} lv {levels,2} {(_plan.Raids || _plan.Reckless ? "trips " + string.Join("/", _trips) + " lost " + _lost + " taken " + Taken + "/" + _rescued + " " : "")}jail {_dungeon.Prison.Taken}/{_dungeon.Prison.Turned}/{_dungeon.Prison.Ransomed}/{_dungeon.Prison.Freed} | {string.Join(", ", parts)}" + DescribeRival() + DescribeCastle();
     }
 
     // ---------------------------------------------------------------- the ways
@@ -533,6 +656,13 @@ public class RobotPlayer
             lover.Raids = true;
             lover.Only = errand;
             plans.Add(lover);
+        }
+
+        foreach (Way way in Enum.GetValues(typeof(Way)))
+        {
+            var besieger = plans.Find(p => p.Name == (way == Way.Rush ? "horde" : "barracks")).As(way.ToString().ToLowerInvariant());
+            besieger.Into = way;
+            plans.Add(besieger);
         }
 
         return plans;
@@ -722,7 +852,7 @@ public static partial class TestHarness
         var land = Enum.Parse<LandId>(where);
         foreach (var plan in RobotPlayer.Plans())
         {
-            if (only != "" ? only != plan.Name : plan.Only.HasValue) continue;
+            if (only != "" ? only != plan.Name : plan.Only.HasValue || plan.Into.HasValue) continue;
             int won = 0;
             for (int seed = 1; seed <= seeds; seed++)
             {
@@ -741,7 +871,7 @@ public static partial class TestHarness
     /// <summary>The whole table: pwsh -File Tools/HeadlessTests/run.ps1 -Robots 5</summary>
     public static int Robots(int seeds, string only, bool verbose, string map)
     {
-        foreach (var name in RobotPlayer.Plans().FindAll(p => only != "" || !p.Only.HasValue).ConvertAll(p => p.Name))
+        foreach (var name in RobotPlayer.Plans().FindAll(p => only != "" || !p.Only.HasValue && !p.Into.HasValue).ConvertAll(p => p.Name))
         {
             if (only != "" && only != name) continue;
             int won = 0;

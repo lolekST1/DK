@@ -197,6 +197,8 @@ namespace DK
                 BeginEscape();
             }
 
+            if (IsAlive && from != null && from.IsAlive) Order.Struck(this, from);
+
             // Turn on whatever hit it, unless it is already carrying loot — then the gate
             // matters more than the fight, and it will only stop for whatever blocks the way.
             // A thief never turns at all: catching it is the whole problem it poses.
@@ -309,12 +311,71 @@ namespace DK
         }
 
         /// <summary>What it is here for, which can change on the way.</summary>
-        HeroOrder Order => _stats.GoesForTheHeart || _data.Cornered || _data.Storming ? HeroOrder.Siege : HeroOrder.Robbery;
+        HeroOrder Order => _data.OnGuard ? HeroOrder.Guard : _stats.GoesForTheHeart || _data.Cornered || _data.Storming ? HeroOrder.Siege : HeroOrder.Robbery;
 
         public bool IsStorming => _data.Storming;
 
         /// <summary>Sends it for the heart instead of the gold. Whoever already has some goes home with it.</summary>
         public void Storm() => _data.Storming = CarriedGold <= 0 && !IsFleeing;
+
+        // ---------------------------------------------------------------- keeping a post
+
+        /// <summary>Belongs to a castle, and not to a raid. See <see cref="GuardOrder"/>.</summary>
+        public bool IsGuard => _data.OnGuard;
+
+        /// <summary>Where it stands when nothing is the matter.</summary>
+        public Vector2Int Post => _data.Post;
+
+        /// <summary>Somewhere else than at its post, for a reason.</summary>
+        public bool IsCalled => _data.Called;
+
+        /// <summary>Where it should be right now.</summary>
+        internal Vector2Int Station => _data.Called ? _data.Call : _data.Post;
+
+        const float SecondsOnWatch = 12f;
+
+        public void Guard(Vector2Int post)
+        {
+            _data.OnGuard = true;
+            _data.Post = post;
+        }
+
+        /// <summary>Sends it to a spot to see what is going on there. It comes back by itself.</summary>
+        public void Call(Vector2Int cell)
+        {
+            _data.Watch = SecondsOnWatch;
+            if (_data.Called && _data.Call == cell) return;
+
+            _data.Called = true;
+            _data.Call = cell;
+            if (State == HeroState.Fighting) return;
+            _walker.Stop();
+            _data.HasGoal = false;
+            _data.DecisionCooldown = 0f;
+        }
+
+        /// <summary>On its way to where it should be. False once there, or when there is no way.</summary>
+        internal bool TryReturn()
+        {
+            if (CurrentCell == Station || !_walker.SetPath(Station)) return false;
+
+            _data.Goal = Station;
+            _data.HasGoal = true;
+            return true;
+        }
+
+        internal void KeepWatch()
+        {
+            _data.Watch -= SecondsPerDecision;
+            if (_data.Watch <= 0f) _data.Called = false;
+        }
+
+        /// <summary>Everybody who is about, whichever side they are on.</summary>
+        internal IReadOnlyList<ICombatant> Company => _battlefield.Combatants;
+
+        internal bool Sees(ICombatant enemy) => Defences.ClearShot(_grid, _defences, CurrentCell, enemy.Cell);
+
+        internal bool CanGetAt(ICombatant enemy) => CanHit(enemy) || _grid.Joined(CurrentCell, enemy.Cell);
 
         // ---------------------------------------------------------------- what only commanders do
 
@@ -446,6 +507,8 @@ namespace DK
             if (gold > 0 && _loose != null) _loose.Drop(_data.Goal, gold);
         }
 
+        const float SecondsPerDecision = 0.5f;
+
         void TickAdvancing(float dt)
         {
             if (TryFindFight()) return;
@@ -466,14 +529,14 @@ namespace DK
 
             _data.DecisionCooldown -= dt;
             if (_data.DecisionCooldown > 0f) return;
-            _data.DecisionCooldown = 0.5f;
+            _data.DecisionCooldown = SecondsPerDecision;
 
             Order.Decide(this);
         }
 
         void TickFighting(float dt)
         {
-            if (_enemy == null || !_enemy.IsAlive || (_battlefield != null && !_battlefield.IsPresent(_enemy)))
+            if (_enemy == null || !_enemy.IsAlive || (_battlefield != null && !_battlefield.IsPresent(_enemy)) || !Order.Minds(this, _enemy))
             {
                 _enemy = null;
                 _walker.Stop();
@@ -727,10 +790,14 @@ namespace DK
         bool TryFindFight()
         {
             if (_battlefield == null || !_stats.FightsBack) return false;
-            if (!_battlefield.TryFindNearestEnemy(this, _stats.AlertRange, out var enemy)) return false;
+            _minds ??= other => Order.Minds(this, other);
+            if (!_battlefield.TryFindNearestEnemy(this, _stats.AlertRange, false, out var enemy, _minds)) return false;
 
             return Engage(enemy);
         }
+
+        // Kept, because it is asked about every frame.
+        System.Predicate<ICombatant> _minds;
 
         bool Engage(ICombatant enemy)
         {

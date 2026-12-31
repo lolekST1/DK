@@ -21,6 +21,7 @@ namespace DK
         Miser,
         Cinder,
         Thrones,
+        Fortress,
     }
 
     public enum Goal
@@ -59,6 +60,9 @@ namespace DK
 
         /// <summary>Nothing to reach. See <see cref="MapPlan.Endless"/>.</summary>
         Endure,
+
+        /// <summary>Break the bell of the castle. Counts the damage in hundredths.</summary>
+        Silence,
     }
 
     /// <summary>A creature that comes along from the land before.</summary>
@@ -215,6 +219,21 @@ namespace DK
         public float RivalTruce = 600f;
 
         /// <summary>
+        /// The heroes have a castle on the map, and their gate is inside it. The keeper calls the
+        /// garrison together for nothing here, because there is no other way to take one.
+        /// </summary>
+        public bool Castle;
+
+        /// <summary>How many of them keep it, and how much their bell withstands.</summary>
+        public int Guards = 8, BellHealth = 1500;
+
+        /// <summary>Multiplies their health, on top of what the difficulty does: these are not tired from the road.</summary>
+        public float GuardStrength = 1.6f;
+
+        /// <summary>Who takes the first posts: heroes who have got away from this keeper before. See <see cref="Fugitives"/>.</summary>
+        public List<HeroRecord> Defenders = new List<HeroRecord>();
+
+        /// <summary>
         /// The raids never stop and never stop growing, so the only question is how many of them
         /// the heart will outlive.
         /// </summary>
@@ -305,6 +324,7 @@ namespace DK
                     case Goal.Champions: return T($"Train {GoalAmount} creatures to level {ChampionLevel}", $"Wyszkol na poziom {ChampionLevel} stwory w liczbie {GoalAmount}");
                     case Goal.Endure: return T("Outlive as many raids as you can", "Przetrwaj jak najwięcej najazdów");
                     case Goal.Conquer: return T("Break the other keeper's heart", "Zniszcz serce lochu, w którym rządzi rywal");
+                    case Goal.Silence: return T("Break the bell of the castle", "Rozbij dzwon w twierdzy bohaterów");
                     default:
                         return Boss == HeroKind.Lord
                             ? T("Survive the raids and slay the High Marshal", "Przetrwaj najazdy i pokonaj Wielkiego Marszałka")
@@ -327,6 +347,7 @@ namespace DK
                 case MapKind.Miser: return T("The Miser's Dig", "Wyrobisko Skąpca");
                 case MapKind.Cinder: return T("Cinder Deep", "Żarowa Otchłań");
                 case MapKind.Thrones: return T("Two Thrones", "Dwa Trony");
+                case MapKind.Fortress: return T("The Fortress", "Twierdza");
                 default: return T("The Hollow", "Jaskinia");
             }
         }
@@ -347,14 +368,17 @@ namespace DK
                 case MapKind.Thrones:
                     return T("Another keeper digs in the same rock, and wants all of it",
                              "W tej samej skale kopie jeszcze ktoś, komu Twój loch przeszkadza");
+                case MapKind.Fortress:
+                    return T("This time the castle is theirs. Break the gate, dig under the wall or bridge the flooded hall",
+                             "Tym razem to Ty atakujesz: zamku można dobyć bramą, podkopem albo mostem przez zalane lochy");
                 default:
                     return T("A small dig in plain rock, and the best place to learn",
                              "Niewielki loch w zwykłej skale, w którym najłatwiej się wszystkiego nauczyć");
             }
         }
 
-        /// <summary>On the Thrones there is an enemy to beat, and no time to wait for others.</summary>
-        public static bool CanBeEndless(MapKind kind) => kind != MapKind.Thrones;
+        /// <summary>Where there is an enemy to beat, there is no time to wait for others.</summary>
+        public static bool CanBeEndless(MapKind kind) => kind != MapKind.Thrones && kind != MapKind.Fortress;
 
         /// <summary>
         /// The map everybody plays on that day: the same rock, the same two burdens and the same
@@ -402,7 +426,7 @@ namespace DK
                 FirstRaidDelay = hard.FirstRaidDelay,
                 RaidInterval = hard.RaidInterval,
                 HeroStrength = hard.HeroStrength,
-                Outings = kind != MapKind.Thrones,
+                Outings = kind != MapKind.Thrones && kind != MapKind.Fortress,
             };
 
             switch (kind)
@@ -459,6 +483,30 @@ namespace DK
                     plan.RaidInterval *= 1.5f;
                     plan.Storms = true;
                     // There is no winning here without calling the garrison out.
+                    plan.Known.Add(Topic.Rally);
+                    break;
+
+                case MapKind.Fortress:
+                    plan.Width = plan.Depth = 64;
+                    plan.Castle = true;
+                    plan.Guards = difficulty == Difficulty.Gentle ? 5 : difficulty == Difficulty.Lazy ? 9 : 12;
+                    plan.Lakes = 2;
+                    plan.Ridges = 5;
+                    plan.Ruins = 3;
+                    plan.Caches = 5;
+                    plan.GoldChance += 0.02f;
+                    plan.Goal = Goal.Silence;
+                    plan.GoalAmount = 100;
+                    plan.HeartHealth = 800;
+                    // What comes out of the castle comes for the heart, and comes at last whether the way there has been dug or not.
+                    plan.RaidsBeforeLord = 0;
+                    plan.Storms = true;
+                    plan.WarBehind = 3;
+                    plan.DigInAfter = 600f;
+                    plan.FirstRaidDelay += 180f;
+                    plan.RaidInterval *= 2f;
+                    // A traitor at the gate or a merchant in the middle of a siege would only be in the way.
+                    plan.Incidents = false;
                     plan.Known.Add(Topic.Rally);
                     break;
             }

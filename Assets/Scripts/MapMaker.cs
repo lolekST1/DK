@@ -27,16 +27,18 @@ namespace DK
         readonly RoomManager _rooms;
         readonly List<Find> _finds;
         readonly RivalData _rival;
+        readonly FortressData _castle;
 
         // Places nothing may be put on top of, and that have to stay within reach.
         readonly List<Vector2Int> _landmarks = new List<Vector2Int>();
 
-        public static void LayOut(MapPlan plan, GridManager grid, RoomManager rooms, List<Find> finds, RivalData rival) =>
-            new MapMaker(plan, grid, rooms, finds, rival).LayOut();
+        public static void LayOut(MapPlan plan, GridManager grid, RoomManager rooms, List<Find> finds, RivalData rival, FortressData castle) =>
+            new MapMaker(plan, grid, rooms, finds, rival, castle).LayOut();
 
-        MapMaker(MapPlan plan, GridManager grid, RoomManager rooms, List<Find> finds, RivalData rival)
+        MapMaker(MapPlan plan, GridManager grid, RoomManager rooms, List<Find> finds, RivalData rival, FortressData castle)
         {
             _rival = rival;
+            _castle = castle;
             _plan = plan;
             _grid = grid;
             _rooms = rooms;
@@ -55,6 +57,7 @@ namespace DK
             var portal = Corner(east, north);
             // Two keepers start level, so both have their portal just as near.
             if (_plan.Rival) portal = _grid.BaseCell + new Vector2Int(east ? RivalPortal : -RivalPortal, north ? RivalPortal : -RivalPortal);
+            if (_plan.Castle) portal = SiteCastle(random);
             if (!_plan.NoPortal)
             {
                 _grid.CarveChamber(portal, Radius);
@@ -62,6 +65,12 @@ namespace DK
             }
 
             var gate = Corner(!east, !north);
+            if (_plan.Castle)
+            {
+                BuildCastle(random);
+                gate = _castle.At(-4, -4);
+            }
+
             _grid.CarveChamber(gate, Radius);
             _rooms.BuildHeroGate(gate, Radius);
 
@@ -108,6 +117,58 @@ namespace DK
             for (int i = 0; i < _plan.LavaPools; i++) Spill(random, TileState.Lava, _plan.LavaSize);
         }
 
+        // ---------------------------------------------------------------- the castle
+
+        /// <summary>From heart to castle, middle to middle.</summary>
+        const int CastleAway = 20;
+
+        /// <summary>
+        /// Straight on from the heart, in one of four directions. Returns where the portal goes,
+        /// which is behind the heart as seen from there.
+        /// </summary>
+        Vector2Int SiteCastle(System.Random random)
+        {
+            _castle.Ahead = Sides[random.Next(Sides.Length)];
+            _castle.Across = new Vector2Int(_castle.Ahead.y, _castle.Ahead.x) * (random.Next(2) * 2 - 1);
+            _castle.Centre = _grid.BaseCell + _castle.Ahead * CastleAway;
+            return _castle.At(-CastleAway - RivalPortal, random.Next(2) == 0 ? RivalPortal : -RivalPortal);
+        }
+
+        /// <summary>
+        /// A wall that cannot be dug, with a gate towards the keeper, and across the yard behind
+        /// it a second one with the passage off to a side: whoever comes in by the gate has the
+        /// whole yard to cross. Two ways lead straight to the bell. On one side the wall has a
+        /// weak spot, which is plain rock, and at the back another; on the other side it stands
+        /// open on a flooded hall.
+        /// </summary>
+        void BuildCastle(System.Random random)
+        {
+            const int Wall = Fortress.Wall, Inner = -2;
+            for (int a = -Wall; a <= Wall; a++)
+            for (int c = -Wall; c <= Wall; c++)
+            {
+                bool outer = Mathf.Abs(a) == Wall || Mathf.Abs(c) == Wall;
+                bool inner = a == Inner && c != 4 && c != 5;
+                _grid.Reshape(_castle.At(a, c), outer || inner ? TileState.Granite : TileState.Dug);
+            }
+
+            for (int c = -1; c <= 1; c++)
+            for (int a = -Wall - 2; a <= -Wall; a++) _grid.Reshape(_castle.At(a, c), TileState.Dug);
+
+            int side = random.Next(0, 5), back = random.Next(-4, 5), pool = random.Next(0, 4);
+            _grid.Reshape(_castle.At(side, -Wall), TileState.Rock);
+            _grid.Reshape(_castle.At(Wall, back), TileState.Rock);
+            for (int a = -3; a <= Wall - 1; a++)
+            for (int c = Wall + 1; c <= Wall + 6; c++) _grid.Reshape(_castle.At(a, c), TileState.Water);
+            for (int a = pool; a <= pool + 1; a++) _grid.Reshape(_castle.At(a, Wall), TileState.Water);
+
+            // The ways up to it have to stay diggable.
+            _landmarks.AddRange(new[] { _castle.At(-Wall - 3, 0), _castle.At(side, -Wall - 1), _castle.At(Wall + 1, back), _castle.At(pool, Wall + 7) });
+        }
+
+        /// <summary>Whether something of this size would get in the way of a castle.</summary>
+        bool NearCastle(Vector2Int cell, int margin) => _plan.Castle && !Apart(cell, _castle.Centre, Fortress.Wall + margin);
+
         // ---------------------------------------------------------------- chambers
 
         Find Ruin(System.Random random, int index)
@@ -133,7 +194,7 @@ namespace DK
             {
                 int edge = 2 + radius;
                 var cell = new Vector2Int(random.Next(edge, _grid.Width - edge), random.Next(edge, _grid.Depth - edge));
-                if (Near(cell, 5 + radius) || !Apart(cell, _grid.BaseCell, 8)) continue;
+                if (Near(cell, 5 + radius) || !Apart(cell, _grid.BaseCell, 8) || NearCastle(cell, 8)) continue;
 
                 _grid.CarveChamber(cell, radius);
                 find.Cell = cell;
@@ -193,7 +254,7 @@ namespace DK
 
         bool CanCover(Vector2Int cell) =>
             _grid.IsDiggable(cell.x, cell.y) && _grid.GetTileState(cell.x, cell.y) != TileState.GemSeam &&
-            Apart(cell, _grid.BaseCell, 5) && !Near(cell, 3) && !(_plan.Rival && !Apart(cell, _rival.HeartCell, 5));
+            Apart(cell, _grid.BaseCell, 5) && !Near(cell, 3) && !(_plan.Rival && !Apart(cell, _rival.HeartCell, 5)) && !NearCastle(cell, 1);
 
         /// <summary>Whether digging alone still gets everywhere that matters.</summary>
         bool EverythingInReach()

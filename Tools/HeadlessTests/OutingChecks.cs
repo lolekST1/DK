@@ -47,7 +47,7 @@ public static partial class TestHarness
     static void OutingMapChecks()
     {
         foreach (var kind in MapCatalog.All)
-            Check(NewDungeon(kind).Outings.Allowed == (kind != MapKind.Thrones), $"{kind}: there is a way up unless there is a rival");
+            Check(NewDungeon(kind).Outings.Allowed == (kind != MapKind.Thrones && kind != MapKind.Fortress), $"{kind}: there is a way up unless there is a rival or a castle");
         Check(!MapCatalog.Daily(20000).Outings, "nor on the map of the day");
 
         for (int seed = 1; seed <= 20; seed++)
