@@ -1,6 +1,7 @@
 # Plan rozwoju gry
 
-Stan na 26.12.2026. Wszystkie pięć etapów jest zbudowanych razem z przebudowami, ale żaden nie przeszedł jeszcze próby z żywymi graczami. Etap 5 wydany 26.12.2026.
+Stan na 26.12.2026. Wszystkie pięć etapów jest zbudowanych razem z przebudowami, a próba z dorosłymi graczami nadal przed nami. Etap 5 wydany 26.12.2026.
+W Cukrową Krainę zagrało już jedno dziecko i gra się spodobała. Dalszy rozwój opisuje `WYPRAWY.md`.
 
 ## Cel
 

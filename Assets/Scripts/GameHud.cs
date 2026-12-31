@@ -88,13 +88,13 @@ namespace DK
         CanvasGroup _group;
         readonly List<ToolButton> _tools = new List<ToolButton>();
         readonly List<Toast> _toasts = new List<Toast>();
-        readonly List<RawImage> _faces = new List<RawImage>();
-        RectTransform _toastRoot, _tip, _wave, _card;
+        readonly List<RawImage> _faces = new List<RawImage>(), _afterFaces = new List<RawImage>();
+        RectTransform _toastRoot, _tip, _wave, _after, _card;
         Image _statusPlate;
         TextMeshProUGUI _gold, _capacity, _crew, _roster, _payday, _status, _tipName, _tipText, _raid, _diagnostics;
         TextMeshProUGUI _grubs, _crates, _study, _waveText, _cardText;
         UiButton _speed;
-        WavePlan _shownWave;
+        WavePlan _shownWave, _shownAfter;
         Meter _heart, _lord;
         HeroKind? _lordKind;
         CreatureAI _bought;
@@ -378,6 +378,7 @@ namespace DK
 
             // Whatever the cursor is refusing right now is the most useful thing to say.
             if (tools.HoverRefusal != null) return T("Not here: ", "Nie tutaj: ") + tools.HoverRefusal;
+            if (tools.CurrentTool == PlayerTool.PlaceOrnament) return OutingPages.Tip;
 
             var rival = _game.Dungeon.Rival;
             if (rival != null && rival.Phase == RivalPhase.Marching)
@@ -792,7 +793,7 @@ namespace DK
 
         void BuildWave()
         {
-            _wave = UiKit.Rect(_root, "Next raid", Vector2.zero, new Vector2(18f, MapTall + 24f), new Vector2(286f, 94f));
+            _wave = UiKit.Rect(_root, "Next raid", Vector2.zero, new Vector2(18f, WaveTop - 94f), new Vector2(286f, 94f));
             UiKit.Paint(_wave, UiKit.Panel, Color.white, true);
             _waveText = UiKit.Label(UiKit.Rect(_wave, "Who", new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(262f, 28f)),
                                     "", 20f, UiKit.Ash, TextAlignmentOptions.Center);
@@ -801,7 +802,16 @@ namespace DK
             _waveText.enableAutoSizing = true;
             _waveText.fontSizeMin = 11f;
             _waveText.fontSizeMax = 20f;
+
+            // Beside it, for as long as somebody has been up to the watchtower to find out.
+            _after = UiKit.Rect(_root, "Raid after next", Vector2.zero, new Vector2(312f, WaveTop - 94f), new Vector2(210f, 94f));
+            UiKit.Paint(_after, UiKit.Panel, Color.white, true);
+            UiKit.Label(UiKit.Rect(_after, "When", new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(190f, 28f)),
+                        T("and after them", "a po nich"), 20f, UiKit.Ash, TextAlignmentOptions.Center);
         }
+
+        /// <summary>How far up the corner with the map and the next raid reaches.</summary>
+        public const float WaveTop = MapTall + 118f;
 
         void RefreshWave()
         {
@@ -809,23 +819,31 @@ namespace DK
             var plan = heroes.NextWave;
             bool show = plan != null && heroes.SecondsToRaid >= 0f && !heroes.LordSent;
             if (_wave.gameObject.activeSelf != show) _wave.gameObject.SetActive(show);
+
+            var after = show ? heroes.WaveAfter : null;
+            if (_after.gameObject.activeSelf != (after != null)) _after.gameObject.SetActive(after != null);
+            if (after != null && after != _shownAfter) ShowFaces(_shownAfter = after, _after, _afterFaces, 180f);
+
             if (!show || plan == _shownWave) return;
 
-            _shownWave = plan;
-            foreach (var face in _faces) Destroy(face.gameObject);
-            _faces.Clear();
-
+            ShowFaces(_shownWave = plan, _wave, _faces, 254f);
             int count = plan.Members.Count;
-            float size = Mathf.Min(52f, 254f / count);
             string who = null;
-            for (int i = 0; i < count; i++)
-            {
-                _faces.Add(Picture(_wave, Icons.Of(Models.Of(plan.Members[i].Kind)), new Vector2(0.5f, 1f), new Vector2((i - (count - 1) * 0.5f) * size, -8f), size));
-                if (plan.Members[i].Level > 0) who = plan.Members[i].Epithet;
-            }
+            foreach (var hero in plan.Members) if (hero.Level > 0) who = hero.Epithet;
 
             _waveText.text = who ?? (count == 1 ? plan.Members[0].Name : T("next through the gate", "następni goście"));
             _waveText.color = who != null ? UiKit.Blood : UiKit.Ash;
+        }
+
+        static void ShowFaces(WavePlan plan, RectTransform panel, List<RawImage> faces, float width)
+        {
+            foreach (var face in faces) Destroy(face.gameObject);
+            faces.Clear();
+
+            int count = plan.Members.Count;
+            float size = Mathf.Min(52f, width / count);
+            for (int i = 0; i < count; i++)
+                faces.Add(Picture(panel, Icons.Of(Models.Of(plan.Members[i].Kind)), new Vector2(0.5f, 1f), new Vector2((i - (count - 1) * 0.5f) * size, -8f), size));
         }
 
         // ---------------------------------------------------------------- whoever is under the cursor
@@ -891,6 +909,7 @@ namespace DK
                 case CreatureState.Eating: return T("After a grub", "Szuka larwy na obiad");
                 case CreatureState.Fighting: return T("Fighting", "Walczy");
                 case CreatureState.Rallying: return T("Gathering at the banner", "Stawia się pod sztandarem");
+                case CreatureState.SettingOut: return T("Off to the gate, and up", "Idzie do bramy, żeby ruszyć na górę");
                 case CreatureState.Leaving: return T("Leaving for good", "Odchodzi na zawsze");
                 case CreatureState.Possessed: return T("Not itself", "Nie jest sobą");
                 case CreatureState.Held: return T("In your hand", "Wisi w Twojej ręce");
@@ -1007,7 +1026,7 @@ namespace DK
             _status = UiKit.Shadowed(UiKit.Label(UiKit.Rect(_root, "Status", new Vector2(0.5f, 0f), new Vector2(90f, ToolSize + 50f), new Vector2(1400f, 40f)),
                                                  "", 27f, UiKit.Bone, TextAlignmentOptions.Center));
             _toastRoot = UiKit.Rect(_root, "Toasts", new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(ToastWide, 0f));
-            _diagnostics = UiKit.Shadowed(UiKit.Label(UiKit.Rect(_root, "Diagnostics", Vector2.one, new Vector2(-300f, -30f), new Vector2(900f, 30f)),
+            _diagnostics = UiKit.Shadowed(UiKit.Label(UiKit.Rect(_root, "Diagnostics", Vector2.one, new Vector2(-490f, -30f), new Vector2(900f, 30f)),
                                                       "", 20f, UiKit.Ash, TextAlignmentOptions.Right));
             _diagnostics.gameObject.SetActive(false);
 

@@ -89,13 +89,26 @@ namespace DK
         /// <summary>Thieves drawn by gold that has already left, and not yet sent.</summary>
         public int Rumours { get => _data.Rumours; private set => _data.Rumours = value; }
 
-        public HeroRecord Recruit(HeroKind kind) => new HeroRecord
+        public HeroRecord Recruit(HeroKind kind) => Recruit(kind, _data.Dice);
+
+        static HeroRecord Recruit(HeroKind kind, Dice dice) => new HeroRecord
         {
             Name = HeroCatalog.Commands(kind) ? HeroCatalog.NameOf(kind)
-                 : Given[_data.Dice.Next(Given.Length)] + " " + Homes[_data.Dice.Next(Homes.Length)],
+                 : Given[dice.Next(Given.Length)] + " " + Homes[dice.Next(Homes.Length)],
             Kind = kind,
-            Stubborn = _data.Dice.Next(3) == 0 || HeroCatalog.Commands(kind),
+            Stubborn = dice.Next(3) == 0 || HeroCatalog.Commands(kind),
         };
+
+        /// <summary>
+        /// Somebody beaten in their own home, who will come to talk about it. Takes the dice of
+        /// whoever did it: these ones belong to the raids, and a seed has to go on sending the same.
+        /// </summary>
+        public void Wrong(HeroKind kind, CreatureKind by, Dice dice)
+        {
+            var who = Recruit(kind, dice);
+            who.Grudge = by;
+            _data.Waiting.Add(who);
+        }
 
         /// <summary>Takes the next veteran off the list, or null.</summary>
         public HeroRecord CallBack()

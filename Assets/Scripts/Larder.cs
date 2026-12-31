@@ -96,6 +96,24 @@ namespace DK
             return best != int.MaxValue;
         }
 
+        /// <summary>Grubs from somewhere else, for as many as there is room. Returns how many that was.</summary>
+        public int Restock(int grubs)
+        {
+            int put = 0;
+            foreach (var cell in _rooms.TilesOf(RoomType.Hatchery))
+            {
+                int more = Mathf.Min(grubs - put, GrubsPerTile - StockAt(cell));
+                if (more <= 0) continue;
+
+                int index = _rooms.Grid.Index(cell);
+                _data.Stock[index] = Mathf.Min(GrubsPerTile, _data.Stock[index] + more);
+                put += more;
+                Changed?.Invoke(cell);
+            }
+
+            return put;
+        }
+
         /// <summary>False when somebody else got there first.</summary>
         public bool TryEat(Vector2Int cell)
         {

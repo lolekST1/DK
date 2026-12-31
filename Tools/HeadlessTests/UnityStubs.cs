@@ -90,6 +90,7 @@ namespace UnityEngine
         public static int Abs(int v) => Math.Abs(v);
         public static float Sin(float v) => (float)Math.Sin(v);
         public static float Exp(float v) => (float)Math.Exp(v);
+        public static float Sqrt(float v) => (float)Math.Sqrt(v);
         public static int Max(int a, int b) => Math.Max(a, b);
         public static float Max(float a, float b) => Math.Max(a, b);
         public static int Min(int a, int b) => Math.Min(a, b);

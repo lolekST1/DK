@@ -55,6 +55,8 @@ the vault cannot cover it.
 | `X` | Heal — mends creatures near the spot |
 | `C` | Rally — creatures drop everything and gather at a banner |
 | `V` | Summon imp — each one costs more than the last |
+| Outings, top right | Send up to five creatures to raid the world above, once the hero gate is dug open |
+| `O`, or click the shelf above the map | Put down an ornament brought home from an outing, one to a click. Right click takes it back |
 | Click a dark button | Have the library study that tool next |
 | Rest the cursor on anybody | Who they are, what they are doing and what bothers them |
 | Click any text, in the candy look | Have it read aloud by the system voice (in Edge by the more natural Zofia, when the text is Polish and there is internet), while the music and sounds go quiet; volume 0 in the pause menu turns it off |
@@ -146,6 +148,9 @@ Assets/Scripts/
   Annals.cs           What will be told about a run, kept as facts and worded when shown
   MapMaker.cs         Lays a plan out from a seed: lakes, lava, granite, things to find
   Discoveries.cs      Hoards, old rooms, prisoners and tombs, sprung when dug into
+  Outings.cs          Who is up in the world, for how long and what comes back with them
+  OutingCatalog.cs    The five places up there: guard, time, prize, who is good at it
+  Ornaments.cs        What was brought home to look at: the shelf and the floor
   Incidents.cs        Things that come up and want an answer within forty seconds
   GridManager.cs      Terrain: tile states, dig queue, per-tile claims
   RoomManager.cs      Rooms on top of terrain: heart, vault gold, lair ownership
@@ -196,6 +201,7 @@ Assets/Scripts/View/  Everything seen and heard. Reads the rules above, never th
   Models.cs, ModelsRoster.cs, ModelsCommanders.cs  Every creature, prop and icon, described with Sculpt
   ActorView.cs        A body for an imp, creature or hero: walk, swing, die
   RoomView.cs         Torches, room furniture, gold piles, the portal and the gate
+  OrnamentView.cs, ModelsOrnaments.cs  Ornaments on the floor and the light they give
   DefenceView.cs      Doors that sink for those who live here, traps that go off
   Missile.cs          Arrows and fire in flight
   HandView.cs         The Hand itself
@@ -210,6 +216,7 @@ Assets/Scripts/View/  Everything seen and heard. Reads the rules above, never th
   RecordsPages.cs     Rules of a run, today's map, the book of deeds, fame and chronicle at the end
   Parchment.cs        The parchment the map of the world is drawn on
   Autosave.cs         Writes the run down every two minutes and when the player looks away
+  OutingPages.cs      The window for outings, the word from the road and the shelf of ornaments
   IncidentPanel.cs    The question an event asks, its answers and the clock
   Tutorial.cs         Advice on the first map, one step at a time
   MiniMap.cs, Icons.cs, UiKit.cs
@@ -341,6 +348,20 @@ free option: a merchant with crates or a scroll, a hero who offers to stay at ho
 lying, a corridor about to come down, a creature looking for work. A cave-in can close a road
 behind raiders; those with no way out go for the heart, and the ones outside dig through.
 
+### Outings
+
+Once the hero gate is dug open, creatures can go through it the other way. Three of five places up there
+are on offer at a time and change with every raid: a farm, a convoy, a forge, a chapel and a watchtower,
+each with its own prize and its own idea of who is good at it. Before anybody sets out the window says
+whether it is easy, risky or madness, and it means it: nobody dies on an easy one. Whoever is up there keeps
+their lair and their wage but does not defend, work or train, so the price is a thinner garrison. On the
+long ones they ask halfway whether to go on. The prize falls on the floor by the gate and imps carry it in.
+The watchtower gives the names in the next two raids, and heroes beaten up there remember who did it.
+
+The first whole trip to each place brings an ornament as well, and later ones do now and then. Ornaments cost nothing, give nothing, and stand on
+any floor of yours that has no room on it. On the easiest level every trip is safe and always brings one.
+Two Thrones, today's map and the campaign have no outings.
+
 ### Campaign
 
 Twelve lands on a map of the world, seven of them on any one way through. Every land brings one new
@@ -373,6 +394,7 @@ plans. A dungeon that does nothing has to lose, so does a crowd with nothing beh
 least two of three sensible plans have to win. `-Robots 3 -Plan turtle` plays one plan on three maps
 and prints how it went; add `-Merciless` for the hard setting. `-Land GraniteMarch` plays one land,
 `-Map Thrones` plays against the other keeper, `-War` runs only the checks of that keeper,
+`-Outings` only those of the outings,
 and `-Campaign 0` and `-Campaign 1` play the whole campaign, one side of every fork each.
 `-Endless` takes the last raid away and `-Under "Dark,Greed"` adds burdens.
 
@@ -653,6 +675,10 @@ This covers logic only. Rendering, input, and the WebGL build still need the Edi
 `StageFiveChecks` covers runs without end, burdens, the daily map, the chronicle and the records: that
 every burden changes something, that thirty raids do not end a run and a good player still loses it, that
 a date always gives the same map, and that a torn book of records is replaced rather than trusted.
+
+`OutingChecks` covers outings and ornaments: that a save made on the road plays on into the same state, that
+nobody dies where the forecast said it was easy, and that a robot who goes out with some sense wins as often as one who stays at
+home, while one who sends everybody all the time loses several times more creatures and, on the hardest level, the heart too.
 
 ## Out of scope for this prototype
 

@@ -159,21 +159,27 @@ namespace DK
             sound.Configure(Rig);
             UiButton.AnyClicked = () => sound.Play(Sfx.Click);
             Make<DefenceView>("Defences view").Configure(Defences, light, _fx, sound);
+            if (Plan.Outings) Make<OrnamentView>("Ornaments view").Configure(Grid, Dungeon.Ornaments, light, sound);
             Make<Stagehand>("Stagehand").Configure(this, light, rooms, _fx, sound);
 
             Tools = Make<PlayerTools>("PlayerTools");
             Tools.Plan = Plan;
             Tools.Prison = Dungeon.Prison;
             Tools.Possession = Dungeon.Possession;
+            Tools.Ornaments = Dungeon.Ornaments;
             Tools.Configure(Grid, Rooms, Economy, Hand, Spells, Defences, Research, Fog, light, camera);
             Make<HandView>("Hand").Configure(Tools, Hand, Rig);
 
             var hud = Make<GameHud>("HUD");
             hud.Configure(this);
-            Make<GameMenu>("Menu").Configure(this, hud);
+            var outings = Plan.Outings ? Make<OutingPages>("Outings view") : null;
+            if (outings != null) outings.Configure(this, hud);
+            var menu = Make<GameMenu>("Menu");
+            menu.Outings = outings;
+            menu.Configure(this, hud);
             Make<PossessionView>("Possession view").Configure(this, hud);
             Make<IncidentPanel>("Incidents view").Configure(this, hud);
-            if (Lang.Sweet) Make<ReadAloud>("Read aloud").Configure(this, hud);
+            if (Lang.Sweet) Make<ReadAloud>("Read aloud").Configure(this, hud, outings);
             if (RunSettings.Started) Make<Tutorial>("Tutorial").Configure(this, hud);
             if (RunSettings.Started) Make<Autosave>("Autosave").Configure(this, hud);
             StartCoroutine(WarmUp());

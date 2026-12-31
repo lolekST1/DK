@@ -204,6 +204,9 @@ namespace DK
         /// <summary>Whether merchants, traitors and falling roofs turn up.</summary>
         public bool Incidents = true;
 
+        /// <summary>Whether parties can be sent up through the hero gate. Off unless a map says so, which leaves old saves as they were.</summary>
+        public bool Outings;
+
         /// <summary>Another keeper on the same map, who starts with what the player starts with.</summary>
         public bool Rival;
 
@@ -365,6 +368,8 @@ namespace DK
             int first = dice.Next(Burdens.All.Length), second = (first + 1 + dice.Next(Burdens.All.Length - 1)) % Burdens.All.Length;
             var plan = Make(kind, Difficulty.Keeper, 1 + dice.Next(999999), true, new[] { Burdens.All[first], Burdens.All[second] });
             plan.Day = day;
+            // Everybody's day has to go by the same rules, also for those who have not found the way up yet.
+            plan.Outings = false;
             return plan;
         }
 
@@ -397,6 +402,7 @@ namespace DK
                 FirstRaidDelay = hard.FirstRaidDelay,
                 RaidInterval = hard.RaidInterval,
                 HeroStrength = hard.HeroStrength,
+                Outings = kind != MapKind.Thrones,
             };
 
             switch (kind)

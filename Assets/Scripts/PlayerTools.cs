@@ -30,6 +30,9 @@ namespace DK
         BuildBridge,
         BuildPrison,
         Possess,
+
+        /// <summary>On no tool bar: it is taken off the shelf, see <see cref="OutingPages"/>.</summary>
+        PlaceOrnament,
     }
 
     /// <summary>
@@ -79,7 +82,7 @@ namespace DK
         {
             KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Alpha6, KeyCode.Alpha7,
             KeyCode.Alpha8, KeyCode.Alpha9, KeyCode.T, KeyCode.Y, KeyCode.G, KeyCode.H, KeyCode.Z, KeyCode.X, KeyCode.C, KeyCode.V,
-            KeyCode.B, KeyCode.N, KeyCode.F,
+            KeyCode.B, KeyCode.N, KeyCode.F, KeyCode.O,
         };
 
         public MapPlan Plan { private get; set; }
@@ -87,6 +90,11 @@ namespace DK
         public Prison Prison { private get; set; }
 
         public Possession Possession { private get; set; }
+
+        public Ornaments Ornaments { private get; set; }
+
+        /// <summary>What <see cref="PlayerTool.PlaceOrnament"/> puts down.</summary>
+        public Ornament CurrentOrnament { get; private set; }
 
         public event Action<PlayerTool> ToolChanged;
 
@@ -143,7 +151,7 @@ namespace DK
             // Ahead of the pointer check: the keys work with the cursor resting on the tool bar.
             if (!GameHud.MenuOpen)
                 for (int i = 0; i < Keys.Length; i++)
-                    if (Input.GetKeyDown(Keys[i]) && !IsBanned((PlayerTool)i, Plan) && !IsLocked((PlayerTool)i, out _)) SelectTool((PlayerTool)i);
+                    if (Input.GetKeyDown(Keys[i]) && !IsBanned((PlayerTool)i, Plan) && !IsLocked((PlayerTool)i, out _) && ((PlayerTool)i != PlayerTool.PlaceOrnament || HasOrnament())) SelectTool((PlayerTool)i);
 
             if (PointerOverUi != null && PointerOverUi())
             {
@@ -172,6 +180,27 @@ namespace DK
             ToolChanged?.Invoke(tool);
         }
 
+        /// <summary>For the key, which names no ornament: whichever there is, if the last one chosen is gone.</summary>
+        bool HasOrnament()
+        {
+            if (Ornaments.InStock(CurrentOrnament) > 0) return true;
+
+            foreach (var ornament in OutingCatalog.Ornaments)
+                if (Ornaments.InStock(ornament) > 0)
+                {
+                    CurrentOrnament = ornament;
+                    return true;
+                }
+
+            return false;
+        }
+
+        public void SelectOrnament(Ornament ornament)
+        {
+            CurrentOrnament = ornament;
+            SelectTool(PlayerTool.PlaceOrnament);
+        }
+
         /// <summary>The room a build tool places, or None for tools that build nothing.</summary>
         public static RoomType RoomOf(PlayerTool tool)
         {
@@ -191,7 +220,7 @@ namespace DK
         }
 
         /// <summary>What <see cref="MapPlan.Banned"/> leaves out, doors and traps going with the workshop.</summary>
-        public static bool IsBanned(PlayerTool tool, MapPlan plan) => plan.Banned.Contains(RoomOf(tool)) ||
+        public static bool IsBanned(PlayerTool tool, MapPlan plan) => plan.Banned.Contains(RoomOf(tool)) || tool == PlayerTool.PlaceOrnament && !plan.Outings ||
             IsDefence(tool, out _) && plan.Banned.Contains(RoomType.Workshop);
 
         public static bool IsSpell(PlayerTool tool, out Spell spell)
@@ -333,7 +362,7 @@ namespace DK
                     return _light.LooksSolid(_cell.x, _cell.y) ? DigColour : FloorColour;
 
                 case PlayerTool.Sell:
-                    if (Prison.CaptiveAt(_cell) != null || _defences.At(_cell) != null || _rooms.CanSell(_cell.x, _cell.y)) return SellColour;
+                    if (Prison.CaptiveAt(_cell) != null || _defences.At(_cell) != null || Ornaments.At(_cell) != null || _rooms.CanSell(_cell.x, _cell.y)) return SellColour;
                     HoverRefusal = T("nothing to sell here", "nie ma tu nic na sprzedaż");
                     return BlockedColour;
 
@@ -343,6 +372,11 @@ namespace DK
                     else if (IsDefence(CurrentTool, out var kind))
                     {
                         if (_defences.CanPlace(kind, _cell, out why)) return BuildColour;
+                        HoverRefusal = why;
+                    }
+                    else if (CurrentTool == PlayerTool.PlaceOrnament)
+                    {
+                        if (Ornaments.CanPlace(CurrentOrnament, _cell, out why)) return BuildColour;
                         HoverRefusal = why;
                     }
                     else if (_rooms.CanBuild(_cell.x, _cell.y, RoomOf(CurrentTool), out why)) return BuildColour;
@@ -382,6 +416,13 @@ namespace DK
 
             // One to a click, or a drag would ransom them and then sell the floor they sat on.
             if (CurrentTool == PlayerTool.Sell && Prison.Ransom(_cell)) return true;
+
+            // One to a click as well: a drag would empty the shelf in a row. With the last one gone, back to the pick.
+            if (CurrentTool == PlayerTool.PlaceOrnament)
+            {
+                if (_fog.IsExplored(_cell) && Ornaments.Place(CurrentOrnament, _cell) && Ornaments.InStock(CurrentOrnament) == 0) SelectTool(PlayerTool.Dig);
+                return true;
+            }
 
             if (!IsSpell(CurrentTool, out var spell)) return false;
 
@@ -435,7 +476,7 @@ namespace DK
 
         void Sell()
         {
-            if (Prison.CaptiveAt(_cell) != null) return;
+            if (Prison.CaptiveAt(_cell) != null || Ornaments.Take(_cell) || CurrentTool == PlayerTool.PlaceOrnament) return;
 
             // What stands on the floor goes before the floor does.
             int lost;
