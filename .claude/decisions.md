@@ -101,3 +101,9 @@ data | decyzja | uzasadnienie | jak cofnąć
 2026-12-31 | Ozdoby leżą na półce nad mapą, a nie na pasku narzędzi; jedno kliknięcie stawia jedną, skrót O | pasek zajmuje już całą dostępną szerokość | `BuildShelf` w `OutingPages.cs`
 2026-12-31 | Wypraw nie ma na Dwóch Tronach, mapie dnia ani w kampanii | tak zakłada plan etapu 1 | `MapPlan.Outings`
 2026-12-31 | Testy wypraw biegną w osobnym procesie obok reszty | cały zestaw trwa dzięki temu 36 s | lista `$beside` w `run.ps1`
+2026-12-31 | Miejsce popada w ruinę tylko po pełnym zwycięstwie i nigdy w Cukrowej Krainie | połowa łupu ma być wyjściem bez skutków, a wycieczki dziecka nie mogą nikomu szkodzić | warunek `won && !_plan.Gentle` w `Outings.ComeHome`
+2026-12-31 | Skutki obejmują także najazd już zapowiedziany | inaczej gracz czekałby dwa najazdy, żeby zobaczyć, co dała wyprawa | `HeroManager.Plunder`
+2026-12-31 | Urazę zostawia tylko Zagroda, a nie każde miejsce jak w etapie 1 | pozostałe miejsca mają teraz własne odpowiedzi | `HeroChronicle.Wrong` w `Outings.ComeHome`
+2026-12-31 | Połowa stworów, które by zginęły na wyprawie, trafia do niewoli, a naraz siedzi tam tylko jeden | jeden cel ratunkowy da się pokazać i zapamiętać | `Imprison` w `Outings.cs`
+2026-12-31 | Wypraw nie ma też w Pierwszym Wykopie | ta kraina uczy podstaw i nie pozwala budować komnat | koniec `Lands.Plan`
+2026-12-31 | `WavePlanner` zostaje bez zmian, okolica zmienia gotowy plan | skutki trzeba nakładać również na najazd ułożony wcześniej | `Surroundings.Bend`

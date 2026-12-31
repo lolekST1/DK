@@ -200,6 +200,10 @@ buys visual depth rather than the stacked floors the original has. Not worth eit
   `MapPlan.Outings` says so. A creature that is `IsAway` is still on the roster with its lair and wage, but not on the
   `Battlefield`, not to be grabbed and not to be seen: ask `IsAway` before doing anything to "every creature". Outings have dice of their own, so
   raids and maps stay as they were. `PlayerTool.PlaceOrnament` is not on the tool bar, which has no room left; the shelf in `OutingPages` stands in for it.
+- **Stage two of `docs/WYPRAWY.md`: the world answers.** `Surroundings` keeps what robbed places remember (`OutingData.Sites`) and bends a
+  finished `WavePlan`; whatever it changes goes into `WavePlan.Twists`, which is also what the panel explains. Change a raid that has been shown only
+  through `WavePlan.Copy`, because the HUD compares references. `Errand.Rescue` is not a place: use `OutingCatalog.All` for the five. A `HeroRecord` with
+  `HasPast` was a creature of ours, so ask `Models.Of(record)` and not `Models.Of(kind)`. Nothing is ruined and nobody taken where `MapPlan.Gentle`.
 - **Two languages.** Every text a player sees is written `T("English", "polski")` (`Lang.cs`) where it is
   used. Add both at once, and never keep such a text in a `static readonly` field: the language is loaded
   after those are made. Harness checks read the English one.
