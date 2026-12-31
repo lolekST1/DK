@@ -167,8 +167,8 @@ namespace DK
             if (!state.Heroes.NextWave.Members.TrueForAll(m => Known(m.Kind)) || !state.Heroes.WaveAfter.Members.TrueForAll(m => Known(m.Kind)) || !state.Heroes.Chronicle.Waiting.TrueForAll(m => Known(m.Kind))) return false;
             var trip = state.Outings;
             if (!Known(trip.Phase) || trip.Phase != OutingPhase.None && !map.Outings || !Known(trip.Where) || !trip.Offers.TrueForAll(Known) || !trip.Spent.TrueForAll(Known)) return false;
-            // Somebody away whom nobody is waiting for would never come home.
-            if (!state.Creatures.All.TrueForAll(c => c.State != CreatureState.Away && c.State != CreatureState.SettingOut || trip.Phase != OutingPhase.None && trip.Party.Contains(c.Id))) return false;
+            // Somebody away whom nobody is waiting for would never come home. The dead are about to be struck off anyway.
+            if (!state.Creatures.All.TrueForAll(c => c.Health <= 0 || c.State != CreatureState.Away && c.State != CreatureState.SettingOut || trip.Phase != OutingPhase.None && trip.Party.Contains(c.Id))) return false;
             if (state.Ornaments.Stock.Length != OutingCatalog.Ornaments.Length || !Array.TrueForAll(state.Ornaments.Stock, n => n >= 0) ||
                 !state.Ornaments.Pieces.TrueForAll(p => Known(p.Kind) && Inside(p.Cell))) return false;
             if (map.Rival)

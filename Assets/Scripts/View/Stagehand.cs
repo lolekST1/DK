@@ -57,6 +57,8 @@ namespace DK
             };
             game.Incidents.Begun += () => sound.Play(game.Incidents.Current == IncidentKind.CaveIn ? Sfx.Rubble : Sfx.Portal, 0.8f);
             game.Incidents.Fell += OnRoofFell;
+            game.Dungeon.Outings.SetOff += () => sound.Play(Sfx.Horn, 0.6f);
+            game.Dungeon.Outings.Returned += report => sound.Play(report.Home == 0 ? Sfx.Alarm : report.HasOrnament ? Sfx.Learned : report.Gold > 0 ? Sfx.Coins : Sfx.Portal, 0.9f);
 
             // A loaded run comes with everybody in it, and nobody makes an entrance.
             foreach (var creature in game.Creatures.Creatures) Embody(creature);

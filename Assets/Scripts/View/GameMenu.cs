@@ -14,6 +14,9 @@ namespace DK
         /// <summary>The game's own name, in the one place that shows it.</summary>
         static string GameTitle => Sweet ? T("Sugar Kingdom", "Cukrowa Kraina") : "Grimburrow";
 
+        /// <summary>Null where nobody goes up. Its window is the first thing Escape closes.</summary>
+        public OutingPages Outings { private get; set; }
+
         GameBootstrap _game;
         RectTransform _canvas, _page;
         CanvasGroup _group;
@@ -48,6 +51,7 @@ namespace DK
 
             // Escape backs out of one thing at a time: the tool first, then the game.
             if (_page != null) Close();
+            else if (Outings != null && Outings.IsOpen) Outings.Close();
             else if (_game.Dungeon.Possession.IsActive) _game.Dungeon.Possession.Leave();
             else if (_game.Tools.CurrentTool != PlayerTool.Dig) _game.Tools.SelectTool(PlayerTool.Dig);
             else Pause();

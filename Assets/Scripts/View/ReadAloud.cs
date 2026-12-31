@@ -21,13 +21,15 @@ namespace DK
 
         GameBootstrap _game;
         GameHud _hud;
+        OutingPages _outings;
         readonly List<RaycastResult> _hits = new List<RaycastResult>();
         readonly List<TMP_Text> _texts = new List<TMP_Text>();
 
-        public void Configure(GameBootstrap game, GameHud hud)
+        public void Configure(GameBootstrap game, GameHud hud, OutingPages outings)
         {
             _game = game;
             _hud = hud;
+            _outings = outings;
             Speech.Prepare();
         }
 
@@ -53,7 +55,7 @@ namespace DK
             var button = hit.GetComponentInParent<UiButton>();
             if (button != null)
             {
-                if (_hud.TipOf(button) is string tip) return tip;
+                if ((_hud.TipOf(button) ?? (_outings != null ? _outings.TipOf(button) : null)) is string tip) return tip;
 
                 button.GetComponentsInChildren(_texts);
                 _texts.RemoveAll(t => !t.enabled || string.IsNullOrWhiteSpace(t.text));

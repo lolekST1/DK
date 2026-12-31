@@ -53,6 +53,9 @@ namespace DK
             }
         }
 
+        public static Texture Of(Ornament ornament) =>
+            Shoot("ornament " + ornament, ornament == Ornament.Fountain ? 24f : 10f, 200f, Models.Of(ornament));
+
         public static Texture Gold => Shoot("gold", 28f, 0f, Models.Coins(2));
 
         public static Texture Crate => Shoot("crate", 24f, 215f, Models.Crate);

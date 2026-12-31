@@ -60,7 +60,7 @@ namespace DK
             }
         }
 
-        bool _hidden;
+        bool _hidden, _away;
 
         /// <summary>Off the ground, for whoever looks out of it.</summary>
         public float EyeHeight => _height * _baseScale * 0.86f;
@@ -207,6 +207,15 @@ namespace DK
                 _dead = true;
                 if (_fx != null && !_hidden) _fx.Burst(FxKind.Dust, transform.position + Vector3.up * 0.1f, 6, new Color(0.25f, 0.22f, 0.2f, 0.5f), 0.7f, 0.3f, 1f, 0.2f);
                 return;
+            }
+
+            // Through the hero gate and gone, or back again.
+            if (_creature != null && _creature.IsAway != _away)
+            {
+                _away = !_away;
+                Hidden = _away;
+                _last = Source.transform.position;
+                if (_fx != null) _fx.Burst(FxKind.Motes, _last + Vector3.up * 0.4f, 16, new Color(0.45f, 1f, 2.2f, 1f), 1.2f, 0.09f, 1f, 0.8f, 0.4f);
             }
 
             if (held)

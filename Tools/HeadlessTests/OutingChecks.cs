@@ -117,6 +117,16 @@ public static partial class TestHarness
         Until(robot, () => report != null, Outings.SecondsHome + 1f, "called back at the gate");
         Check(report.Share == 0f && report.Gold == 0 && report.Wounded == 0, "they have nothing, and nothing happened to them");
 
+        dungeon.State.Outings.Spent.Clear();
+        dungeon.State.Outings.Offers.Add(Errand.Watchtower);
+        report = null;
+        asked = false;
+        outings.Send(Errand.Watchtower, party);
+        Until(robot, () => asked, 160f, "the watchtower is far enough to ask as well");
+        outings.Recall();
+        Until(robot, () => report != null, Outings.SecondsHome + 1f, "and they come home from there");
+        Check(report.Raids <= 1 && dungeon.Heroes.WaveAfter == null, "half of its news is one raid, not two");
+
         // Without an answer they go on by themselves.
         dungeon.State.Outings.Spent.Clear();
         dungeon.State.Outings.Offers.Add(Errand.Watchtower);
@@ -144,7 +154,20 @@ public static partial class TestHarness
             var party = Everybody(robot);
             Check(OutingCatalog.RiskOf(outings.OddsOf(Errand.Watchtower, party)) == Risk.Madness, "one gnat against the watchtower is madness");
             OutingReport report = null;
-            outings.Returned += r => report = r;
+            outings.Returned += r =>
+            {
+                report = r;
+                if (r.Lost.Count == 0) return;
+
+                // The moment between the news and the books: a save made in it has to load.
+                var saved = SaveGame.Read(SaveGame.Write(robot.Dungeon.Store()));
+                Check(saved != null, "a save made as somebody is lost can be loaded");
+                if (saved == null) return;
+
+                var again = new RobotPlayer(Way("passive"), saved);
+                RunFor(again, 0.2f);
+                Check(again.Creatures.CreatureCount == 0, "and does not bring them back");
+            };
             outings.Send(Errand.Watchtower, party);
             Until(robot, () => report != null, 280f, "and it is over one way or another");
             home += report.Home;
