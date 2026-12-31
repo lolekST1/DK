@@ -118,3 +118,4 @@ data | decyzja | uzasadnienie | jak cofnąć
 2026-12-31 | Twierdza nie ma wypraw, zdarzeń ani gry bez końca | brama bohaterów stoi w zamku, a mapa musi się skończyć | `MapCatalog.CanBeEndless` i `case MapKind.Fortress`
 2026-12-31 | Siła obrońców ×1,6 | przy 1,8 i 2,2 roboty przegrywały mostem lub podkopem co najmniej połowę prób | `GuardStrength` w `MapPlan.cs`
 2026-12-31 | Wyczyn za wszystkie mapy nazywa się „Komplet lochów” i wymaga teraz także Twierdzy; kto miał go wcześniej, zachowuje go | map jest sześć, więc „pięć” byłoby nieprawdą | `Records.cs`, `SweetTalk.cs`
+2026-12-31 | „Narada wojenna” wysyła na Twierdzy trzech dowódców wśród wypadów z zamku | utrudnienie dawało sławę i nic nie robiło; roboty dalej wygrywają bramą i mostem | warunek przy `Council` w `PlanWar`, `HeroManager.cs`
