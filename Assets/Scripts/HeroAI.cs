@@ -191,7 +191,7 @@ namespace DK
             }
 
             // Only somebody with a tale to take home bothers to live to tell it.
-            if (IsAlive && !IsFleeing && Record != null && !Record.Stubborn && !Besieges && Health * 4 <= MaxHealth)
+            if (IsAlive && !IsFleeing && Record != null && !Record.Stubborn && Order.MayLeave && Health * 4 <= MaxHealth)
             {
                 IsFleeing = true;
                 BeginEscape();
@@ -308,7 +308,8 @@ namespace DK
             Prayers++;
         }
 
-        bool Besieges => _stats.GoesForTheHeart || _data.Cornered || _data.Storming;
+        /// <summary>What it is here for, which can change on the way.</summary>
+        HeroOrder Order => _stats.GoesForTheHeart || _data.Cornered || _data.Storming ? HeroOrder.Siege : HeroOrder.Robbery;
 
         public bool IsStorming => _data.Storming;
 
@@ -460,48 +461,14 @@ namespace DK
             if (_data.HasGoal)
             {
                 _data.HasGoal = false;
-
-                // Arrived. Either at the heart it is besieging, or at the vault tile it came
-                // for — and a tile another hero may have already emptied.
-                if (Besieges)
-                {
-                    if (TrySiegeHeart()) return;
-                }
-                else if (CurrentCell == _data.Goal && Prison != null && Prison.CaptiveAt(_data.Goal) != null)
-                {
-                    Prison.Free(_data.Goal);
-                }
-                else if (CurrentCell == _data.Goal && Rob(_data.Goal) > 0)
-                {
-                    BeginEscape();
-                    return;
-                }
+                if (Order.Arrive(this)) return;
             }
 
             _data.DecisionCooldown -= dt;
             if (_data.DecisionCooldown > 0f) return;
             _data.DecisionCooldown = 0.5f;
 
-            if (_data.Cornered && _walker.SetPath(_data.Gate))
-            {
-                _data.Cornered = false;
-                BeginEscape();
-                return;
-            }
-
-            if (Besieges)
-            {
-                // No loot, no leaving: it came for the heart and stays until one of them is
-                // finished. Standing still is right if it cannot reach it — the defenders will
-                // come to it, which is the fight either way.
-                TrySiegeHeart();
-                return;
-            }
-
-            if (TrySelectCaptive() || TrySelectVault()) return;
-
-            // Nothing left worth stealing. Go home rather than stand in the corridor.
-            BeginEscape();
+            Order.Decide(this);
         }
 
         void TickFighting(float dt)
@@ -512,7 +479,7 @@ namespace DK
                 _walker.Stop();
                 _data.HasGoal = false;
                 _data.DecisionCooldown = 0f;
-                State = (CarriedGold > 0 || IsFleeing) && !Besieges
+                State = (CarriedGold > 0 || IsFleeing) && Order.MayLeave
                     ? HeroState.Escaping
                     : HeroState.Advancing;
 
@@ -613,7 +580,7 @@ namespace DK
 
         // ---------------------------------------------------------------- helpers
 
-        void BeginEscape()
+        internal void BeginEscape()
         {
             State = HeroState.Escaping;
             _enemy = null;
@@ -621,12 +588,39 @@ namespace DK
             _walker.SetPath(_data.Gate);
         }
 
+        /// <summary>The way home it had no hope of is open again.</summary>
+        internal bool TryLeaveCorner()
+        {
+            if (!_data.Cornered || !_walker.SetPath(_data.Gate)) return false;
+
+            _data.Cornered = false;
+            BeginEscape();
+            return true;
+        }
+
+        internal bool TryFreeCaptive()
+        {
+            if (CurrentCell != _data.Goal || Prison == null || Prison.CaptiveAt(_data.Goal) == null) return false;
+
+            Prison.Free(_data.Goal);
+            return true;
+        }
+
+        /// <summary>Helps itself where it stands, and is off with it. Another may have been here first.</summary>
+        internal bool TryRob()
+        {
+            if (CurrentCell != _data.Goal || Rob(_data.Goal) <= 0) return false;
+
+            BeginEscape();
+            return true;
+        }
+
         /// <summary>
         /// Walks at the heart, and starts swinging once it is next to it. The heart is a
         /// structure, so it never turns up in an ordinary enemy search — it has to be asked
         /// for by name, and only what came for it does that.
         /// </summary>
-        bool TrySiegeHeart()
+        internal bool TrySiegeHeart()
         {
             if (_heart == null || !_heart.IsAlive) return false;
 
@@ -640,7 +634,7 @@ namespace DK
         }
 
         /// <summary>Friends before gold, for everybody who has any. A thief works alone.</summary>
-        bool TrySelectCaptive()
+        internal bool TrySelectCaptive()
         {
             if (Prison == null || !_stats.FightsBack) return false;
 
@@ -656,7 +650,7 @@ namespace DK
         }
 
         /// <summary>Nearest vault tile that actually has gold on it and can be walked to.</summary>
-        bool TrySelectVault()
+        internal bool TrySelectVault()
         {
             if (_rooms == null) return false;
 
