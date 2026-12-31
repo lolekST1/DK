@@ -181,7 +181,7 @@ namespace DK
             if (Log != null)
             {
                 Logger = Make<PlayLogger>("Play log");
-                Logger.Configure(Log, Director);
+                Logger.Configure(Log, Director, Plan.Gentle || Lang.Sweet);
                 Tools.Sold += Log.Sold;
             }
 

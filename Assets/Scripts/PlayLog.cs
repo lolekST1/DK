@@ -64,6 +64,9 @@ namespace DK
         /// <summary>When it was begun, in seconds of play. Later than 0 in a run out of an older save, and -1 before that.</summary>
         public float From = -1f;
 
+        /// <summary>False for good once any of the run was played in the Sugar Kingdom, and in a save too old to tell.</summary>
+        public bool Sendable;
+
         /// <summary>Seconds by the clock on the wall, without the menus.</summary>
         public float Real;
         public List<PlayNote> Notes = new List<PlayNote>();
@@ -83,8 +86,8 @@ namespace DK
 
     /// <summary>
     /// How a run was played, for whoever wants to know where a player got lost or bored. Only
-    /// listens, like <see cref="Annals"/>, and sends nothing anywhere: the player copies the
-    /// report and decides who gets it. There is nothing in it that is not about the game.
+    /// listens, like <see cref="Annals"/>, and sends nothing itself: the player copies the
+    /// report, or has said yes to <see cref="Mailbox"/>. There is nothing in it that is not about the game.
     /// </summary>
     public class PlayLog
     {
@@ -108,11 +111,18 @@ namespace DK
 
         public PlayLogData Data => _data;
 
+        /// <summary>Tells one sitting from another, and says nothing of who sat there. Not in the save: a run lost and then loaded again is two.</summary>
+        public string Sitting { get; } = Guid.NewGuid().ToString("N");
+
         public PlayLog(Dungeon dungeon)
         {
             _dungeon = dungeon;
             _data = dungeon.State.Log;
-            if (_data.From < 0f) _data.From = dungeon.State.Elapsed;
+            if (_data.From < 0f)
+            {
+                _data.From = dungeon.State.Elapsed;
+                _data.Sendable = _data.From == 0f;
+            }
             if (_data.Frames.Length != Buckets) _data.Frames = new int[Buckets];
             _raided = dungeon.Heroes.HeroCount > 0;
 

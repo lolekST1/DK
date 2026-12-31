@@ -1,0 +1,192 @@
+{
+  "name": "Grimburrow: raporty z partii",
+  "nodes": [
+    {
+      "id": "grimburrow-0",
+      "name": "Raport z gry",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "grimburrow-raport",
+        "options": {
+          "allowedOrigins": "https://lolekst1.github.io"
+        }
+      },
+      "webhookId": "grimburrow-raport"
+    },
+    {
+      "id": "grimburrow-1",
+      "name": "Sprawdź raport",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Everything here was written by strangers: check it, keep it, never act on it.\nconst body = $input.first().json.body ?? {};\nconst id = String(body.id ?? '');\nconst report = String(body.report ?? '');\nif (!/^[0-9a-f]{32}$/.test(id) || report.length > 60000 || !/^(Raport z partii|Play report), Grimburrow /.test(report)) return [];\n\n// The address is in a public game, so there is an end to what one day may bring.\nconst seen = $getWorkflowStaticData('global');\nconst today = new Date().toISOString().slice(0, 10);\nif (seen.day !== today) Object.assign(seen, { day: today, count: 0 });\nif (++seen.count > 300) return [];\n\nconst lines = report.split('\\n');\nreturn [{ json: { partia: id, mapa: (lines[1] ?? '').slice(0, 200), wynik: (lines[2] ?? '').slice(0, 200), raport: report } }];\n"
+      }
+    },
+    {
+      "id": "grimburrow-2",
+      "name": "Tabela raportów",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "grimburrow_raporty",
+        "columns": {
+          "column": [
+            {
+              "name": "partia",
+              "type": "string"
+            },
+            {
+              "name": "mapa",
+              "type": "string"
+            },
+            {
+              "name": "wynik",
+              "type": "string"
+            },
+            {
+              "name": "raport",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      }
+    },
+    {
+      "id": "grimburrow-3",
+      "name": "Zapisz raport",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "grimburrow_raporty"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "partia",
+              "condition": "eq",
+              "keyValue": "={{ $('Sprawdź raport').first().json.partia }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "partia": "={{ $('Sprawdź raport').first().json.partia }}",
+            "mapa": "={{ $('Sprawdź raport').first().json.mapa }}",
+            "wynik": "={{ $('Sprawdź raport').first().json.wynik }}",
+            "raport": "={{ $('Sprawdź raport').first().json.raport }}"
+          },
+          "schema": [
+            {
+              "id": "partia",
+              "displayName": "partia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "mapa",
+              "displayName": "mapa",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "wynik",
+              "displayName": "wynik",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "raport",
+              "displayName": "raport",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Raport z gry": {
+      "main": [
+        [
+          {
+            "node": "Sprawdź raport",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sprawdź raport": {
+      "main": [
+        [
+          {
+            "node": "Tabela raportów",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tabela raportów": {
+      "main": [
+        [
+          {
+            "node": "Zapisz raport",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

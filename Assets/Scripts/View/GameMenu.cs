@@ -75,6 +75,12 @@ namespace DK
             _title = true;
             _game.Rig.Orbiting = true;
             GameClock.Stopped = false;
+            // Not on the title children know: a yes from there would hold for everybody else.
+            if (Mailbox.HasToAsk && !Sweet)
+            {
+                AskToSend();
+                return;
+            }
 
             var middle = new Vector2(0.5f, 0.5f);
             Heading(GameTitle, 120f, new Vector2(0f, 425f), UiKit.Gold);

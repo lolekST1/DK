@@ -122,3 +122,6 @@ data | decyzja | uzasadnienie | jak cofnąć
 2026-12-31 | Raport z partii jest zawsze pisany zwykłymi słowami, także w cukierkowym wyglądzie | dzięki temu raporty różnych osób da się porównać | usunąć `Plainly` w `PlayLog.cs`
 2026-12-31 | Przestój to 30 s bez kliknięcia, klawisza i kółka; sam ruch myszy się nie liczy | poruszona przypadkiem mysz ukrywałaby przestoje | `LullSeconds` w `PlayLog.cs`, `acted` w `PlayLogger.cs`
 2026-12-31 | Raport zapisuje najwyżej 600 zdarzeń | wystarcza na zwykłą partię, a zapis gry nie puchnie w grze bez końca | `MostNotes` w `PlayLog.cs`
+2026-12-31 | Raporty wychodzą same, ale dopiero po zgodzie wyrażonej przy pierwszym uruchomieniu | autor zmienił wcześniejsze „nic nie wysyła się samo”; partie przerwane w połowie mówią najwięcej | `HasToAsk` w `Mailbox.cs`
+2026-12-31 | Z Cukrowej Krainy nic nie jest wysyłane, także gdy wybrano tylko jej wygląd | grają w niej dzieci | warunek przy `Logger.Configure` w `GameBootstrap.cs`
+2026-12-31 | n8n przyjmuje najwyżej 300 raportów dziennie i nie zapisuje przebiegów | adres jest widoczny w publicznej grze, a w przebiegu byłby adres IP | `Sprawdź raport` i `settings` w `Tools/n8n/grimburrow-raport.json`

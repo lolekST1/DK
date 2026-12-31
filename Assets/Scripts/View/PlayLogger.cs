@@ -7,14 +7,21 @@ namespace DK
     {
         const float SecondsBetween = 60f;
 
+        /// <summary>Shorter than this, nobody has played yet.</summary>
+        const float WorthSending = 20f;
+
         PlayLog _log;
         GameDirector _director;
+        float _before;
         float _next = SecondsBetween;
 
         public string Report => _log.Report(Application.version, Screen.width, Screen.height);
 
-        public void Configure(PlayLog log, GameDirector director)
+        /// <param name="secret">Set in the Sugar Kingdom, on its level and in its look alike: children play there, and nothing of it is ever sent.</param>
+        public void Configure(PlayLog log, GameDirector director, bool secret)
         {
+            if (secret) log.Data.Sendable = false;
+            _before = log.Data.Real;
             _log = log;
             _director = director;
             director.Ended += _ => Keep();
@@ -37,7 +44,9 @@ namespace DK
         public void Keep()
         {
             _next = SecondsBetween;
-            PlayLog.Keep(Report);
+            string report = Report;
+            PlayLog.Keep(report);
+            if (_log.Data.Sendable && _log.Data.Real - _before >= WorthSending) Mailbox.Leave(_log.Sitting, report, _director.Finished);
         }
     }
 }
