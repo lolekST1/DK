@@ -41,6 +41,7 @@ namespace DK
         {
             if (_group != null) _group.alpha = Mathf.Clamp01((Time.unscaledTime - _opened) * 2.5f);
 
+            WatchCopy();
             if (_game.Director.Finished)
             {
                 if (Input.GetKeyDown(KeyCode.R) && _game.Plan.Land == LandId.None) Begin(true);
@@ -137,6 +138,9 @@ namespace DK
             Line(T("Or a single dungeon: pick a place to dig, then how the land above will treat you.", "Możesz też rozegrać pojedynczy loch: wybierz miejsce, a potem kliknij, jak potraktuje Cię świat na powierzchni."), 25f, new Vector2(0f, -8f), UiKit.Ash);
             ShowMore(-285f);
             Controls(-370f);
+            string report = PlayLog.Last;
+            if (report.Length > 0)
+                UiKit.Button(UiKit.Rect(_page, "Last report", middle, new Vector2(0f, -475f), new Vector2(460f, 56f)), T("Report of the last run", "Raport z ostatniej partii"), 25f, () => ShowReport(report, ShowTitle));
         }
 
         public void Pause() => Pause(null);
@@ -145,6 +149,8 @@ namespace DK
         {
             if (_game.Director.Finished) return;
 
+            // Every way out of a living run leads through here.
+            _game.Logger.Keep();
             Open(0.62f);
             GameClock.Stopped = true;
             Heading(T("Paused", "Pauza"), 92f, new Vector2(0f, 420f), UiKit.Gold);
@@ -164,6 +170,7 @@ namespace DK
                 Tutorial.Wanted = !Tutorial.Wanted;
                 Pause();
             });
+            Choice(T("Play report", "Raport z partii"), -216f, () => ShowReport(_game.Logger.Report, Pause), 480f);
             Volume(-296f);
             Controls(-385f);
         }
@@ -213,6 +220,7 @@ namespace DK
             else Choice(T("Dig a new map", "Nowa mapa"), -70f, () => Begin(true), Aside);
             if (CanRepeat) Choice(T("Start this map again", "Ta sama mapa od nowa"), -150f, () => Begin(false), Aside);
             Choice(T("Title screen", "Ekran tytułowy"), -230f, ToTitle, Aside);
+            Choice(T("Play report", "Raport z partii"), -310f, () => ShowReport(_game.Logger.Report, () => ShowEnd(outcome)), Aside);
         }
 
         // ---------------------------------------------------------------- pieces

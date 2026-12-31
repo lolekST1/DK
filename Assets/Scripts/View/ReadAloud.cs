@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace DK
 {
@@ -66,8 +67,9 @@ namespace DK
             var page = hit;
             while (page.parent != null && page.parent != _hud.Canvas) page = page.parent;
             page.GetComponentsInChildren(_texts);
+            // The play report is the one text that scrolls. Nobody wants minutes of numbers, and the voice may come from the internet.
             for (int i = _texts.Count - 1; i >= 0; i--)
-                if (_texts[i].enabled && IsOn(_texts[i])) return _texts[i].text;
+                if (_texts[i].enabled && _texts[i].GetComponentInParent<ScrollRect>() == null && IsOn(_texts[i])) return _texts[i].text;
 
             return null;
         }

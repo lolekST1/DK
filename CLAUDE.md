@@ -208,6 +208,9 @@ buys visual depth rather than the stacked floors the original has. Not worth eit
   new order and not another flag in `HeroAI`. `Fortress` runs the castle on `MapKind.Fortress`; its bell is a `DungeonHeart` with `Side.Hero`, and
   `Dungeon.Fortress` is null on every other map. `HeroManager.Heroes` includes the garrison but `HeroCount` does not: raids are counted
   without `IsGuard`. Guards are hidden under fog by `Stagehand.HideUnseen`. `Fugitives` has a PlayerPrefs key of its own.
+- **Play report (stage one of `docs/PROBA.md`).** `PlayLog` listens like `Annals` and must never change a run; a check plays one with it and one
+  without. `GameBootstrap` makes it, not `Dungeon`, so `Log` and `Logger` are null behind the title. A new tool or room wants a `Mark` and a line in
+  `Unused`. Nothing about the player goes in, and nothing is ever sent.
 - **Two languages.** Every text a player sees is written `T("English", "polski")` (`Lang.cs`) where it is
   used. Add both at once, and never keep such a text in a `static readonly` field: the language is loaded
   after those are made. Harness checks read the English one.

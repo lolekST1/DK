@@ -109,6 +109,9 @@ public class RobotPlayer
     int _ring = 3;
 
     public float Minutes { get; private set; }
+
+    /// <summary>Set to have the run written down as a player's would be. A robot does something every second.</summary>
+    public PlayLog Log;
     public Outcome Result => _director.Result;
 
     public RobotPlayer(Plan plan, int seed, MapKind map = MapKind.Hollow)
@@ -165,6 +168,7 @@ public class RobotPlayer
             if (everyMinute != null && think % (20 * 60) == 0) everyMinute(this);
 
             Advance();
+            Log?.Tick(Step, true, true);
         }
 
         Time.deltaTime = before;
@@ -878,9 +882,11 @@ public static partial class TestHarness
             for (int seed = 1; seed <= seeds; seed++)
             {
                 var robot = new RobotPlayer(RobotPlayer.Plans().Find(p => p.Name == name), seed * 101, Enum.Parse<MapKind>(map));
+                if (verbose) robot.Log = new PlayLog(robot.Dungeon);
                 robot.Play(robot.Dungeon.Plan.Endless ? 150f : 60f, verbose ? r => Console.WriteLine(r.Describe()) : (Action<RobotPlayer>)null);
                 if (robot.Result == Outcome.Won) won++;
                 Console.WriteLine(robot.Describe() + " | fame " + Records.FameOf(robot.Dungeon.State));
+                if (verbose) Console.WriteLine(robot.Log.Report("robot", 0, 0));
             }
 
             Console.WriteLine($"  -> {name}: {won} of {seeds}");
